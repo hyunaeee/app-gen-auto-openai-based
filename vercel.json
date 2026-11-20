@@ -1,0 +1,23 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": null,
+  "outputDirectory": "dist",
+  "functions": { "api/site.js": {"includeFiles": "{views/**,config/**}"} },
+  "redirects": [{ "source": "/home-options.html", "destination": "/", "permanent": true }],
+  "rewrites": [
+    { "source": "/", "destination": "/api/site?view=home" },
+    { "source": "/api/session", "destination": "/api/site?view=session" },
+    { "source": "/api/project-vault/:action", "destination": "/api/site?view=vault&action=:action" },
+    { "source": "/api/account/:action", "destination": "/api/site?view=account&action=:action" }
+  ],
+  "headers": [
+    { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+    { "source": "/(.*)", "headers": [
+      { "key": "X-Content-Type-Options", "value": "nosniff" },
+      { "key": "Referrer-Policy", "value": "no-referrer" },
+      { "key": "X-Frame-Options", "value": "DENY" },
+      { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }
+    ] }
+  ]
+}

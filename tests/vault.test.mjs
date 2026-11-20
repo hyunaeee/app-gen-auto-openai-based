@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createCipheriv,randomBytes,randomUUID} from 'node:crypto';
+import {mkdtemp,readFile,readdir,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {vaultRequest} from '../bridge/vault.mjs';
+
+test('authenticated ciphertext, immutable revisions and compare-and-swap publication',async t=>{
+  const root=await mkdtemp(join(tmpdir(),'naoner-test-vault-'));
+  t.after(()=>rm(root,{recursive:true,force:true}));
+  const key=randomBytes(32), id=randomUUID();
+  const call=(action,body={})=>vaultRequest(root,key.toString('base64url'),action,body);
+  const encode=(revision,base,marker)=>{
+    const iv=randomBytes(12), cipher=createCipheriv('aes-256-gcm',key,iv);
+    const plain=Buffer.from(JSON.stringify({id,revision,brief:marker}));
+    return {id,revision,base,iv:iv.toString('base64'),data:Buffer.concat([cipher.update(plain),cipher.final(),cipher.getAuthTag()]).toString('base64')};
+  };
+  const first=encode(9,null,'private-workspace-brief');
+  await assert.rejects(call('put',{...first,data:Buffer.from('pretend this is encrypted').toString('base64')}),{code:'invalid_record'});
+  await assert.rejects(call('put',{...first,id:randomUUID()}),{code:'invalid_record'});
+  await assert.rejects(call('get',{id:'../owner.json'}),{code:'invalid_record'});
+  const {record}=await call('put',{...first,title:'drop-this-field'});
+  assert.deepEqual(await call('put',first),{record});
+  assert.deepEqual(await call('list'),{records:[record]});
+  const updates=[encode(10,record.tag,'second-local'),encode(11,record.tag,'other-local')];
+  const writes=await Promise.allSettled(updates.map(x=>call('put',x)));
+  assert.equal(writes.filter(r=>r.status==='fulfilled').length,1);
+  assert.equal(writes.find(r=>r.status==='rejected').reason.code,'vault_conflict');
+  const {record:head}=await call('get',{id});
+  assert.equal(head.data,updates[writes.findIndex(r=>r.status==='fulfilled')].data);
+  const folder=join(root,'.private','project-vault',id);
+  assert.deepEqual((await readdir(folder)).sort(),['1.json','2.json']);
+  const usage=await call('usage');
+  const stored=await Promise.all(['1.json','2.json'].map(name=>readFile(join(folder,name))));
+  assert.equal(usage.bytes,stored.reduce((n,value)=>n+value.length,0));
+  assert.deepEqual(usage.records,[{id,versions:2,bytes:usage.bytes}]);
+  assert.equal(usage.directory,join(root,'.private','project-vault'));
+  const disk=await readFile(join(folder,'1.json'),'utf8');
+  assert.ok(!disk.includes('private-workspace-brief')&&!disk.includes('drop-this-field'));
+  assert.equal(JSON.parse(disk).data,first.data);
+  await assert.rejects(call('put',first),{code:'vault_conflict'});
+});

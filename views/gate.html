@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#141416">
+  <meta name="description" content="나오너 쓰면 나오나? 아이디어 한 줄을 기획하고, 디자인하고, 동작하는 앱과 웹으로 만드는 개인 제작 스튜디오.">
+  <title>MO · me owner | 나오너 앱·웹 제작 스튜디오</title>
+  <meta name="application-name" content="me owner">
+  <link rel="icon" href="/assets/mark.svg">
+  <link rel="preload" as="image" href="/assets/mo-desk-crew.png">
+  <link rel="stylesheet" href="/gate.css">
+  <link rel="stylesheet" href="/cast.css">
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/home.css">
+  <link rel="stylesheet" href="/home-selected.css">
+  <script defer src="/locale.js"></script>
+  <script defer src="/theme.js"></script>
+  <script defer src="/cast.js"></script>
+  <script defer src="/connection.js"></script>
+  <script defer src="/home-patterns.js"></script>
+  <script defer src="/gate.js"></script>
+</head>
+<body class="mo-entry">
+  <main class="gate mo-home">
+    <header class="gate-top">
+      <a class="brand" href="/" aria-label="나오너 · me owner 홈" data-en-label="me owner home"><img src="/assets/mark.svg" width="38" height="38" alt="MO"><span class="brand-text"><b data-en="MO">나오너</b><small lang="en">me owner</small></span></a>
+      <div class="gate-tools">
+        <a class="team-jump" href="#mo-road-title" data-en="Roadmap">제작 로드맵</a>
+        <a class="team-jump" href="#crew-heading" data-en="Team">제작 팀</a>
+        <span class="gate-lock"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span data-en="Private studio">개인 작업실</span></span>
+        <span data-language-slot></span>
+      </div>
+    </header>
+
+    <section class="mo-compose" aria-labelledby="campaign-title">
+      <p class="mo-brand-caption" data-en="Make it with me owner?">나오너 쓰면 나오나?</p>
+      <div class="mo-greeting"><h1 id="campaign-title" data-en="What would you like to build?">무엇을 만들어 볼까요?</h1></div>
+      <form class="mo-composer" id="gate-form">
+        <label for="gate-brief" class="sr" data-en="Your app or website idea">만들고 싶은 서비스</label>
+        <textarea id="gate-brief" rows="2" maxlength="4000" placeholder="어떤 앱이나 웹서비스를 만들고 싶나요?" data-en-placeholder="Describe the app or website you have in mind."></textarea>
+        <div class="mo-composer-tools"><small class="mo-gate-hint" data-en="Open the MO launcher on Windows or Mac first.">먼저 Windows 또는 Mac에서 나오너 실행기를 켜 주세요.</small>
+          <button id="login" class="mo-submit" type="submit"><span data-en="Open with my PC account">내 PC 계정으로 작업실 열기</span> <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button></div>
+      </form>
+      <div id="login-state" role="status"></div>
+      <details class="connect-help">
+        <summary data-en="Connect your personal launcher">개인 실행기 연결 안내</summary>
+        <p><strong data-en="Already registered?">이미 등록한 컴퓨터라면</strong><br><span data-en="Keep the latest MO launcher open and select “Open with my PC account.” Allow local network access if your browser asks.">최신 나오너 실행기를 켜 두고 ‘내 PC 계정으로 작업실 열기’를 누르세요. 브라우저에서 로컬 네트워크 접근을 요청하면 허용해 주세요.</span></p>
+        <p><strong data-en="First invitation?">처음 초대받았다면</strong><br><span data-en="Install Node.js 22 or later and Codex CLI, then unzip the launcher for your computer.">Node.js 22 이상과 Codex CLI를 설치하고, 사용하는 운영체제에 맞는 실행기 압축을 푸세요.</span></p>
+        <p><a href="/assets/naoner-windows.zip" download data-en="Download for Windows">Windows 실행기 받기</a> · <code>start-naoner.cmd</code><br><a href="/assets/naoner-macos.zip" download data-en="Download for macOS">macOS 실행기 받기</a> · <code>start-naoner.command</code></p>
+        <p><span data-en="Open the file listed for your system and sign in to Codex with your ChatGPT account. Send the public key file ">해당 실행 파일을 열고 본인의 ChatGPT 계정으로 Codex에 로그인하세요. 표시되는 공개키 파일 </span><code>owner-public.pem</code><span data-en=" to the studio owner. Once invited, open the studio with the button above.">을 운영자에게 보내고 초대가 등록되면 위 버튼으로 작업실을 여세요.</span></p>
+        <p><strong data-en="Moving your projects to a new computer?">기존 작업을 새 컴퓨터로 옮긴다면</strong><br><span data-en="Use your old launcher to export a password-protected recovery file. On the new computer, sign in to the same Codex account and workspace, then import the file. Follow the recovery steps in SETUP.txt inside the download.">기존 실행기에서 암호가 걸린 복구 파일을 내보내세요. 새 컴퓨터에서 같은 Codex 계정과 워크스페이스에 로그인한 뒤 복구 파일을 가져오면 만들던 작업을 이어갈 수 있습니다. 실행기 안의 SETUP.txt에 복구 명령이 있습니다.</span></p>
+        <p><a href="https://nodejs.org/en/download" target="_blank" rel="noopener" data-en="Download Node.js">Node.js 받기</a> · <a href="https://developers.openai.com/codex/cli/" target="_blank" rel="noopener" data-en="Codex installation guide">Codex 설치 안내</a></p>
+      </details>
+    </section>
+    <section class="mo-shelf" aria-labelledby="mo-shelf-title"><div class="mo-section-heading"><h2 id="mo-shelf-title" data-en="Recommended projects">추천 프로젝트</h2></div><div id="gate-starters"></div></section>
+    <div id="gate-roadmap"></div>
+
+    <section class="crew-section" data-cast-stage data-motion="off" aria-labelledby="crew-heading">
+      <div class="crew-head">
+        <div><h2 id="crew-heading" data-en="Production team">제작 팀</h2><p data-en="Choose a role to see what it contributes to your project.">포지션을 골라 어떤 일을 맡는지 확인하세요.</p></div>
+        <button class="motion-toggle" type="button" aria-label="캐릭터 동작과 자동 전환" aria-pressed="false">움직임</button>
+      </div>
+      <div class="crew-console">
+        <div class="focus-card">
+          <div class="stage-screen" aria-hidden="true"><span class="spotlight-actor"></span></div>
+          <div class="role-copy"><span class="spotlight-role">단계 책임자</span><h3 class="spotlight-name" data-cast-role>기획자</h3><p class="spotlight-action">아이디어를 읽고 첫 번째 기획 메모를 작성해요.</p></div>
+        </div>
+        <div class="cast-roster" role="radiogroup" aria-label="제작 팀 포지션" data-en-label="Production team roles"></div>
+      </div>
+    </section>
+    <footer class="gate-foot"><span data-en="MO">나오너</span><span lang="en">me owner</span></footer>
+  </main>
+</body></html>

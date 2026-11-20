@@ -1,0 +1,1293 @@
+(() => {
+  'use strict';
+  const E=window.OfficeEngine, C=window.OfficeConnection, T=window.OfficeTeam, theme=window.OfficeTheme, locale=window.OfficeLocale;
+  const t=(ko,en)=>locale.t(ko,en);
+  let selectedMember=0;
+  let releaseHomePreviews,releaseBoard,releaseCandidates;
+  const roles=T.members.slice(0,5).map(member=>member.title);
+  const stages=['요구사항 기획','와이어프레임','기능·보안 검수','디자인 스튜디오','출시 준비'];
+  const short=['기획','와이어프레임','PO 검수','디자인','출시'];
+  const colors=['#b5a0fb','#79cdd4','#edb277','#db96b1','#97cba5'];
+  const labels={web:'웹 서비스',ios:'iOS 앱',android:'Android 앱'};
+  const paths={home:'<path d="m3 11 9-8 9 8v9h-6v-6H9v6H3z"/>',folder:'<path d="M3 6h6l2 3h10v10H3z"/>',team:'<circle cx="9" cy="8" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3m1-14a3 3 0 0 1 0 6m2 2q3 1 3 6"/>',plus:'<path d="M12 5v14M5 12h14"/>',lock:'<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',log:'<path d="M4 6h16M4 12h12M4 18h15"/>',box:'<path d="m12 3 9 5-9 5-9-5 9-5zm-9 5v9l9 5 9-5V8m-9 5v9"/>',screen:'<rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8m-4-3v3"/>',spark:'<path d="m12 2 2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/>',chat:'<path d="M3 4h18v13H9l-6 4z"/>',check:'<path d="m4 12 5 5L20 6"/>',logout:'<path d="M10 4H4v16h6m4-14 6 6-6 6m-7-6h13"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',download:'<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',pause:'<path d="M8 4v16M16 4v16"/>',play:'<path d="m6 3 14 9-14 9z"/>',menu:'<path d="M3 6h18M3 12h18M3 18h18"/>',close:'<path d="m5 5 14 14M5 19 19 5"/>'};
+  const icon=(name,size=18)=>'<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">'+(paths[name]||'')+'</svg>';
+  const h=v=>String(v??'').replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+  const col=v=>/^#[a-f0-9]{3,8}$/i.test(v)?v:'#a899e6';
+  const http=v=>{try{const u=new URL(v);return ['https:','http:'].includes(u.protocol)?u.href:'';}catch{return '';}};
+  const btn=(action,text,cls='quiet',extra='')=>'<button type="button" class="'+cls+'" data-act="'+action+'" '+extra+'>'+text+'</button>';
+  const badge=(s,c='')=>'<span class="badge '+c+'">'+h(s)+'</span>';
+  const root=document.getElementById('shell');
+  let projects=[], view='home', currentId='', focused=null, runId='', busy='', mode='auto', target='infer', draft='', paused=false, navOpen=false, loading=true, toastTimer;
+  let draftColors=null;
+  let automaticImages=false;
+  const imageWork=new Set();
+  const project=()=>projects.find(p=>p.id===currentId);
+  function say(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('on'),3600);}
+  function announce(msg){document.getElementById('announcer').textContent=msg;}
+  const time=t=>new Date(t).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false});
+  const date=value=>new Date(value).toLocaleDateString(locale.lang==='en'?'en-US':'ko-KR',{month:'short',day:'numeric'});
+  const avatar=(i,full=false)=>window.OfficeCast.avatar(i,full);
+  let changes;
+  const storage = new window.OfficeProjectVault(C.api,say,id=>{
+    changes?.postMessage(id);
+    if(storage.needsMerge.has(id)&&id!==runId)scheduleRefresh();
+  });
+  let refreshWork, rerunRefresh=false;
+  function refreshProjects(){
+    if(loading)return;
+    if(refreshWork){rerunRefresh=true;return refreshWork;}
+    const skip=id=>id===runId || (id===currentId && (designWrites.has(project())||document.activeElement?.matches('[data-custom], #destination, [data-figma-url]')));
+    refreshWork=(async()=>{
+      do {
+        rerunRefresh=false;
+        const priorNotice=storage.notice;
+        await storage.sync(skip);
+        const latest=await storage.load(projects,skip);
+        if(latest.length!==projects.length || latest.some(p=>!projects.includes(p))){
+          projects=latest;
+          if(view==='missing')route();
+          else if(view==='project'){paused=Boolean(project()?.paused);render();}
+          else if(!document.activeElement?.matches('input, textarea, select'))render();
+        }
+        else if(view==='library' && storage.notice!==priorNotice)render();
+      }while(rerunRefresh);
+    })().catch(e=>say(e.message)).finally(()=>{refreshWork=null;});
+    return refreshWork;
+  }
+  let refreshTimer;
+  function scheduleRefresh(){
+    if(loading || document.visibilityState==='hidden')return;
+    clearTimeout(refreshTimer);
+    refreshTimer=setTimeout(refreshProjects,180);
+  }
+  window.addEventListener('focus',scheduleRefresh);
+  window.addEventListener('online',scheduleRefresh);
+  document.addEventListener('visibilitychange',scheduleRefresh);
+  function addLog(p,title,detail){p.log||=[];p.log.push({stage:p.stage,title,detail,at:Date.now()});announce(title);}
+  function getSpec(p){return E.spec(p);}
+  function getQs(p){return Array.isArray(p.generatedQuestions)?p.generatedQuestions:E.questions(p);}
+  const hasPlanAnswer=(p,q)=>Boolean(p.answers?.[q.id]?.trim());
+  function recommendedAnswer(p,q){
+    const recommendation=p.recommendations?.answers?.find(a=>a.id===q.id && q.options.includes(a.value));
+    return recommendation?.value;
+  }
+  function oldAnswerWarning(p){
+    return p.stage===0 && p.planned && p.mode==='guided' && p.error==='각 기획 질문에 답을 선택하거나 직접 입력해 주세요.';
+  }
+  function planningButton(p){
+    return getQs(p).some(q=>!hasPlanAnswer(p,q))?t('그대로 기획하기','Continue with this plan'):t('기획 확정','Approve plan');
+  }
+  function answerProgress(p,questions){
+    const answered=questions.filter(q=>hasPlanAnswer(p,q)).length;
+    return t(questions.length+'개 중 '+answered+'개 답변',answered+' of '+questions.length+' answered');
+  }
+  function planningQuestions(p,editable){
+    const questions=getQs(p);
+    if(p.mode!=='guided'||!questions.length)return '';
+    const help=editable?t('바꾸고 싶은 항목만 답하세요. 빈 질문은 표시된 추천안을 적용하고, 추천이 없으면 현재 기획을 따릅니다.','Answer only what you want to change. Unanswered questions use the marked suggestion or keep the current plan.'):'';
+    const fields=questions.map((q,i)=>{
+      const answer=p.answers?.[q.id]||'',suggested=recommendedAnswer(p,q);
+      if(!editable){
+        return '<div class="plan-saved-answer"><strong>'+h(q.label)+'</strong><p>'+h(answer||t('기획 초안 유지','Kept the draft plan'))+'</p></div>';
+      }
+      const options=q.options.map(o=>{
+        const selected=answer===o;
+        const label=h(o)+(o===suggested?' <small class="plan-suggested">'+t('추천','Suggested')+'</small>':'');
+        return btn('answer',label,'option '+(selected?'chosen':''),'data-q="'+i+'" data-option="'+h(o)+'" aria-label="'+h(o)+'"'+(o===suggested?' aria-description="'+t('추천 답변','Suggested answer')+'"':'')+' aria-pressed="'+selected+'"');
+      }).join('');
+      return '<fieldset><legend><span class="plan-question-number">'+String(i+1).padStart(2,'0')+'</span>'+h(q.label)+'</legend><div class="options">'+options+'</div>'+
+        '<label class="plan-answer-label" for="plan-answer-'+i+'">'+t('직접 입력','Write your own')+'</label><input id="plan-answer-'+i+'" maxlength="300" data-custom="'+i+'" aria-label="'+h(q.label+' · '+t('직접 입력','Write your own'))+'" value="'+h(q.options.includes(answer)?'':answer)+'"></fieldset>';
+    }).join('');
+    return '<section class="questions plan-questions" aria-labelledby="plan-questions-title"><div class="plan-section-title">'+icon('chat')+'<h3 id="plan-questions-title">'+(editable?t('기획 질문','Planning questions'):t('기획 답변','Planning answers'))+'</h3>'+
+      '<span class="plan-progress">'+h(answerProgress(p,questions))+'</span></div>'+(help?'<p class="plan-question-help">'+help+'</p>':'')+fields+'</section>';
+  }
+  function planningContent(p,editable){
+    const request='<details class="plan-request"'+(p.planned?'':' open')+'><summary>'+t('최초 요청 보기','Original request')+'</summary><p>'+h(p.brief)+'</p></details>';
+    if(!p.planned)return '<div class="planning-view">'+request+'</div>';
+    const spec=getSpec(p);
+    const summary='<section class="plan-summary"><div class="plan-section-title"><img src="/assets/mo-stage-plan.png" width="24" height="24" alt=""><h3>'+t('기획 요약','Plan overview')+'</h3></div><p>'+h(spec.description)+'</p>'+
+      '<details class="plan-scope"><summary>'+t('대상 사용자와 핵심 기능','Audience and key features')+'</summary><dl><div><dt>'+t('대상 사용자','Audience')+'</dt><dd>'+h(spec.audience)+'</dd></div><div><dt>'+t('핵심 기능','Key features')+'</dt><dd><ul>'+
+      spec.features.map(f=>'<li>'+h(f)+'</li>').join('')+'</ul></dd></div></dl></details></section>';
+    return '<div class="planning-view">'+summary+renderPlanningFlow(p)+planningQuestions(p,editable)+request+'</div>';
+  }
+  function apiInput(p){
+    const selected=design(p);
+    return {projectId:p.id,brief:p.brief,target:p.target,mode:p.mode,team:T.staff(p,p.stage).map(m=>({role:m.title,assignment:m.assignment})),
+      ...(p.specialistRuns?.length?{specialistAdvice:window.OfficeSpecialists.advice(p,p.stage)}:{}),
+      answers:p.answers||{},spec:p.planned?getSpec(p):undefined,designKit:selected.kitId,galleryReference:selected.galleryId,design:{...selected,wireLayout:p.wireLayout},
+      stageRequests:window.OfficeStageEdits.applied(p.stageRequests).map(({stage,text})=>({stage,text})),
+      wireLayout:p.wireLayout,html:p.generatedHtml||undefined};
+  }
+  function storeBuild(p,result,prototype=false){
+    if(!prototype&&C.workspace?.agentWorkflowVersion===1){
+      const expected=design(p),contract=result.composition;
+      if(contract?.version!==1||contract.layout!==expected.layout||contract.id!==expected.id)
+        throw new Error(t('구현 에이전트가 선택한 후보와 다른 디자인을 반환했습니다.','The implementation agent returned a different design than the one selected.'));
+    }
+    p.composition=prototype?null:result.composition??null;
+    p.generatedHtml=E.applyProjectKit(p,result.html);
+    p.acceptanceTests=result.acceptanceTests||[];
+    if(prototype){p.prototypeHtml=p.generatedHtml;p.prototypeAcceptanceTests=p.acceptanceTests;}
+  }
+  function design(p){
+    const id=Math.max(0,Math.min(50000004,Math.floor(Number(p.designIndex))||0));
+    return E.designs(p,Math.floor(id/5))[id%5];
+  }
+  function draftProject(){
+    return {brief:draft,mode,colorMode:mode==='auto'?'topic':'neutral',...draftColors};
+  }
+  function paletteLabel(p){
+    if(p.colorMode==='topic')return t('주제 자동 추천','Match the topic');
+    if(p.colorMode==='neutral')return t('흑백','Black and white');
+    const preset=E.palettes.find(item=>item.id===p.colorPalette);
+    if(preset)return t(preset.ko,preset.en);
+    return p.colorPalette||p.keyColor?t('직접 선택','Custom'):t('시안 기본 조합','Design palette');
+  }
+  function pickProjectColors(p,save){
+    theme.pick({projectName:p.name,colorMode:p.colorMode,palette:p.colorPalette||'',keyColor:p.keyColor||'',defaultColors:design(p).colors,topicPalette:E.topicPalette(p)},
+      ({colorMode,palette,keyColor})=>save({colorMode,colorPalette:palette||null,keyColor:keyColor||null}));
+  }
+  const designPages=new WeakMap(),designWrites=new WeakMap();
+  function hasFinalDesign(p){return p.stage>3 || (p.stage===3 && p.generatedHtml && p.stageRequests?.some(row=>row.stage===3&&row.state==='applied'));}
+  function designPreview(p){return hasFinalDesign(p) && p.designDraft?{...p,...p.designDraft}:p;}
+  function canChangeDesign(p){return p.stage>=3 && !runId && !busy && !window.OfficeStageEdits.pending(p);}
+  async function setDesignChoice(p,fields){
+    if(!canChangeDesign(p))return;
+    const wasFocused=document.activeElement?.closest('.design[data-index]')?.dataset.index;
+    const fromFont=document.activeElement?.matches('input[name="project-font"]');
+    if(hasFinalDesign(p)){
+      const draft={...p.designDraft,...fields};
+      const differs=Object.keys(draft).some(key=>key==='designIndex'?design({...p,...draft}).id!==design(p).id:
+        key!=='designBatch' && (draft[key]??null)!==(p[key]??null));
+      p.designDraft=differs?draft:null;
+    }else Object.assign(p,fields);
+    const previous=designWrites.get(p);
+    const save=async lock=>{
+      if(!lock)throw new Error('다른 탭에서 이 프로젝트를 작업 중입니다.');
+      await storage.save(p);
+    };
+    const write=Promise.resolve(previous).catch(()=>{}).then(()=>navigator.locks?
+      navigator.locks.request('little-office-'+p.id,{ifAvailable:true},save):save(true));
+    designWrites.set(p,write);
+    render();
+    if(fields.designIndex!=null)root.querySelector('#project-board:not([hidden]) [data-board-view="native"][aria-selected="false"]')?.click();
+    if(wasFocused!=null)root.querySelector('.design[data-index="'+wasFocused+'"]')?.focus({preventScroll:true});
+    else if(fromFont)root.querySelector('input[name="project-font"]:checked')?.focus({preventScroll:true});
+    try{await write;}catch(error){
+      if(designWrites.get(p)===write){
+        const saved=await storage.decode(await storage.read(p.id));
+        for(const key of ['designIndex','designBatch','designKit','keyColor','colorPalette','colorMode','fontId','designDraft'])p[key]=saved[key];
+        render();scheduleRefresh();
+      }
+      throw error;
+    }finally{if(designWrites.get(p)===write)designWrites.delete(p);}
+  }
+  const destinations=[
+    ['home','스튜디오 홈','Studio home','home'],['library','내 프로젝트','My projects','folder'],
+    ['team','제작 팀','Studio team','team'],['kits','디자인 라이브러리','Design library','grid'],
+    ['notifications','완료 알림','Notifications','clock'],['members','작업실 초대','Invite members','lock']
+  ];
+  const titles=Object.fromEntries(destinations.map(([,ko,en])=>[ko,en]));
+  Object.assign(titles,{'프로젝트 복구':'Project recovery','디자인 보드':'Design board','프로젝트 작업실':'Project workspace'});
+  let shellTitle='';
+  function accountMarkup(){
+    const workspace=C.workspace;
+    if(!workspace)return '';
+    const profile=workspace.profile, label=t('ChatGPT 계정','ChatGPT account');
+    const name=profile&&(profile.nickname||profile.email);
+    const content=profile?'<p class="account-email"><span>'+t('ChatGPT 로그인 이메일','ChatGPT sign-in email')+'</span><bdi data-account-email translate="no">'+h(profile.email)+'</bdi></p>'+
+      '<form data-account-name-form><label for="studio-display-name">'+t('나오너 표시 이름','Studio display name')+'</label><input id="studio-display-name" name="nickname" autocomplete="off" aria-describedby="studio-name-help" value="'+h(profile.nickname||'')+'">'+
+      '<small id="studio-name-help">'+t('이 작업실에서 쓸 이름입니다. 비워 두면 이메일을 표시합니다.','Used in this studio. Leave it blank to show your email.')+'</small><button class="quiet" type="submit">'+t('표시 이름 저장','Save display name')+'</button></form>':
+      '<p class="account-note">'+(workspace.profileStatus==='unverified'?t('계정 연결을 다시 확인해 주세요.','Reconnect your launcher to verify the account.'):t('로그인 이메일을 보려면 최신 실행기로 업데이트한 뒤 다시 연결해 주세요.','Update your launcher and reconnect to see your sign-in email.'))+'</p>'+
+      (workspace.profileStatus==='unverified'?'':'<div class="account-downloads"><a href="/assets/naoner-windows.zip" download>'+t('Windows 실행기','Windows launcher')+'</a><a href="/assets/naoner-macos.zip" download>'+t('macOS 실행기','macOS launcher')+'</a></div>')+
+      btn('refresh-account',t('다시 연결','Reconnect'),'quiet');
+    return '<details class="studio-account"><summary><span class="account-mark" aria-hidden="true">'+icon('lock',15)+'</span><span class="account-caption"><small>'+label+'</small>'+
+      (name?'<bdi translate="no">'+h(name)+'</bdi>':'')+'</span><span class="account-caret" aria-hidden="true"></span></summary><div class="account-panel">'+content+
+      '<p data-account-result role="status"></p></div></details>';
+  }
+  function updateAccount(){
+    const slot=root.querySelector('[data-account-slot]');if(!slot)return;
+    const open=slot.querySelector('details')?.open, focused=slot.contains(document.activeElement);
+    slot.innerHTML=accountMarkup();
+    if(open&&slot.firstElementChild)slot.firstElementChild.open=true;
+    if(focused)slot.querySelector('summary')?.focus({preventScroll:true});
+  }
+  window.addEventListener('mo-accountchange',updateAccount);
+  let liveAssignment;
+  function showLiveAssignment(){
+    root.querySelector('.active-assignment')?.remove();
+    const main=root.querySelector('.app > .body > main');
+    if(!main||!liveAssignment)return;
+    const {p,role,task}=liveAssignment;
+    main.insertAdjacentHTML('beforebegin','<div class="active-assignment" role="status" aria-live="polite"><div><b>'+h(role)+'</b><span>'+h(task)+'</span></div>'+btn('open',t('작업실 보기','View work'),'quiet','data-id="'+h(p.id)+'"')+'</div>');
+  }
+  async function withLiveAssignment(p,role,task,call){
+    const assignment={p,role,task};
+    liveAssignment=assignment;showLiveAssignment();
+    try{return await call();}
+    finally{if(liveAssignment===assignment){liveAssignment=null;showLiveAssignment();}}
+  }
+  function renderChrome(){
+    const rail=root.querySelector('.app > aside');
+    if(!rail)return;
+    const nav=destinations.filter(([id])=>id!=='members'||C.workspace?.isOwner).map(([id,ko,en,shape])=>
+      btn('nav',icon(shape)+t(ko,en),'nav-item '+(view===id?'active':''),'data-view="'+id+'"')).join('');
+    rail.innerHTML='<a class="company" href="#home" aria-label="'+t('나오너 홈','me owner home')+'"><img src="/assets/mark.svg" alt="MO"><span class="brand-text"><b>'+t('나오너','me owner')+'</b><small lang="'+t('en','ko')+'">'+t('me owner','나오너')+'</small></span></a>'+
+      '<div class="side-label">WORKSPACE</div><nav>'+nav+'</nav><div class="rail-foot"><div class="person"><i aria-hidden="true">'+icon('lock',16)+'</i><div><strong>'+t('개인 스튜디오','Personal studio')+'</strong><small>'+t('ChatGPT 연결됨','ChatGPT connected')+'</small></div></div>'+
+      btn('logout',icon('logout'),'icon-btn','aria-label="'+t('로그아웃','Sign out')+'"')+'</div>';
+    const header=root.querySelector('.bar');
+    header.innerHTML=btn('menu',icon('menu'),'icon-btn mobile','aria-label="'+t('메뉴','Menu')+'"')+
+      '<div class="crumb"><a class="mo-crumb" href="#home" aria-label="'+t('MO 홈','MO home')+'">MO</a> <b>/</b> <strong>'+h(t(shellTitle,titles[shellTitle]||shellTitle))+'</strong></div>'+
+      '<div data-account-slot>'+accountMarkup()+'</div>'+locale.switcher();
+    root.querySelector('.foot').innerHTML='<span>'+t('나오너','me owner')+'</span><span>'+t('me owner','MO')+'</span>';
+    locale.bind(header);
+    showLiveAssignment();
+  }
+  function shell(content,title){
+    releaseCandidates?.();releaseCandidates=undefined;
+    releaseHomePreviews?.();releaseHomePreviews=undefined;
+    releaseBoard?.();releaseBoard=undefined;
+    shellTitle=title;
+    root.innerHTML='<div class="app '+(navOpen?'menu-open':'')+'"><aside></aside><div class="body"><header class="bar"></header><main>'+content+'</main><footer class="foot"></footer></div></div>';
+    renderChrome();
+  }
+  function teamStrip(active=-1){
+    return '<div class="team-strip crew-strip">'+T.members.slice(0,5).map(m=>btn('member',avatar(m.i)+'<strong>'+h(window.OfficeCast.localized(m.i).role)+'</strong>','teammate '+(active===m.i?'working':''),'data-member="'+m.id+'"')).join('')+'</div>';
+  }
+  function crewPage(){
+    const m=T.members[selectedMember]||T.members[0],p=project(),g=window.OfficeCrewGuide.guide(m);
+    const cast=member=>window.OfficeCast.localized(member.i);
+    const refocus=root.contains(document.activeElement)&&document.activeElement.matches('[data-member],#crew-role-title');
+    const cards=members=>'<div class="crew-grid">'+members.map(member=>btn('member',avatar(member.i)+'<span><strong>'+h(cast(member).role)+'</strong><small>'+h(window.OfficeCrewGuide.guide(member).stage)+'</small></span><i class="role-icon" aria-hidden="true">'+member.icon+'</i>','crew-card','data-member="'+member.id+'" aria-pressed="'+(m.i===member.i)+'" aria-controls="crew-profile"')).join('')+'</div>';
+    const receipt=p?.specialistRuns?.filter(row=>row.roleId===m.id).at(-1);
+    const states={done:t('완료','Completed'),pending:t('처리 중','Pending'),failed:t('확인 필요','Needs attention')};
+    const result=receipt?`<section class="crew-receipt"><h3>${t('이 프로젝트의 최근 호출','Latest call for this project')}</h3><strong>${h(states[receipt.status]||'')}</strong> · ${h(receipt.purpose)}${receipt.status==='done'?'<p>'+h(receipt.deliverable)+'</p>':receipt.error?'<p>'+h(receipt.error)+'</p>':''}${receipt.usage?.model?'<small>'+h(receipt.usage.model)+'</small>':''}</section>`:'';
+    const next=btn('member',h(cast(g.next).role)+' →','crew-next','data-member="'+g.next.id+'"');
+    const profile=`<section class="crew-feature" id="crew-profile" aria-labelledby="crew-role-title"><div class="crew-portrait">${avatar(m.i,true)}</div><div><small>${h(g.stage)} · ${h(g.condition)}</small><h2 id="crew-role-title" tabindex="-1">${h(cast(m).role)}</h2><p>${h(cast(m).action)}</p></div>
+      <div class="crew-workflow"><dl><div><dt>${t('받는 자료','Inputs')}</dt><dd>${h(g.input)}</dd></div><div><dt>${t('넘겨줄 내용의 예','Example deliverable')}</dt><dd>${h(g.example)}</dd></div><div><dt>${t('협업할 다음 담당','Handoff example')}</dt><dd>${next}</dd></div></dl>
+      <details class="crew-tools"><summary>${t('이 직무의 도구 호출은 어떻게 작동하나요?','How does this role call tools?')}</summary><p>${t('작업실이 기획 및 현재 단계의 자료를 골라 전문 검토를 요청합니다. 개인 실행기가 이 직무를 맡은 Codex를 호출하고, 받은 제안과 후속 작업을 프로젝트에 기록합니다.','The studio sends the brief and available stage evidence to your launcher. It calls Codex in this role and records the resulting advice and next actions in the project.')}</p><code>POST /api/specialist</code><p><strong>${t('이 단계의 실행 도구','Tools used by the stage')}</strong> ${h(g.tools)}</p></details>${result}</div></section>`;
+    const canVisit=p&&p.stage>=m.stage;
+    const actions=p?`<button type="button" class="quiet" data-crew-project>${canVisit?t('프로젝트에서 이 단계 보기','View this project stage'):t('현재 작업 단계 보기','View current project stage')}</button>`:'';
+    const supervisor=`<details class="crew-supervisor"><summary>${t('독립 감독 에이전트는 무엇을 확인하나요?','What does the independent supervisor check?')}</summary><p>${t('단계 담당자가 결과를 만들면 감독이 명세, 현재 소스와 검사 기록을 대조합니다. 브라우저 검사나 감독 검토에서 보완을 요청하면 인계를 멈추고 작업실에 이유를 표시합니다.','After a stage produces its work, the supervisor compares the specification, source and test findings. A failed browser check or supervisor hold stops the handoff and shows the reason in the workspace.')}</p><code>POST /api/supervise</code></details>`;
+    shell(`<div class="title"><div><h1>${t('제작 팀','Production team')}</h1><p class="crew-intro">${t('직무를 선택해 어떤 일을 맡는지 살펴보세요. 단계마다 요청에 맞는 전문가가 최대 한 명 자동으로 참여하고, 작업실에서 다른 직무에도 검토를 요청할 수 있습니다.','Select a role to see its work. Each stage can call one matching specialist automatically. In your workspace you can ask other roles for additional reviews.')}</p></div>${actions}</div>${profile}${supervisor}<div class="section-heading"><h2>${t('단계 책임자','Stage leads')}</h2></div>${cards(T.members.slice(0,5))}<div class="section-heading"><h2>${t('분야별 전문가','Specialists')}</h2></div>${cards(T.members.slice(5))}`,'제작 팀');
+    root.querySelector('[data-crew-project]')?.addEventListener('click',()=>{
+      view='project';focused=canVisit?m.stage:Math.min(p.stage,4);paused=Boolean(p.paused);navOpen=false;
+      location.hash='project/'+encodeURIComponent(p.id);render();root.querySelector('.stage-panel h2')?.scrollIntoView({block:'nearest'});
+    });
+    if(refocus)root.querySelector('#crew-role-title')?.focus({preventScroll:true});
+  }
+  function stageCrew(p,stage){
+    const people=T.staff(p,stage).filter(m=>m.i!==stage);
+    return '<div class="stage-collabs"><small>'+t('추천 협업 직무','Suggested roles')+'</small>'+people.map(m=>btn('member',m.icon+' '+m.title,'','data-member="'+m.id+'"')).join('')+'</div>';
+  }
+  function mediaHandoff(p){
+    const spec=getSpec(p);
+    const brief='프로젝트 · '+spec.name+'\n원본 요청 · '+p.brief+'\n사용 화면 · '+spec.screens.join(' / ')+'\n시각 방향 · '+design(p).name+' / '+design(p).style+' / '+design(p).colors.join(' · ');
+    return '<details class="media-handoff"><summary>🎬 비주얼·모션 디자이너의 힉스필드 제작 브리프</summary><pre>'+h(brief)+'</pre><div class="actions">'+btn('copy-media','브리프 복사','quiet')+'<a class="quiet" href="https://higgsfield.ai/" target="_blank" rel="noopener">Higgsfield 열기</a></div></details>';
+  }
+  const selectedProjects=new Set();
+  let deletingProjects=false;
+  const deleteLabel=count=>t('선택한 '+count+'개 삭제','Delete selected ('+count+')');
+  function list(){
+    const available=new Set(projects.map(p=>p.id));
+    for(const id of selectedProjects)if(!available.has(id))selectedProjects.delete(id);
+    if(!projects.length)return '<div class="empty mo-empty-library"><div><strong>아직 프로젝트가 없습니다</strong><p>첫 요청을 작성하면 이곳에서 작업을 이어갈 수 있습니다.</p></div><img src="/assets/mo-sprite-planner.png" width="42" height="39" alt=""></div>';
+    const toolbar='<div class="project-list-toolbar">'+btn('delete-selected',deleteLabel(selectedProjects.size),'quiet','aria-haspopup="dialog" '+(!selectedProjects.size||deletingProjects?'disabled':''))+'</div>';
+    return toolbar+'<div class="projects">'+[...projects].sort((a,b)=>b.updated-a.updated).map(p=>{
+      const title=h(p.name||p.brief),id=h(p.id);
+      const choice='<label class="project-select"><input type="checkbox" data-select-project="'+id+'" aria-label="'+t(title+' 선택','Select '+title)+'" '+(selectedProjects.has(p.id)?'checked ':'')+(deletingProjects?'disabled':'')+'></label>';
+      return '<div class="project-list-item">'+choice+'<button class="project-row" data-act="open" data-id="'+id+'"><i>'+icon(p.target==='web'?'screen':'box',22)+'</i><span><strong translate="no">'+title+'</strong><small>'+h(labels[p.target]||p.target)+' · '+(p.mode==='auto'?'자율 진행':'질문하며 진행')+' · '+date(p.updated)+'</small></span>'+badge(p.stage===5?'준비 완료':short[p.stage],p.stage===5?'green':'purple')+'</button>'+btn('delete-project',t('삭제','Delete'),'project-delete','data-id="'+id+'" aria-label="'+t(title+' 삭제','Delete '+title)+'" aria-haspopup="dialog" '+(deletingProjects?'disabled':''))+'</div>';
+    }).join('')+'</div>';
+  }
+  async function deleteProjects(items){
+    if(!items.length||deletingProjects||document.querySelector('.project-delete-dialog'))return;
+    const dialog=document.createElement('dialog');
+    dialog.className='project-delete-dialog';dialog.setAttribute('aria-labelledby','delete-project-title');dialog.setAttribute('aria-describedby','delete-project-detail');
+    const count=items.length;
+    const heading=count===1?t('프로젝트를 삭제할까요?','Delete this project?'):t('프로젝트 '+count+'개를 삭제할까요?','Delete '+count+' projects?');
+    const names=items.map(p=>'<li><strong translate="no">'+h(p.name||p.brief)+'</strong></li>').join('');
+    dialog.innerHTML='<h2 id="delete-project-title">'+heading+'</h2><ul class="delete-names">'+names+'</ul><p id="delete-project-detail">'+t('작업 내용과 백업을 영구 삭제합니다. 한 번 삭제하면 되돌릴 수 없습니다. 직접 내려받은 ZIP 등은 저장한 기기에서 따로 관리해 주세요.','This permanently removes the listed projects and their backups. They cannot be recovered. Manage previously downloaded ZIPs separately on your device.')+'</p><form method="dialog"><button value="cancel" autofocus>'+t('취소','Cancel')+'</button><button value="delete" class="confirm-delete">'+t('프로젝트 삭제','Delete projects')+'</button></form>';
+    document.body.append(dialog);
+    const choice=new Promise(resolve=>dialog.addEventListener('close',()=>resolve(dialog.returnValue),{once:true}));
+    dialog.showModal();const result=await choice;dialog.remove();
+    if(result!=='delete')return;
+    deletingProjects=true;
+    if(view==='library')render();
+    let removed=0,pending=false;const failures=[];
+    try{
+      for(const p of items){
+        const remove=async lock=>{
+          if(!lock||runId===p.id||imageWork.has(p.id))throw new Error(t('제작 중입니다. 작업이 끝난 뒤 삭제해 주세요.','In progress. Try after this job finishes.'));
+          const result=await storage.remove(p);
+          pending||=Boolean(result.backupPending);
+          selectedProjects.delete(p.id);projects=projects.filter(other=>other.id!==p.id);removed++;
+          if(currentId===p.id){currentId='';focused=null;}
+        };
+        try{
+          if(navigator.locks)await navigator.locks.request('little-office-'+p.id,{ifAvailable:true},remove);else await remove(true);
+        }catch(err){failures.push((p.name||p.brief)+' · '+err.message);}
+      }
+    }finally{deletingProjects=false;}
+    if(view==='library'){
+      render();
+      (root.querySelector('[data-select-project]:checked')||root.querySelector('[data-select-project]')||root.querySelector('[data-act="new"]'))?.focus();
+    }
+    const messages=[];
+    if(removed)messages.push(t('프로젝트 '+removed+'개를 삭제했습니다.','Deleted '+removed+' project(s).'));
+    if(pending)messages.push(t('연결되면 백업에도 반영합니다.','Backup removal will sync when connected.'));
+    if(failures.length)messages.push(t('삭제하지 못한 프로젝트','Projects still in the list')+' · '+failures.join(' / '));
+    const message=messages.join(' ');say(message);announce(message);
+  }
+  function home(){
+    const H=window.OfficeHome;
+    const targetNames={web:t(labels.web,'Web app'),ios:t(labels.ios,'iOS app'),android:t(labels.android,'Android app')};
+    const stageNames=[t(short[0],'Planning'),t(short[1],'Wireframes'),t(short[2],'Product review'),t(short[3],'Design'),t(short[4],'Release')];
+    const ordered=[...projects].sort((a,b)=>(b.updated||0)-(a.updated||0));
+    const [latest,...others]=ordered;
+    const recentProjects=latest?[latest,...others.filter(p=>p.stage<5),...others.filter(p=>p.stage===5)].slice(0,3):[];
+    function shelfCard(p,index){
+      const title=p.name||p.brief,id=encodeURIComponent(p.id);
+      const stage=Math.max(0,Math.min(5,Number(p.stage)||0));
+      let status=stageNames[stage]||t('출시 준비 완료','Ready to release');
+      if((p.error&&!oldAnswerWarning(p))||window.OfficeStageEdits.failed(p))status+=' · '+t('확인 필요','Needs attention');
+      else if(runId===p.id)status+=' · '+t('작업 중','In progress');
+      else if(p.paused&&stage<5)status+=' · '+t('일시정지','Paused');
+      else if(p.mode==='guided'&&stage<5&&p.planned)status+=' · '+t('승인 대기','Awaiting approval');
+      const device=targetNames[p.target]||t('프로젝트','Project');
+      const updated=Number.isFinite(p.updated)?' · '+date(p.updated):'';
+      const next=index===0?t('최근 작업 이어가기','Resume latest project'):stage===5?t('결과 보기','View result'):t('이어서 만들기','Resume project');
+      const expand=t('미리보기 크게 보기','Expand preview');
+      return `<article class="mo-project-card" data-target="${h(p.target)}" data-stage="${stage}">
+        <div class="mo-project-preview">
+          <span class="mo-preview-stage" aria-hidden="true" inert></span>
+          <span class="mo-preview-label" aria-hidden="true"><span class="mo-preview-kind"></span><span>${t('크게 보기','Expand')}</span></span>
+          <button type="button" class="mo-preview-open" aria-haspopup="dialog" aria-label="${h(t(title+' '+expand,expand+' · '+title))}" title="${expand}"></button>
+        </div>
+        <div class="mo-card-copy"><small class="mo-card-meta">${h(device+updated)}</small>
+          <h3 translate="no"><a href="#project/${id}">${h(title)}</a></h3><p class="mo-card-status">${h(status)}</p>
+          <div class="mo-card-actions"><a href="#board/${id}">${icon('grid',14)} ${t('디자인 보드','Design board')}</a>
+          ${btn('open',next+' '+icon('play',12),'mo-resume','data-id="'+h(p.id)+'"')}</div></div>
+      </article>`;
+    }
+    const modes=btn('mode',icon('spark',15)+' '+t('알아서 진행','Auto'),'choice '+(mode==='auto'?'selected':''),'data-mode="auto" aria-pressed="'+(mode==='auto')+'"')
+      +btn('mode',icon('chat',15)+' '+t('질문하며 진행','Guided'),'choice '+(mode==='guided'?'selected':''),'data-mode="guided" aria-pressed="'+(mode==='guided')+'"');
+    const targets=[['infer',t('대상 자동 판별','Auto-detect platform')],...Object.entries(targetNames)]
+      .map(([value,label])=>'<option value="'+value+'" '+(target===value?'selected':'')+'>'+label+'</option>').join('');
+    shell(`<div class="mo-home"><h1 class="sr">${t('스튜디오 홈','Studio home')}</h1>
+      <section class="mo-compose" aria-labelledby="mo-prompt-title">
+        ${H.art()}
+        <div class="mo-greeting"><p class="mo-brand-caption">${t('나오너 쓰면 나오나?','Make it with me owner?')}</p><h2 id="mo-prompt-title">${t('오늘은 어떤 앱을 만들고 싶나요?','What would you like to build today?')}</h2></div>
+        <form class="mo-composer" id="brief-form">
+          <label for="brief" class="sr">${t('만들고 싶은 서비스','Your app idea')}</label>
+          <textarea id="brief" rows="2" required maxlength="4000" aria-describedby="mo-mode-help" placeholder="${t('만들고 싶은 앱이나 웹서비스를 한 줄로 적어 주세요.','Describe your app or website in a sentence.')}">${h(draft)}</textarea>
+          <div class="mo-composer-tools"><div class="mo-mode-group" role="group" aria-label="${t('제작 방식','Build mode')}">${modes}</div>
+            ${btn('draft-colors',icon('grid',14)+' '+t('키컬러','Accent')+' · '+h(paletteLabel(draftProject())),'mo-draft-color','aria-haspopup="dialog"')}
+            <label class="mo-target"><span class="sr">${t('출시 대상','Target platform')}</span><select id="target">${targets}</select></label>
+            <button class="mo-submit" type="submit">${t('제작 시작','Start building')} <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4m-6 6 6-6 6 6"/></svg></button></div>
+        </form>
+        <small class="mo-mode-help" id="mo-mode-help">${mode==='auto'?t('첫 요청을 바탕으로 제작팀이 기획부터 출시 준비까지 진행합니다.','Your team takes your idea from planning through release preparation.'):t('기획 질문에 답하고 화면 구성과 디자인을 직접 고릅니다.','Answer planning questions and choose your layout and design.')}</small>
+        ${mode==='auto'?window.OfficeDesignImages.home(C.workspace?.imageGenerationAvailable===true,automaticImages):''}
+        ${window.OfficeModelUsage.preflight(C.workspace?.modelPolicyVersion===1,draft,mode,projects)}
+      </section>
+      <section class="mo-shelf" aria-labelledby="mo-shelf-title">
+        <div class="mo-section-heading"><h2 id="mo-shelf-title">${t('추천 프로젝트','Recommended projects')}</h2></div>${H.starterShelf()}
+      </section>
+      ${H.roadmap()}
+      ${recentProjects.length?`<section class="mo-recent-projects" aria-labelledby="mo-recent-title">
+        <div class="mo-section-heading"><h2 id="mo-recent-title">${t('최근 프로젝트','Recent projects')}</h2>${btn('nav',t('내 프로젝트 전체 보기','View all projects'),'text-btn','data-view="library"')}</div>
+        <div class="mo-project-grid">${recentProjects.map(shelfCard).join('')}</div></section>`:''}
+      <section class="mo-home-team" aria-labelledby="mo-team-title">
+        <div class="mo-section-heading"><h2 id="mo-team-title">${t('제작 팀','Studio team')}</h2>${btn('nav',t('전체 15명 보기','View all 15 roles'),'text-btn','data-view="team"')}</div>${teamStrip()}
+      </section>
+    </div>`,'스튜디오 홈');
+    if(recentProjects.length){
+      const cards=recentProjects.map(project=>({project,spec:getSpec(project),design:design(project)}));
+      releaseHomePreviews=window.OfficeBoard.mountCovers(root.querySelector('.mo-recent-projects'),cards);
+    }
+    H.applyStarter(root,brief=>{
+      const field=root.querySelector('#brief');
+      draft=brief;field.value=brief;updateEstimate();field.focus();
+    });
+  }
+  function render(){
+    if(loading)return;
+    if(view==='home')return home();
+    window.OfficeHome.endHomeVisit();
+    if(view==='missing')return shell('<div class="title"><div><h1>프로젝트를 찾는 중입니다</h1><p>이 브라우저와 PC 백업에서 기록을 확인할 수 없습니다. 처음 작업한 브라우저에서 스튜디오를 한 번 열면 여기에 동기화됩니다.</p></div></div><div class="actions">'+btn('refresh','다시 동기화','primary')+btn('nav','내 프로젝트','quiet','data-view="library"')+'</div>','프로젝트 복구');
+    if(view==='library'){
+      const account=C.workspace;
+      const backup=account.cloudAvailable?(account.backupEnabled?' · 암호화 클라우드 백업 켜짐':' · 클라우드 백업 꺼짐'):' · 클라우드 백업 연결 전';
+      const toggle=account.isOwner&&account.cloudAvailable?btn('cloud-backup',account.backupEnabled?'클라우드 백업 끄기':'암호화 클라우드 백업 켜기','quiet'):'';
+      shell('<div class="title"><div><div class="eyebrow">PROJECT LIBRARY</div><h1>내 프로젝트</h1></div>'+btn('new',icon('plus')+' 새 프로젝트','primary')+'</div><div class="section-heading"><span role="status">'+h(storage.notice||'개인 PC 백업 연결됨'+backup)+'</span><div class="actions">'+toggle+btn('refresh','다시 동기화','quiet')+'</div></div>'+'<section class="storage-panel" data-storage-panel></section>'+list(),'내 프로젝트');
+      void window.OfficeStoragePanel.mount(root.querySelector('[data-storage-panel]'),{vault:storage,connection:C,projects,say,refresh:async()=>{projects=await storage.load(projects,id=>id===runId);render();}}).catch(e=>say(e.message));
+      return;
+    }
+    if(view==='team')return crewPage();
+    if(view==='kits') {shell('<section id="kit-catalog"></section>','디자인 라이브러리');window.OfficeKitCatalog.mount(root.querySelector('#kit-catalog'));return;}
+    if(view==='notifications') {shell('<section id="work-notifications"></section>','완료 알림');window.OfficeNotifications.mount(root.querySelector('#work-notifications'),C.workspace.subject);return;}
+    if(view==='members' && C.workspace?.isOwner){
+      shell('<div id="studio-members"></div>','작업실 초대');
+      window.OfficeMembers.mount(root.querySelector('#studio-members'),C.workspace.subject);
+      return;
+    }
+    const p=project();if(!p){view='library';return render();}
+    if(view==='board'){
+      shell('<div class="board-workspace"></div>','디자인 보드');
+      releaseBoard=window.OfficeBoard.mount(root.querySelector('.board-workspace'),p,getSpec(p),design(designPreview(p)),{wireframe:p.stage===1,candidate:previewCandidate(p),saveFigmaUrl:p.stage>=1?url=>storage.saveFigmaUrl(p,url):undefined});
+      return;
+    }
+    detail(p);
+  }
+  function previewCandidate(p){return (p.stage===3&&!hasFinalDesign(p))||Boolean(p.designDraft);}
+  function wire(p,editable){
+    const spec=getSpec(p),screens=[...new Set(spec.screens)];
+    const names=[t('상단 탐색','Top navigation'),t('사이드 탐색','Side navigation'),t('카드 중심','Card navigation')];
+    const choices=names.map((name,i)=>{
+      const selected=(Number(p.wireLayout)||0)===i;
+      return btn('wire',name,'option '+(selected?'chosen':''),'data-layout="'+i+'" aria-pressed="'+selected+'" '+(!editable?'disabled':''));
+    }).join('');
+    const rows=screens.map((name,index)=>{
+      const actions=(spec.userFlow||[]).filter(step=>step.screen===name).map(step=>h(step.action));
+      return '<li>'+btn('wire-screen','<span class="wire-screen-index" aria-hidden="true">'+String(index+1).padStart(2,'0')+'</span><span><strong>'+h(name)+'</strong>'+
+        (actions.length?'<small>'+actions.join('<br>')+'</small>':'')+'</span>'+icon('screen',16),'wire-screen','data-screen-index="'+index+'" aria-controls="project-board"')+'</li>';
+    }).join('');
+    return '<div class="wire-brief"><h3>'+t('화면별 구성','Screen outline')+'</h3><ol>'+rows+'</ol><h3>'+t('화면 탐색 방식','Navigation layout')+'</h3><div class="options">'+choices+'</div></div>';
+  }
+  function checks(p,rows=E.checks(p)){return '<div class="check-list">'+rows.map(c=>'<div><span class="check-icon '+(c.ok?'pass':'pending')+'">'+(c.ok?icon('check',15):'!')+'</span><div><b>'+h(c.label)+'</b><p>'+h(c.detail)+'</p></div>'+badge(c.ok?'확인':c.severity==='block'?'수정 필요':'확인 필요',c.ok?'green':'amber')+'</div>').join('')+'</div>';}
+  function sources(p){
+    const r=p.research;if(!r)return '';
+    const method={'official-documents':'공식 문서 직접 조회','live-search':'실시간 웹 검색',mixed:'웹 검색 및 공식 문서 조회'}[r.researchMethod];
+    return '<div class="report"><h3>출시 자료 조사</h3>'+(method?badge(method):'')+'<p>'+h(r.summary||'조사 근거를 확인해 주세요.')+'</p>'+(r.sources||[]).filter(s=>http(s.url)).map(s=>'<p>'+h(s.claim||'')+' <a href="'+h(http(s.url))+'" target="_blank" rel="noopener noreferrer">'+h(s.title||s.url)+'</a></p>').join('')+((r.outstanding||[]).length?'<h3>남은 출시 항목</h3><ul>'+r.outstanding.map(s=>'<li>'+h(s)+'</li>').join('')+'</ul>':'')+(r.reviewedAt?'<small>'+h(new Date(r.reviewedAt).toLocaleString('ko-KR'))+' 기준</small>':'')+'</div>';
+  }
+  function renderPlanningFlow(p){
+    const spec=getSpec(p);
+    const storedScreens=Array.isArray(p.generatedSpec?.screens) && p.generatedSpec.screens.some(name=>typeof name==='string' && name.trim());
+    const steps=p.planned?spec.userFlow||[]:[];
+    const rows=steps.length?steps:p.planned&&storedScreens?spec.screens.map(screen=>({screen})):[];
+    let note='';
+    if(!steps.length){
+      note=rows.length?t('이전 기획에 저장된 화면 순서입니다. 화면별 행동은 아직 기록되지 않았습니다.','These screens are listed in their saved order. The original plan did not record individual actions.'):
+        p.planned?t('이 기획에는 아직 저장된 화면이 없습니다.','This plan has no saved screens yet.'):
+        t('기획 초안이 준비되면 사용자 동선이 표시됩니다.','The user journey will appear with the first draft.');
+    }
+    const columns=rows.length===4?2:Math.min(3,rows.length);
+    const nodes=rows.map(({screen,action},i)=>{
+      // Alternate the direction of each desktop row so every arrow meets the next screen.
+      // The underlying list always stays in reading order.
+      const row=Math.floor(i/columns), offset=i%columns, reverse=row%2===1;
+      const column=reverse?columns-offset:offset+1;
+      const direction=offset===columns-1?'down':reverse?'left':'right';
+      const last=i===rows.length-1;
+      const endpoint=rows.length===1?'':i===0?t('시작','Start'):last?t('도착','End'):'';
+      return `<li class="plan-flow-node" style="--flow-row:${row+1};--flow-col:${column}">
+        <span class="plan-flow-meta"><span class="plan-flow-step-number" aria-hidden="true">${String(i+1).padStart(2,'0')}</span>${endpoint?'<span>'+endpoint+'</span>':''}</span>
+        <div class="plan-flow-copy"><b class="plan-flow-screen">${h(screen)}</b>${action?'<span class="plan-flow-action">'+h(action)+'</span>':''}</div>
+        ${last?'':'<i class="plan-flow-edge" data-direction="'+direction+'" aria-hidden="true"></i>'}
+      </li>`;
+    }).join('');
+    const total=rows.length?t(rows.length+'단계',rows.length+(rows.length===1?' step':' steps')):'';
+    return `<section class="plan-flow" aria-labelledby="planning-flow-title">
+      <div class="plan-flow-titlebar"><h3 class="plan-flow-heading" id="planning-flow-title"><span class="plan-flow-symbol" aria-hidden="true"></span>${t('유저 플로우','User flow')}</h3>${total?'<span class="plan-flow-total">'+total+'</span>':''}</div>
+      ${note?'<p class="plan-flow-note">'+note+'</p>':''}
+      ${nodes?'<div class="plan-flow-canvas"><ol class="plan-flow-steps" role="list" style="--flow-columns:'+columns+'">'+nodes+'</ol></div>':''}
+    </section>`;
+  }
+  function content(p,step,editable){
+    const s=getSpec(p);
+    if(step===0)return planningContent(p,editable);
+    if(step===1)return wire(p,editable);
+    const recheck = btn('recheck','현재 소스로 다시 검수','quiet','data-review="'+(step===2?'prototype':'final')+'" '+(runId?'disabled':''));
+    if(step===2)return checks(p,p.poChecks||E.checks(p))+(p.prototypeHtml||p.generatedHtml?'<div class="actions">'+recheck+'</div><details class="disclosure"><summary>기능 초안 미리보기</summary><div class="frame-slot" data-version="prototype"></div></details>':'');
+    if(step===3){
+      const preview=designPreview(p),selected=design(preview),chosenPage=Math.floor(selected.id/5);
+      const batch=designPages.get(p)??chosenPage,enabled=canChangeDesign(p);
+      const cards=E.designs(preview,batch).map((d,i)=>{
+        const picked=selected.id===d.id,tabbable=picked || (batch!==chosenPage && i===0);
+        return `<div class="design-option">
+          <button type="button" role="radio" aria-checked="${picked}" tabindex="${tabbable?0:-1}" class="design ${picked?'picked':''}" data-act="design" data-index="${d.id}" ${enabled?'':'disabled'}>
+            <span class="design-thumb-space" aria-hidden="true"></span><span class="design-foot"><span><b>${h(d.name)}</b><small>${h(d.style)}</small></span><i aria-hidden="true">${picked?icon('check',13):''}</i></span>
+          </button>
+          <span class="design-thumb" inert aria-hidden="true" data-candidate-thumb="${d.id}"></span>
+        </div>`;
+      }).join('');
+      const paging='<div class="actions">'+(batch?btn('batch',t('이전 5개','Previous five'),'quiet','data-dir="-1"'):'')+btn('batch',t('다른 5개 보기','Show five more'),'quiet','data-dir="1"')+(batch!==chosenPage?btn('selected-design',t('선택한 후보 보기','Show selected design'),'quiet'):'')+'</div>';
+      const apply=p.designDraft && enabled?'<div class="actions design-apply">'+btn('apply-design',t('선택 변경 반영하고 다시 제작','Apply changes and rebuild'),'primary')+btn('cancel-design',t('선택 변경 취소','Discard changes'),'quiet')+'</div>':'';
+      const status=!enabled?t('현재 작업이 끝나면 디자인을 변경할 수 있습니다.','Design selection is available when the current job finishes.'):hasFinalDesign(p)?t('선택을 바꾼 뒤 다시 제작을 눌러 결과에 반영하세요.','Choose a design, then apply your changes to rebuild the project.'):'';
+      return '<div class="section-heading"><h3 id="design-candidates-title">'+t('디자인 후보','Design options')+'</h3><span class="mono">ROUND '+String(batch+1).padStart(2,'0')+'</span></div><div class="design-grid" role="radiogroup" aria-labelledby="design-candidates-title">'+cards+'</div>'+paging+(status?'<p class="muted">'+status+'</p>':'')+apply+'<div class="tokens"><b>선택한 디자인 시스템</b><span>'+h(selected.name)+' · '+h(selected.font)+'</span><span>색상 '+selected.colors.map(c=>'<i style="background:'+col(c)+'"></i>'+h(c)).join(' ')+'</span></div>';
+    }
+    return storeSubmission(p)+'<div class="section-heading"><h3>최종 미리보기</h3>'+badge(labels[p.target])+'</div><div class="frame-slot"></div>'+checks(p)+'<div class="actions">'+recheck+'</div>'+sources(p)+(p.stage===5?release(p):'');
+  }
+  function storeSubmission(p){
+    const guide=E.storeGuide(p.target,document.documentElement.lang);
+    if(!guide)return '';
+    const steps=guide.steps.map((s,i)=>`<li><details ${i===0?'open':''}><summary><span aria-hidden="true">${String(i+1).padStart(2,'0')}</span>${h(s.title)}</summary><div><p>${h(s.detail)}</p>${s.commands.length?'<pre><code>'+s.commands.map(h).join('\n')+'</code></pre>':''}<a href="${h(s.url)}" target="_blank" rel="noopener noreferrer">${t('공식 안내 열기','Open official guide')} ↗</a></div></details></li>`).join('');
+    return `<section class="store-submission" aria-labelledby="store-steps-title"><h3 id="store-steps-title">${h(guide.title)}</h3><p>${h(guide.intro)}</p><ol role="list">${steps}</ol></section>`;
+  }
+  function release(p){
+    const dest={web:['Vercel','https://vercel.com/login'],ios:['App Store Connect','https://appstoreconnect.apple.com/'],android:['Google Play Console','https://play.google.com/console/']}[p.target];
+    return '<div class="delivery"><h3>배포 인계</h3><p>'+h(p.target==='web'?'패키지를 내려받은 뒤 본인의 Vercel 계정에서 프로젝트를 연결하세요.':'개발자 계정에서 번들 식별자, 서명과 심사 정보를 등록하세요.')+'</p><div class="actions">'+btn('export',icon('download')+' 패키지 다운로드','primary')+'<a class="quiet" href="'+dest[1]+'" target="_blank" rel="noopener">'+dest[0]+' 로그인</a></div><label>배포 계정 또는 프로젝트 주소 <input id="destination" value="'+h(p.destination||'')+'" maxlength="250" placeholder="'+(p.target==='web'?'https://vercel.com/내-계정':'개발자 팀 또는 앱 식별자')+'"></label>'+btn('destination','인계 기록 저장','quiet')+'</div>';
+  }
+  function frame(slot,p){
+    const f=document.createElement('iframe');f.setAttribute('sandbox','allow-scripts allow-forms');f.title='생성한 서비스 미리보기';f.referrerPolicy='no-referrer';const saved=(slot.dataset.version==='prototype'&&p.prototypeHtml)||p.generatedHtml;const source=saved?(window.OfficeMaps?.prepare(saved,p)??saved):E.renderArtifact(p);
+    const policy='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; connect-src \'none\'; frame-src \'none\'; form-action \'none\'; base-uri \'none\'">';
+    // Legacy artifacts may omit a head. Apply the preview policy before any project markup.
+    const secured=source.replace(/^\s*(?:<!doctype\s+html\s*>)?/i,opening=>opening+(window.OfficeMaps?.policy(policy,source)||policy));
+    window.OfficeProjectFonts.frame(f,secured,p.fontId);slot.replaceChildren(f);
+  }
+  function connectionIssue(p){
+    if(!p.error)return '';
+    if(/^(?:Failed to fetch|Load failed|NetworkError(?: when attempting to fetch resource\.?)?|Network request failed|fetch failed)$/i.test(p.error.trim()))
+      return t('작업실 또는 실행기에 연결하지 못했습니다. 인터넷 연결과 실행기 창을 확인하고 브라우저의 로컬 네트워크 접근을 허용한 뒤 다시 연결하세요.','The studio or launcher could not be reached. Check your internet connection, open the launcher, allow local network access, then reconnect.');
+    return C.connectionMessage?.(p.errorCode)||'';
+  }
+  function retryIssue(p){
+    const connection=connectionIssue(p);
+    const heading=connection?t('작업실 연결을 확인해 주세요','Check your studio connection'):t('작업을 이어가려면 확인이 필요합니다','Review required to continue');
+    const action=connection?t('다시 연결하고 이어가기','Reconnect and resume'):t('다시 시도','Retry');
+    const help=connection&&p.stage===4&&p.target!=='web'?'<p>'+t('연결되면 저장된 최종 화면의 출시 검수를 이어갑니다. 스토어 제출은 패키지 준비 후 본인의 개발자 계정에서 진행합니다.','Once connected, release review resumes using your saved final screens. Submit through your developer account after the package is ready.')+'</p>':'';
+    return '<div class="issue"'+(connection?' data-connection-issue':'')+'><b>'+heading+'</b><p>'+h(connection||p.error)+'</p>'+help+btn('retry',action,'quiet')+'</div>';
+  }
+  const boardPreferences=new Map();
+  function syncWireSelection(){
+    const selected=root.querySelector('#project-board [data-layer][aria-pressed="true"]')?.dataset.layer;
+    for(const row of root.querySelectorAll('[data-act="wire-screen"]'))row.setAttribute('aria-pressed',String(row.dataset.screenIndex===selected));
+  }
+  function boardOpen(id){
+    if(boardPreferences.has(id))return boardPreferences.get(id);
+    let saved;
+    try{saved=sessionStorage.getItem('mo.board.open.'+id);}catch{}
+    return saved===null||saved===undefined?matchMedia('(min-width: 1000px)').matches:saved==='yes';
+  }
+  function showBoard(p,step,open,remember=false){
+    const grid=root.querySelector('.project-grid'),host=document.getElementById('project-board'),button=root.querySelector('[data-act="toggle-board"]');
+    if(!host||!button)return;
+    if(remember){
+      boardPreferences.set(p.id,open);
+      try{sessionStorage.setItem('mo.board.open.'+p.id,open?'yes':'no');}catch{}
+    }
+    button.setAttribute('aria-expanded',String(open));
+    button.innerHTML=icon('screen',16)+' '+(open?t('디자인 보드 접기','Hide design board'):t('디자인 보드 보기','Show design board'));
+    grid.classList.toggle('with-board',open); host.hidden=!open;
+    if(open&&!host.childElementCount){
+      releaseBoard=window.OfficeBoard.mount(host,p,getSpec(p),design(designPreview(p)),{embedded:true,wireframe:step===1,candidate:step===3&&previewCandidate(p),saveFigmaUrl:url=>storage.saveFigmaUrl(p,url)});
+    }else if(!open&&host.childElementCount){
+      releaseBoard?.();releaseBoard=undefined;host.replaceChildren();
+    }
+    if(step===1)syncWireSelection();
+  }
+  function detail(p){
+    const current=Math.min(p.stage,4),step=focused===null?current:Math.min(focused,current),active=p.stage<5,editable=active&&step===current&&p.mode==='guided'&&!busy;
+    const issue=p.error&&!oldAnswerWarning(p);
+    const banner=busy&&runId===p.id?'<div class="activity"><i class="spin"></i><div><b>'+h(busy)+'</b><small>개인 실행기에서 처리 중입니다.</small></div></div>':issue?retryIssue(p):'';
+    const canAdvance=editable&&!issue&&p.planned;
+    const canResume=active&&step===current&&p.mode==='auto'&&!runId&&!p.paused&&!p.error;
+    const guidedAction=step===0?'<span>'+planningButton(p)+'</span>':['','와이어프레임 승인','검수 확인','이 디자인으로 제작','최종 검수 실행'][step];
+    const actions=canAdvance||canResume?'<div class="advance">'+btn('advance',canResume?'제작 계속 진행':icon('check',16)+guidedAction,'primary')+'</div>':'';
+    shell('<div class="title"><div><div class="eyebrow">PROJECT WORKSPACE</div><h1>'+h(p.name||p.brief)+'</h1><p>'+h(labels[p.target])+' · '+(p.mode==='auto'?'질문 없이 자동 진행':'질문하며 진행')+'</p></div>'+(p.stage===5?badge('패키지 준비 완료','green'):p.mode==='auto'?btn('pause',icon(paused?'play':'pause',15)+(paused?' 계속 진행':' 단계 후 일시정지'),'quiet'):'')+'</div><div class="steps">'+short.map((s,i)=>'<button class="'+(step===i?'here ':'')+(i<p.stage?'done':'')+'" data-act="step" data-step="'+i+'" '+(i>current?'disabled':'')+'><i>'+(i<p.stage?icon('check',13):i+1)+'</i>'+s+'</button>').join('')+'</div><div class="project-grid"><section class="stage-panel"><header>'+avatar(step)+'<div><small>'+roles[step]+'</small><h2>'+stages[step]+'</h2></div>'+badge(p.stage===5||step<p.stage?'완료':busy?'작업 중':p.mode==='guided'?'확인 대기':paused?'일시정지':'진행 중')+'</header>'+banner+content(p,step,editable)+actions+'</section><div class="side-panels"><section class="office-mini"><div class="section-heading"><h3>팀 작업실</h3><i class="lamp"></i></div><div class="office-role-portrait">'+avatar(current,true)+'</div><small>'+h(active?roles[current]+' 담당 단계':'모든 단계 종료')+'</small></section><section class="timeline"><h3>'+icon('log')+' 작업 기록</h3>'+(p.log||[]).slice().reverse().map(l=>'<article><i style="background:'+colors[Math.min(4,l.stage)]+'"></i><small>'+time(l.at)+'</small><b>'+h(l.title)+'</b><p>'+h(l.detail)+'</p></article>').join('')+'</section></div></div>','프로젝트 작업실');
+    if(step>=1){
+      const title=root.querySelector('.title'),otherAction=title.children[1],boardActions=document.createElement('div');
+      boardActions.className='board-project-actions';
+      boardActions.innerHTML=btn('toggle-board','','quiet board-toggle','aria-controls="project-board"');
+      if(otherAction)boardActions.append(otherAction);
+      title.append(boardActions);
+      const host=document.createElement('section');
+      host.id='project-board';host.setAttribute('aria-label',t('디자인 보드','Design board'));
+      root.querySelector('.side-panels').before(host);
+      showBoard(p,step,boardOpen(p.id));
+    }
+    root.querySelector('.timeline').insertAdjacentHTML('afterbegin',window.OfficeModelUsage.receipts(p));
+    const editor=document.createElement('section');
+    root.querySelector('.stage-panel').append(editor);
+    const imageStage=window.OfficeDesignImages.stageFor(step);
+    if(imageStage)editor.insertAdjacentHTML('beforebegin',window.OfficeDesignImages.panel(p,imageStage,C.workspace?.imageGenerationAvailable===true,imageWork.has(p.id),Boolean(runId)));
+    window.OfficeStageEdits.mount(editor,p,step,(...args)=>submitRevision(p,...args),say);
+    const failedEdit=p.stageRequests?.find(row=>row.state==='failed');
+    if(failedEdit && failedEdit.stage!==step){
+      const alert=document.createElement('div');alert.className='issue';
+      alert.innerHTML='<b>'+h(stages[failedEdit.stage])+' 단계의 수정 요청을 확인해 주세요.</b>'+btn('step','수정 요청 확인','quiet','data-step="'+Number(failedEdit.stage)+'"');
+      editor.before(alert);
+    }
+    if(step===3 && p.generatedHtml && p.stageRequests?.some(row=>row.stage===3&&row.state==='applied')){
+      const preview=document.createElement('details');preview.className='disclosure';preview.open=true;
+      preview.innerHTML='<summary>수정한 디자인 미리보기</summary><div class="frame-slot"></div>';editor.before(preview);
+    }
+    for(const slot of root.querySelectorAll('.frame-slot'))frame(slot,p);
+    const stageHeader=root.querySelector('.stage-panel > header');
+    stageHeader.insertAdjacentHTML('afterend',stageCrew(p,step)+window.OfficeSupervisor.report(p,step,h,C.workspace?.agentWorkflowVersion));
+    stageHeader.insertAdjacentHTML('afterend',window.OfficeSpecialists.panel(p,step,C.workspace?.specialistWorkflowVersion===1,!runId&&!busy&&!imageWork.has(p.id),h));
+    if(step===3){
+      const system=root.querySelector('.tokens');
+      const candidate=designPreview(p);
+      const batch=designPages.get(p)??Math.floor(design(candidate).id/5);
+      releaseCandidates=window.OfficeBoard.mountCandidates(root.querySelector('.design-grid'),candidate,getSpec(p),E.designs(candidate,batch));
+      window.OfficeKitCatalog.projectControl(system,candidate,design(candidate),canChangeDesign(p)?async value=>{
+        try{await setDesignChoice(p,{designKit:value||null});}
+        catch(err){say(err.message);}
+      }:null);
+      const palette=design(candidate).colors,paletteName=paletteLabel(candidate);
+      const chips=palette.map(c=>'<i style="background:'+col(c)+'"></i>').join('');
+      system.insertAdjacentHTML('beforebegin','<div class="project-key"><span class="project-palette-chips" aria-hidden="true">'+chips+'</span><b>'+t('프로젝트 키컬러','Project key color')+'</b><small>'+h(paletteName)+' · '+h(palette[2])+'</small>'+(canChangeDesign(p)?btn('keycolor',t('색 조합 고르기','Choose palette'),'quiet'):'')+'</div>');
+      if(T.applies(T.members[12],p))system.insertAdjacentHTML('afterend',mediaHandoff(p));
+      window.OfficeProjectFonts.control(system,candidate,design({...candidate,fontId:null}).font,canChangeDesign(p)?async fontId=>{
+        try{await setDesignChoice(p,{fontId});}catch(error){say(error.message);}
+      }:null);
+    }
+    const tokens=root.querySelector('.tokens');
+    if(tokens){
+      const d=design(designPreview(p)).tokens,grid=window.OfficeDesignLibrary.layoutGrid,metrics=document.createElement('span');
+      metrics.textContent=t(
+        '키라인 '+d.keyline+'px · 데스크톱 '+grid.desktop.columns+'열 · 모바일 '+grid.mobile.columns+'열 · 콘텐츠 '+d.columns+'열 · 간격 '+d.gap+'px · 모서리 '+d.radius+'px',
+        'Keyline '+d.keyline+'px · Desktop '+grid.desktop.columns+' columns · Mobile '+grid.mobile.columns+' columns · Content '+d.columns+' column'+(d.columns===1?'':'s')+' · Gap '+d.gap+'px · Radius '+d.radius+'px');
+      tokens.append(metrics);
+    }
+  }
+  const revisionWrites=new Map();
+  async function submitRevision(p,stage,text,id=crypto.randomUUID(),action='new',designChoice){
+    if(runId && runId!==p.id)throw new Error('현재 프로젝트 제작이 끝나면 반영할 수 있습니다. 입력한 내용은 여기에 보관됩니다.');
+    const change=window.OfficeStageEdits.change(stage,text,id,action,designChoice);
+    const enqueue=async lock=>{
+      if(!lock)throw new Error('다른 탭에서 이 프로젝트를 작업 중입니다. 입력한 내용을 보관했습니다.');
+      const write=action==='cancel'?storage.write(p,record=>{
+        record.stageRequests=change(record.stageRequests||[]);
+        if(record.revisionCandidate?.id===id||record.revisionReview?.id===id)delete record.revisionCandidate;
+        if(record.revisionReview?.id===id)delete record.revisionReview;
+      }):storage.save(p,change);
+      revisionWrites.set(p.id,write);
+      try{await write;}finally{if(revisionWrites.get(p.id)===write)revisionWrites.delete(p.id);}
+    };
+    if(runId===p.id || !navigator.locks)await enqueue(true);
+    else await navigator.locks.request('little-office-'+p.id,{ifAvailable:true},enqueue);
+    render();
+    if(action==='cancel'){
+      if(!runId && (window.OfficeStageEdits.pending(p)||(p.mode==='auto'&&!p.paused&&!p.error&&!window.OfficeStageEdits.failed(p)&&p.stage<5)))
+        void execute(p).catch(e=>say(e.message));
+      return;
+    }
+    say('요청을 저장했습니다. 진행 중인 작업이 끝나면 반영합니다.');
+    if(!runId)void execute(p).catch(e=>say(e.message));
+  }
+  async function applyRevision(p,row){
+    const edits=window.OfficeStageEdits;
+    busy=stages[row.stage]+' 수정 요청을 반영하고 있습니다';render();
+    let update;
+    try {
+      const supervised=C.workspace?.agentWorkflowVersion===1;
+      const key=supervised?await window.OfficeSupervisor.fingerprint({input:apiInput(p),row:[row.id,row.text,row.stage,row.designChoice]}):null;
+      const rejected=p.revisionReview?.id===row.id&&p.revisionReview.status==='blocked';
+      if(supervised&&!rejected&&p.revisionCandidate?.key===key)update=p.revisionCandidate.update;
+      else {
+        const feedback=rejected?[p.revisionReview.summary,...p.revisionReview.findings]
+          .map(detail=>({label:'감독 보완 요청',ok:false,detail})):[];
+        const candidate=await edits.regenerate(p,row,{api:(name,input)=>modelCall(p,name,feedback.length?{...input,checks:[...(input.checks||[]),...feedback]}:input),
+          input:apiInput,build:storeBuild,verify:verifyAndRepair,review:reviewRelease});
+        update=Object.fromEntries(Object.entries(candidate).filter(([k,v])=>JSON.stringify(v)!==JSON.stringify(p[k])));
+        if(supervised){p.revisionCandidate={key,id:row.id,update};delete p.revisionReview;await storage.save(p);}
+      }
+      if(supervised){
+        const candidate={...p,...update,stage:row.stage,stageRequests:[...edits.applied(p.stageRequests),{...row,state:'applied'}]};
+        await supervise(candidate,row.stage,{original:p,revisionId:row.id});
+      }
+    }catch(e){
+      const text=e.message||'수정본을 확인하지 못했습니다.';
+      p.stageRequests=p.stageRequests.map(r=>r.id===row.id?{...r,state:'failed',error:text}:r);
+      await storage.save(p);
+      if(view==='project'&&currentId===p.id)focused=row.stage;
+      say(text);return false;
+    }
+    const snapshot=edits.backup(p),previous=Object.fromEntries(Object.keys(update).map(key=>[key,p[key]]));
+    const lastBackup=p.previousArtifact,previousError=p.error;
+    const supervisionBackup={agentReviews:p.agentReviews,revisionCandidate:p.revisionCandidate,revisionReview:p.revisionReview,pendingSupervision:p.pendingSupervision};
+    const entry={stage:row.stage,title:'수정 요청 반영',detail:row.text,at:Date.now()};
+    p.stageRequests=p.stageRequests.map(r=>r.id===row.id?{...r,state:'applied',at:entry.at,error:''}:r);
+    Object.assign(p,update,{previousArtifact:snapshot,error:''});p.log=[...(p.log||[]),entry];
+    if(C.workspace?.agentWorkflowVersion===1){
+      p.agentReviews=Object.fromEntries(Object.entries(p.agentReviews||{}).filter(([stage])=>Number(stage)<row.stage));
+      if(p.revisionReview?.id===row.id)p.agentReviews[row.stage]=p.revisionReview;
+      delete p.revisionCandidate;delete p.revisionReview;delete p.pendingSupervision;
+    }
+    try{await storage.save(p);}catch(e){
+      Object.assign(p,previous,supervisionBackup,{previousArtifact:lastBackup,error:previousError});
+      p.stageRequests=p.stageRequests.map(r=>r.id===row.id?row:r);p.log=p.log.filter(item=>item!==entry);throw e;
+    }
+    if(view==='project'&&currentId===p.id)focused=row.stage;
+    announce(entry.title); return true;
+  }
+  function updateEstimate(){
+    const display=root.querySelector('[data-usage-forecast]');
+    if(display)display.textContent=window.OfficeModelUsage.figures(draft,mode,projects);
+  }
+  async function modelCall(p,kind,input){
+    if(C.workspace?.agentWorkflowVersion===0)throw new Error(t('단계별 에이전트 감독을 사용하려면 최신 나오너 실행기로 다시 연결해 주세요.','Reconnect the updated MO launcher to run supervised jobs.'));
+    const repair=input.html&&(input.phase==='repair'||input.checks?.some(row=>!row.ok));
+    const workerId=kind==='build'?(repair?'repair':input.phase==='prototype'?'prototype':'implementation'):kind==='review'?'release':kind==='supervise'?'supervisor':'plan';
+    const result=await withLiveAssignment(p,window.OfficeSupervisor.workerName(workerId),busy||p.name||p.brief,()=>C.api(kind,input));
+    const original=projects.find(item=>item.id===p.id)||p;
+    window.OfficeModelUsage.record(original,kind,result.usage);
+    const worker=window.OfficeSupervisor.workerName(result.worker);
+    if(worker&&kind!=='supervise')addLog(original,worker+' · '+t('작업 완료','Task completed'),result.usage?.model||'');
+    return result;
+  }
+  function handoffInput(p,stage){
+    const input=apiInput(p);
+    const wirePlan=stage===1&&!p.generatedHtml;
+    const checks=stage>0&&!wirePlan?E.checks(p):[];
+    return {...input,handoffStage:stage,checks,handoffArtifact:wirePlan?'wireframe-plan':undefined,
+      releaseEvidence:stage===4?{verified:p.research?.verified===true,sourceCount:p.research?.sources?.length||0,
+        blockers:p.research?.blockers||[],sources:(p.research?.sources||[]).map(s=>({title:s.title,url:s.url,claim:s.claim}))}:undefined};
+  }
+  async function supervise(p,stage,{checkpoint=false,original=p,revisionId}={}){
+    if(C.workspace?.agentWorkflowVersion!==1)return;
+    const input=handoffInput(p,stage),key=await window.OfficeSupervisor.fingerprint(input);
+    const existing=revisionId?original.revisionReview:original.agentReviews?.[stage];
+    if(existing?.key===key&&existing.status==='passed'&&(!revisionId||existing.id===revisionId))return;
+    if(checkpoint){
+      p.pendingSupervision={stage,key};
+      await storage.save(p);
+    }
+    busy=t('감독 에이전트가 단계 결과를 확인하고 있습니다','The supervisor is checking the handoff');render();
+    const defects=input.checks.filter(c=>!c.ok&&c.severity==='block');
+    // The prototype handoff can carry functional defects to the following QA stage.
+    // A final artifact or a QA handoff must pass the independent browser checks.
+    const localBlock=stage>=2&&defects.length>0;
+    const result=localBlock?{passed:false,summary:t('브라우저 검사를 통과하지 못했습니다.','Browser checks failed.'),
+      findings:defects.map(c=>c.label+' · '+c.detail)}:await modelCall(original,'supervise',input);
+    if(typeof result.passed!=='boolean'||!result.summary||!Array.isArray(result.findings))throw new Error(t('감독 검토 결과를 확인할 수 없습니다. 다시 시도해 주세요.','The supervisor returned an incomplete review. Retry this handoff.'));
+    const receipt={key,stage,status:result.passed?'passed':'blocked',summary:result.summary,findings:result.findings,at:Date.now(),source:localBlock?'browser':'supervisor'};
+    if(revisionId)original.revisionReview={...receipt,id:revisionId};
+    else original.agentReviews={...original.agentReviews,[stage]:receipt};
+    addLog(original,t('감독 · ','Supervisor · ')+(result.passed?t('인계 승인','Handoff approved'):t('보완 요청','Changes requested')),result.summary);
+    if(!result.passed)throw Object.assign(new Error([result.summary,...result.findings].join(' · ')),{code:'supervision_blocked'});
+  }
+  async function planHandoff(p,guided,feedback){
+    const rework=feedback.length>0;
+    if(!p.planned||rework){
+      busy='최초 요청을 읽고 기획을 정리하고 있습니다';render();
+      const result=await modelCall(p,'plan',{...apiInput(p),...(rework?{checks:feedback}:{})});
+      if(!result.spec?.features?.length)throw new Error('기획 명세를 받지 못했습니다.');
+      p.generatedSpec=result.spec;p.generatedQuestions=Array.isArray(result.questions)?result.questions:E.questions(p);p.recommendations=result.recommendations||{};p.name=result.spec.name;p.planned=true;
+      addLog(p,'기획 초안 작성',result.spec.description);
+      if(guided&&!rework)return false;
+    }
+    if(guided){
+      const questions=getQs(p),answers={...p.answers};
+      for(const q of questions){
+        if(hasPlanAnswer(p,q))continue;
+        const suggested=recommendedAnswer(p,q);
+        if(suggested)answers[q.id]=suggested;
+        else delete answers[q.id];
+      }
+      if(!rework&&questions.some(q=>Boolean(answers[q.id]?.trim()))){
+        busy='선택한 답변을 기획에 반영하고 있습니다';render();
+        const r=await modelCall(p,'plan',apiInput({...p,answers}));
+        if(!r.spec?.features?.length)throw new Error('수정된 기획을 받지 못했습니다.');
+        p.generatedSpec=r.spec;p.name=r.spec.name;
+      }
+      p.answers=answers;
+    }else {for(const q of getQs(p))p.answers[q.id]||=p.recommendations?.answers?.find(a=>a.id===q.id)?.value||q.options?.[0]||getSpec(p).audience;}
+    addLog(p,guided?'기획 승인':'기획 자동 결정',(!guided&&p.recommendations?.reason)||getSpec(p).audience+' · '+getSpec(p).features.slice(0,2).join(', '));
+    p.wireLayout=p.wireLayout??p.recommendations?.wireLayout??(/목록|관리|대시보드/.test(p.brief)?1:/사진|카드|전시/.test(p.brief)?2:0);
+  }
+  async function makePrototype(p,guided,feedback){
+    busy='와이어프레임을 실행 가능한 초안으로 만들고 있습니다';render();
+    const r=await modelCall(p,'build',{...apiInput(p),phase:'prototype',...(feedback.length?{checks:feedback}:{})});if(!r.html)throw new Error('실행할 화면을 받지 못했습니다.');
+    storeBuild(p,r,true);p.browserReview=await E.verifyArtifact(p);
+    addLog(p,guided?'와이어프레임 승인':'화면 구조 자동 선택',['상단 탐색','사이드 탐색','카드 중심'][Number(p.wireLayout)]+' · '+getSpec(p).screens.join(', '));
+  }
+  async function verifyPrototype(p,guided,feedback){
+    busy='초안의 기능과 보안 항목을 검수하고 있습니다';render();await verifyAndRepair(p,'prototype',feedback);p.poChecks=E.checks(p);
+    addLog(p,'PO 검수 기록',E.checks(p).filter(c=>c.ok).length+'개 검사 확인. 세부 결과는 기능·보안 검수에서 볼 수 있습니다.');
+  }
+  async function implementDesign(p,guided,feedback){
+    busy='선택한 디자인 시스템으로 최종 화면을 제작하고 있습니다';render();
+    const r=await modelCall(p,'build',{...apiInput(p),phase:'final',...(feedback.length?{checks:feedback}:{})});if(!r.html)throw new Error('최종 화면을 받지 못했습니다.');
+    storeBuild(p,r);p.browserReview=await E.verifyArtifact(p);p.research=null;
+    addLog(p,guided?'디자인 선택 반영':'디자인 자동 선택',design(p).name+' · '+design(p).style);
+  }
+  async function reviewForRelease(p,guided,feedback){
+    busy='최종 결과를 시험하고 공식 출시 자료를 조사하고 있습니다';render();
+    await reviewRelease(p,true,feedback);
+  }
+  const stageWorkers=[planHandoff,makePrototype,verifyPrototype,implementDesign,reviewForRelease];
+  function askSpecialist(p,role,purpose,mode,row){
+    const invoke=(...args)=>withLiveAssignment(p,window.OfficeCast.localized(role.i).role,args[1].purpose,()=>C.api(...args));
+    const callbacks={api:invoke,input:project=>({...apiInput(project),...(project.generatedHtml?{checks:E.checks(project)}:{})}),save:project=>storage.save(project),record:window.OfficeModelUsage.record,
+      show:(member,task)=>{busy=member.title+' · '+task;render();}};
+    return window.OfficeSpecialists.run(p,p.stage,role,purpose,mode,callbacks,row);
+  }
+  async function callStageSpecialist(p){
+    if(C.workspace?.specialistWorkflowVersion!==1)return;
+    const previous=window.OfficeSpecialists.eligible(p,p.stage);
+    const pending=previous.find(row=>row.status==='pending');
+    if(pending)await askSpecialist(p,window.OfficeSpecialists.find(pending.roleId),pending.purpose,pending.mode,pending);
+    const role=T.autoSpecialist(p,p.stage);
+    if(role&&!previous.some(row=>row.mode==='auto'||row.roleId===role.id)){
+      const task=(p.generatedSpec?.features?.[0]||p.brief).slice(0,180);
+      await askSpecialist(p,role,'「'+task+'」 · '+role.assignment,'auto');
+    }
+  }
+  async function createDesignImage(p,stage,instruction,automatic=false){
+    const images=window.OfficeDesignImages,previous=p.imageAttempts?.[stage];
+    if(imageWork.has(p.id)||!C.workspace?.imageGenerationAvailable)return;
+    if(automatic&&(!p.automaticImages||p.mode!=='auto'||previous||p.designImages?.[stage]||!images.useful(p)))return;
+    const resume=['working','interrupted'].includes(previous?.status);
+    const request=resume&&previous.request?previous.request:images.prompt(p,stage,getSpec(p),design(p),instruction);
+    const update=(status,error='')=>{p.imageAttempts={...p.imageAttempts,[stage]:{status,request,error}};};
+    imageWork.add(p.id);
+    try{
+      update('working');await storage.save(p);render();
+      let asset;
+      try{
+        const response=await withLiveAssignment(p,'GPT Image 2',request.screen+' · '+t('화면 이미지 생성','Generating screen artwork'),()=>C.api('design-image',request,p.id,resume));
+        if(response.stage!==stage||!images.valid(response))throw new Error(t('JPEG 이미지 응답을 확인해 주세요.','The image response was invalid.'));
+        asset={model:response.model,stage,dataUrl:response.dataUrl,alt:String(response.alt||request.screen).slice(0,500),screen:request.screen,usage:response.usage,createdAt:Date.now()};
+      }catch(error){
+        update(error.transport?'interrupted':'failed',error.message||t('이미지 생성에 실패했습니다.','Image generation failed.'));
+        await storage.save(p);return;
+      }
+      const prior=p.designImages;
+      p.designImages={...prior,[stage]:asset};update('saved');
+      if(stage==='design'&&p.stage>=4&&p.generatedHtml){
+        p.stage=4;p.research=null;p.releaseReview=null;delete p.releaseRepair;delete p.pendingSupervision;
+        p.agentReviews=Object.fromEntries(Object.entries(p.agentReviews||{}).filter(([step])=>Number(step)<3));
+        p.browserReview=await E.verifyArtifact(p);
+      }
+      try{await storage.save(p);}catch(error){p.designImages=prior;throw error;}
+    }finally{imageWork.delete(p.id);render();}
+  }
+  async function execute(p,reconnect=false){
+    if(designWrites.has(p))await designWrites.get(p);
+    if(runId){if(runId!==p.id)say('다른 프로젝트를 제작 중입니다. 완료 후 이 화면에서 이어갈 수 있습니다.');return;}
+    const edits=window.OfficeStageEdits;
+    if(p.stage===5&&!edits.pending(p))return;
+    const work=async lock=>{
+      if(!lock){say('이 프로젝트가 다른 탭에서 진행 중입니다.');return;}
+      runId=p.id;
+      try {
+        if(reconnect){busy=t('작업실과 실행기를 다시 연결하고 있습니다','Reconnecting to your launcher');render();await C.ensure(true);}
+        do {
+          const pending=edits.pending(p);
+          if(pending){
+            const applied=await applyRevision(p,pending);
+            if(!applied)break;
+            busy='';render();
+            continue;
+          }
+          if(edits.failed(p))break;
+          p.error='';delete p.errorCode;const stage=p.stage, guided=p.mode==='guided';
+          if(C.workspace?.agentWorkflowVersion===0)throw new Error(t('새 실행기를 연결한 뒤 이 단계에서 다시 시도하세요.','Connect the updated launcher and retry this stage.'));
+          const pendingReview=p.pendingSupervision;
+          const sameHandoff=pendingReview?.stage===stage && pendingReview.key===await window.OfficeSupervisor.fingerprint(handoffInput(p,stage));
+          const prior=p.agentReviews?.[stage];
+          const rework=sameHandoff&&prior?.key===pendingReview.key&&prior.status==='blocked';
+          const feedback=rework?[prior.summary,...prior.findings].map(detail=>({label:'독립 감독 보완 요청',ok:false,detail})):[];
+          if(!sameHandoff||rework){
+            await callStageSpecialist(p);
+            const imageStage=window.OfficeDesignImages.stageFor(stage);
+            if(imageStage)await createDesignImage(p,imageStage,'',true);
+            const ready=await stageWorkers[stage](p,guided,feedback);
+            if(ready===false){await storage.save(p);break;}
+          }
+          try{await supervise(p,stage,{checkpoint:true});}
+          catch(err){
+            if(err.code!=='supervision_blocked'||guided||p.paused||p.autoSupervisorRetryStage===stage)throw err;
+            p.autoSupervisorRetryStage=stage;
+            addLog(p,t('담당 에이전트에 수정 요청','Sent back to the assigned agent'),err.message);
+            await storage.save(p);
+            continue;
+          }
+          if(stage===2){
+            const hint=/어두운|다크|개발|테크/.test(p.brief)?3:/차분|일기|기록|책/.test(p.brief)?1:/강렬|스포츠|운동/.test(p.brief)?2:0;
+            p.designIndex=(E.designs(p,0)[p.recommendations?.designSlot]||E.designs(p,0)[hint]).id;
+          }
+          if(stage===4)addLog(p,'출시 패키지 준비',p.research.sources.length+'개 자료를 검토했습니다.');
+          delete p.pendingSupervision;delete p.autoSupervisorRetryStage;p.stage=stage+1;
+          await storage.save(p);
+          const writing=revisionWrites.get(p.id);if(writing)await writing.catch(()=>{});
+          if(stage===4 && p.stage===5 && !edits.pending(p) && !p.paused)
+            void window.OfficeNotifications?.completed({subject:C.workspace.subject,id:p.id,revision:p.revision,name:p.name}).catch(()=>{});
+          focused=null;busy='';render();
+          if(p.mode==='auto'&&!p.paused&&p.stage<5)await new Promise(r=>setTimeout(r,50));
+        }while(edits.pending(p)||(p.mode==='auto'&&!p.paused&&!edits.failed(p)&&p.stage<5));
+      }catch(e){p.error=e.message||'작업을 완료할 수 없습니다.';p.errorCode=e.code||'';addLog(p,'작업 확인 필요',p.error);try{await storage.save(p);}catch(ex){say(ex.message);}}
+      finally{runId='';busy='';render();if(storage.needsMerge.size)scheduleRefresh();}
+    };
+    if(navigator.locks)await navigator.locks.request('little-office-'+p.id,{ifAvailable:true},work);else await work(true);
+  }
+  async function reviewRelease(p,checkpoint=false,feedback=[]){
+    await verifyAndRepair(p,'final');
+    const input={...apiInput(p),checks:[...E.checks(p),...feedback]};
+    let fingerprint,prior;
+    if(checkpoint){
+      const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(input)));
+      fingerprint=btoa(String.fromCharCode(...new Uint8Array(digest)));
+      if(p.releaseRepair?.fingerprint===fingerprint)prior=p.releaseRepair;
+      else delete p.releaseRepair;
+    }
+    let r=prior||await modelCall(p,'review',input);
+    if(r.blockers?.length){
+      if(checkpoint&&!prior){
+        p.releaseRepair={fingerprint,blockers:r.blockers};
+        await storage.save(p);
+      }
+      busy='출시 검수에서 발견한 기능 결함을 보완하고 있습니다';render();
+      const fix=await modelCall(p,'build',{...apiInput(p),phase:'final',checks:r.blockers.map(detail=>({label:'출시 검수',ok:false,detail}))});
+      if(!fix.html)throw new Error('출시 검수에서 발견한 결함의 수정본을 받지 못했습니다.');
+      storeBuild(p,fix);
+      if(checkpoint){delete p.releaseRepair;await storage.save(p);}
+      await verifyAndRepair(p,'final');
+      r=await modelCall(p,'review',{...apiInput(p),checks:E.checks(p)});
+    }
+    p.research={summary:r.summary,sources:r.sources||[],blockers:r.blockers||[],outstanding:[...(r.blockers||[]),...(r.outstanding||[])],researchMethod:r.researchMethod,verified:r.verified,reviewedAt:r.reviewedAt||new Date().toISOString()};p.releaseReview=p.research;
+    if(r.blockers?.length)throw new Error('최종 검수에서 보완이 필요합니다. '+r.blockers.join(' · '));
+    if(!r.verified||!p.research.sources.some(s=>http(s.url)))throw new Error('실제 검색 출처를 확보하지 못했습니다. 검색 가능한 계정 상태에서 최종 검수를 다시 실행해 주세요.');
+  }
+  async function verifyAndRepair(p,phase,feedback=[]){
+    p.browserReview=await E.verifyArtifact(p);
+    const failures=()=>{
+      const rows=E.checks(p);
+      if(phase==='prototype')p.poChecks=rows;
+      const environment=rows.find(row=>row.environment);
+      if(environment)throw new Error(environment.detail);
+      return rows.filter(c=>!c.ok&&c.severity==='block');
+    };
+    const first=[...failures(),...feedback];
+    if(first.length){
+      const fix=await modelCall(p,'build',{...apiInput(p),phase,checks:first});
+      if(fix.html){storeBuild(p,fix,phase==='prototype');p.browserReview=await E.verifyArtifact(p);}
+      const remaining=failures();
+      if(remaining.length)throw new Error('검수에서 수정을 요청했습니다. '+remaining.map(c=>c.label).join(', '));
+    }
+  }
+  async function recheckSource(p,prototype){
+    if(runId)return;
+    const work=async lock=>{
+      if(!lock){say('다른 탭에서 이 프로젝트를 검사하고 있습니다.');return;}
+      runId=p.id;busy='저장된 소스로 브라우저 검수를 다시 실행하고 있습니다';render();
+      try{
+        const html=prototype?(p.prototypeHtml||p.generatedHtml):p.generatedHtml;
+        const acceptanceTests=prototype?(p.prototypeAcceptanceTests??(html===p.generatedHtml?p.acceptanceTests:[])):p.acceptanceTests;
+        const candidate={...p,stage:prototype?2:p.stage,generatedHtml:html,acceptanceTests};
+        candidate.browserReview=await E.verifyArtifact(candidate);
+        const rows=E.checks(candidate), blockers=rows.filter(row=>!row.ok&&row.severity==='block');
+        const update={};
+        if(prototype)update.poChecks=rows;
+        if(!prototype||(p.stage<=3&&html===p.generatedHtml))update.browserReview=candidate.browserReview;
+        if(!blockers.length&&(prototype?p.stage===2:p.stage===4)&&/^(검수에서 수정을 요청했습니다|모바일 검수 창의 크기|검사 프레임에서 제한 시간)/.test(p.error||'')){
+          update.error='';
+        }
+        const previous=Object.fromEntries(Object.keys(update).map(key=>[key,p[key]]));
+        Object.assign(p,update);
+        try{await storage.save(p);}catch(error){Object.assign(p,previous);throw error;}
+        say(blockers.length?'다시 검수했습니다. 수정이 필요한 항목 '+blockers.length+'개를 확인해 주세요.':'현재 소스로 검수를 마쳤습니다.');
+      }finally{runId='';busy='';render();if(storage.needsMerge.size)scheduleRefresh();}
+    };
+    if(navigator.locks)await navigator.locks.request('little-office-'+p.id,{ifAvailable:true},work);else await work(true);
+    if(window.OfficeStageEdits.pending(p)&&!runId)await execute(p);
+  }
+  async function openProject(p){
+    if(!p)return;currentId=p.id;view='project';focused=null;paused=Boolean(p.paused);location.hash='project/'+encodeURIComponent(p.id);render();
+    if(window.OfficeStageEdits.pending(p)||(!window.OfficeStageEdits.failed(p)&&!p.error&&!paused&&p.stage<5&&(p.mode==='auto'||!p.planned)))await execute(p);
+  }
+  function navigate(v){view=v;navOpen=false;location.hash=v;render();}
+  function route(){
+    const [v,id]=location.hash.slice(1).split('/');
+    if((v==='board'||v==='project')&&id&&!projects.some(p=>p.id===id)){currentId=id;view='missing';navOpen=false;render();return;}
+    if(v==='board'&&projects.some(p=>p.id===id)){currentId=id;view='board';navOpen=false;render();}
+    else if(v==='project'&&projects.some(p=>p.id===id)){if(view==='project'&&currentId===id)return;void openProject(projects.find(p=>p.id===id));}
+    else{
+      view=['library','team','kits','notifications'].includes(v)||(v==='members'&&C.workspace?.isOwner)?v:'home';
+      if(view==='team')selectedMember=T.members.find(m=>m.id===id)?.i??0;
+      navOpen=false;render();
+      if(v==='home'&&id==='shelf')(root.querySelector('.mo-recent-projects')||root.querySelector('.mo-shelf'))?.scrollIntoView({block:'start'});
+    }
+  }
+  function updatePlanControls(p){
+    const progress=root.querySelector('.plan-progress'),caption=root.querySelector('.advance [data-act="advance"] span');
+    if(progress)progress.textContent=answerProgress(p,getQs(p));
+    if(caption)caption.textContent=planningButton(p);
+  }
+  root.addEventListener('input',e=>{
+    if(e.target.id==='brief'){draft=e.target.value;updateEstimate();}
+    if(e.target.dataset.custom===undefined)return;
+    const p=project(),q=getQs(p)[Number(e.target.dataset.custom)];
+    p.answers||={};
+    p.answers[q.id]=e.target.value;
+    for(const option of e.target.closest('fieldset').querySelectorAll('.option')){
+      const selected=option.dataset.option===e.target.value;
+      option.classList.toggle('chosen',selected);option.setAttribute('aria-pressed',String(selected));
+    }
+    updatePlanControls(p);
+  });
+  root.addEventListener('change',async e=>{if(e.target.id==='target')target=e.target.value;if(e.target.id==='auto-design-images')automaticImages=e.target.checked;if(e.target.dataset.custom!==undefined)try{await storage.save(project());}catch(err){say(err.message);}});
+  root.addEventListener('change',e=>{
+    const id=e.target.dataset.selectProject;
+    if(!id||deletingProjects)return;
+    if(e.target.checked)selectedProjects.add(id);else selectedProjects.delete(id);
+    const button=root.querySelector('[data-act="delete-selected"]');
+    if(button){button.textContent=deleteLabel(selectedProjects.size);button.disabled=!selectedProjects.size;}
+  });
+  root.addEventListener('keydown',event=>{
+    if(event.key==='Escape'){
+      const account=root.querySelector('.studio-account[open]');
+      if(account){account.open=false;account.querySelector('summary').focus({preventScroll:true});event.preventDefault();return;}
+    }
+    const current=event.target.closest('.design[role="radio"]');
+    if(!current || current.disabled)return;
+    const options=[...current.closest('.design-grid').querySelectorAll('.design')],index=options.indexOf(current);
+    const direction={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[event.key];
+    const next=direction!=null?(index+direction+options.length)%options.length:event.key==='Home'?0:event.key==='End'?options.length-1:null;
+    if(next==null)return;
+    event.preventDefault();options[next].focus({preventScroll:true});options[next].click();
+  });
+  root.addEventListener('submit',async e=>{
+    if(e.target.matches('[data-account-name-form]')){
+      e.preventDefault();
+      const form=e.target,field=form.elements.nickname,save=form.querySelector('[type="submit"]');
+      if(save.disabled)return;
+      const nickname=field.value.trim(),subject=C.workspace?.subject;
+      const status=()=>root.querySelector('.studio-account [data-account-result]');
+      if(Array.from(nickname).length>40){
+        status().textContent=t('표시 이름을 40자 이내로 입력해 주세요.','Use up to 40 characters for your display name.');
+        field.focus();return;
+      }
+      save.disabled=true;field.readOnly=true;
+      try{
+        await C.setNickname(nickname);
+        if(C.workspace?.subject===subject&&status())status().textContent=t('표시 이름을 저장했습니다.','Display name saved.');
+      }catch(error){
+        if(C.workspace?.subject===subject&&status())status().textContent=error.message;
+      }finally{save.disabled=false;field.readOnly=false;}
+      return;
+    }
+    if(e.target.id!=='brief-form')return;e.preventDefault();if(runId){say('현재 제작 중인 프로젝트가 끝나면 다음 작업을 시작할 수 있습니다.');return;}
+    const brief=draft.trim();if(!brief){document.getElementById('brief').focus();return;}
+    const inferred=/아이폰|아이오에스|\biOS\b/i.test(brief)?'ios':/안드로이드|android/i.test(brief)?'android':'web';
+    const p=Object.assign(E.createProject(brief,mode,target==='infer'?inferred:target),draftColors);
+    p.automaticImages=automaticImages&&mode==='auto'&&C.workspace?.imageGenerationAvailable===true;
+    p.log=[];p.answers||={};p.planned=false;p.updated=Date.now();addLog(p,'프로젝트 접수',mode==='auto'?'최초 요청을 기준으로 팀에 결정을 위임했습니다.':'단계별 선택과 승인을 시작합니다.');
+    try{await storage.save(p);projects=projects.filter(item=>item.id!==p.id);projects.push(p);draft='';draftColors=null;automaticImages=false;await openProject(p);}catch(err){say(err.message);}
+  });
+  root.addEventListener('click',async e=>{
+    const disclosure=root.querySelector('.studio-account[open]');
+    if(disclosure&&!disclosure.contains(e.target))disclosure.open=false;
+    if(e.target.closest('#project-board [data-layer],#project-board [data-frame]'))syncWireSelection();
+    const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,p=project();
+    try{
+      if(a==='refresh-account'){
+        const subject=C.workspace?.subject;b.disabled=true;
+        try{await C.ensure(true);}
+        catch(error){
+          const status=root.querySelector('.studio-account [data-account-result]');
+          if(status&&C.workspace?.subject===subject)status.textContent=error.message;
+        }finally{b.disabled=false;}
+        return;
+      }
+      if(a==='refresh')return await refreshProjects();
+      if(a==='cloud-backup'){
+        b.disabled=true;
+        try{
+          const enabled=await C.setCloudBackup(!C.workspace.backupEnabled);
+          storage.setCloud(enabled?C.cloud:null,C.cloud);
+          await refreshProjects();render();
+        }finally{b.disabled=false;}
+        return;
+      }
+      if(a==='menu'){navOpen=!navOpen;return render();}
+      if(a==='logout')return await C.logout();
+      if(a==='nav')return navigate(b.dataset.view);
+      if(a==='member'){selectedMember=T.members.find(m=>m.id===b.dataset.member)?.i??0;view='team';navOpen=false;location.hash='team/'+T.members[selectedMember].id;render();root.querySelector('.crew-feature')?.scrollIntoView({block:'nearest'});return;}
+      if(a==='new'){navigate('home');document.getElementById('brief')?.focus();return;}
+      if(a==='mode'){
+        mode=b.dataset.mode;render();
+        root.querySelector('.mo-mode-group [aria-pressed="true"]')?.focus({preventScroll:true});
+        return;
+      }
+      if(a==='draft-colors'){
+        pickProjectColors(draftProject(),fields=>{
+          draftColors=fields;
+          b.innerHTML=icon('grid',14)+' '+t('키컬러','Accent')+' · '+h(paletteLabel(draftProject()));
+        });
+        return;
+      }
+      if(a==='open')return await openProject(projects.find(x=>x.id===b.dataset.id));
+      if(a==='delete-selected')return await deleteProjects(projects.filter(p=>selectedProjects.has(p.id)));
+      if((a==='call-specialist'||a==='retry-specialist')&&p&&p.stage<5&&!runId&&!busy){
+        const row=a==='retry-specialist'?p.specialistRuns?.find(r=>r.id===b.dataset.request&&r.stage===p.stage&&r.status!=='done'):null;
+        if(a==='retry-specialist'&&!row)return;
+        const role=window.OfficeSpecialists.find(row?.roleId||root.querySelector('[data-specialist-role]')?.value);
+        if(!role||C.workspace?.specialistWorkflowVersion!==1)return;
+        const purpose=row?.purpose||root.querySelector('[data-specialist-purpose]')?.value.trim()||role.assignment;
+        const invoke=async lock=>{
+          if(!lock||runId||imageWork.has(p.id))return say(t('이 프로젝트에서 다른 작업이 진행 중입니다.','Another job is running in this project.'));
+          runId=p.id;
+          try{await askSpecialist(p,role,purpose,row?.mode||'manual',row);}
+          finally{runId='';busy='';render();}
+        };
+        if(navigator.locks)await navigator.locks.request('little-office-'+p.id,{ifAvailable:true},invoke);else await invoke(true);
+        return;
+      }
+      if(a==='delete-project')return await deleteProjects(projects.filter(p=>p.id===b.dataset.id));
+      if(a==='generate-image'&&p&&!runId){
+        const instruction=root.querySelector('[data-image-instruction]')?.value||'';
+        const start=async lock=>{if(!lock)return say(t('다른 탭에서 작업 중입니다.','This project is busy in another tab.'));return createDesignImage(p,b.dataset.stage,instruction);};
+        if(navigator.locks)await navigator.locks.request('little-office-'+p.id,{ifAvailable:true},start);else await start(true);
+        return;
+      }
+      if(!p)return;
+      if(a==='toggle-board'||a==='wire-screen'){
+        const step=focused??Math.min(p.stage,4),host=document.getElementById('project-board');
+        if(!host||step<1)return;
+        const open=a==='wire-screen'||host.hidden;
+        showBoard(p,step,open,true);
+        if(a==='wire-screen'){
+          host.querySelector('[data-board-view="native"]')?.click();
+          host.querySelector('[data-layer="'+Number(b.dataset.screenIndex)+'"]')?.click();
+          if(!matchMedia('(min-width: 1000px)').matches)host.scrollIntoView({block:'start'});
+        }
+        return;
+      }
+      if(a==='copy-media'){
+        const text=b.closest('details')?.querySelector('pre')?.textContent||'';
+        await navigator.clipboard.writeText(text);say('제작 브리프를 복사했습니다.');return;
+      }
+      if(a==='step'){focused=Number(b.dataset.step);return render();}
+      if(a==='batch'||a==='selected-design'){
+        const selectedPage=Math.floor(design(designPreview(p)).id/5),page=designPages.get(p)??selectedPage;
+        designPages.set(p,a==='selected-design'?selectedPage:Math.max(0,Math.min(10000000,page+Number(b.dataset.dir))));
+        render();
+        root.querySelector('.design[tabindex="0"]:not(:disabled)')?.focus({preventScroll:true});return;
+      }
+      if(a==='design'){
+        const id=Number(b.dataset.index);
+        if(Number.isSafeInteger(id) && id>=0 && id<=50000004){
+          designPages.set(p,Math.floor(id/5));
+          await setDesignChoice(p,{designIndex:id,designBatch:Math.floor(id/5)});
+        }
+        return;
+      }
+      if(a==='apply-design' || a==='cancel-design'){
+        if(!canChangeDesign(p)||!p.designDraft)return;
+        if(a==='cancel-design'){
+          designPages.delete(p);
+          await setDesignChoice(p,Object.fromEntries(Object.keys(p.designDraft).map(key=>[key,p[key]??null])));
+          return;
+        }
+        b.disabled=true;
+        try{
+          if(designWrites.has(p))await designWrites.get(p);
+          if(window.OfficeStageEdits.failed(p))throw Error(t('실패한 수정 요청을 취소하거나 다시 반영한 뒤 디자인 변경을 적용하세요.','Retry or cancel the failed change before applying a new design.'));
+          if(!canChangeDesign(p)||!p.designDraft)return;
+          const preview=designPreview(p),picked=design(preview);
+          const label=t('디자인 선택 변경 · ','Change design · ')+picked.name+' · '+picked.font+' · '+picked.colors.join(' / ');
+          await submitRevision(p,3,label,crypto.randomUUID(),'new',preview);
+        }finally{b.disabled=false;}
+        return;
+      }
+      if(a==='pause'){
+        paused=!paused;p.paused=paused;if(!runId)await storage.save(p);render();if(!paused&&!runId&&!p.error)await execute(p);return;
+      }
+      if(a==='retry'||a==='advance')return await execute(p,a==='retry'&&Boolean(connectionIssue(p)));
+      if(a==='recheck')return await recheckSource(p,b.dataset.review==='prototype');
+      if(runId===p.id)return;
+      if(a==='keycolor'){
+        if(!canChangeDesign(p))return;
+        pickProjectColors(designPreview(p),fields=>setDesignChoice(p,fields));
+        return;
+      }
+      if(a==='answer'){
+        const field=b.closest('fieldset'),q=getQs(p)[Number(b.dataset.q)];
+        p.answers||={};
+        p.answers[q.id]=b.dataset.option;
+        field.querySelector('[data-custom]').value='';
+        for(const option of field.querySelectorAll('.option')){
+          option.classList.toggle('chosen',option===b);option.setAttribute('aria-pressed',String(option===b));
+        }
+        updatePlanControls(p);
+        await storage.save(p);return;
+      }
+      else if(a==='wire')p.wireLayout=Number(b.dataset.layout);
+      else if(a==='destination'){p.destination=document.getElementById('destination').value.trim();say('배포 인계 기록을 저장했습니다.');}
+      else if(a==='export'){await E.exportProject(p);return;}
+      else return;
+      p.error='';await storage.save(p);render();
+    }catch(err){say(err.message);}
+  });
+  async function boot(){
+    root.innerHTML='<div class="starting"><img src="/assets/mark.svg" alt=""><h1>작업실을 여는 중입니다</h1><p>개인 실행기와 저장된 프로젝트를 확인합니다.</p></div>';
+    try{
+      const session=await C.ensure();
+      await storage.open(session.vaultKey,session.isOwner?undefined:session.subject);
+      storage.setCloud(session.cloudAvailable && session.backupEnabled?C.cloud:null,session.cloudAvailable?C.cloud:null);
+      changes?.close();
+      changes=window.BroadcastChannel?new BroadcastChannel(session.isOwner?'naoner-projects-v1':'naoner-projects-'+session.subject):null;
+      if(changes)changes.onmessage=scheduleRefresh;
+      await storage.sync();projects=await storage.load();
+      const gateDraft=await window.OfficeHome.takeDraft(session);
+      if(gateDraft)draft=gateDraft;
+      loading=false;route();
+    }
+    catch(err){root.innerHTML='<div class="starting"><img src="/assets/mark.svg" alt=""><h1>실행기 연결이 필요합니다</h1><p>'+h(err.message)+'</p><button id="again" class="primary">다시 연결</button><button id="exit" class="quiet">로그인 화면</button></div>';document.getElementById('again').onclick=boot;document.getElementById('exit').onclick=C.logout;}
+  }
+  window.addEventListener('mo-languagechange',()=>{
+    if(loading)return;
+    const active=document.activeElement, id=active?.id;
+    const field=root.querySelector('#brief');
+    const selection=field&&active===field?[field.selectionStart,field.selectionEnd]:null;
+    if(view==='home'){
+      if(field)draft=field.value;
+      home();
+    }else if(view==='team'){
+      const toolHelp=root.querySelector('.crew-tools')?.open,supervisorHelp=root.querySelector('.crew-supervisor')?.open;
+      crewPage();root.querySelector('.crew-tools').open=Boolean(toolHelp);root.querySelector('.crew-supervisor').open=Boolean(supervisorHelp);
+    }else if(view==='board'||view==='library'){
+      render();
+    }else{
+      renderChrome();
+      const flow=root.querySelector('.planning-view .plan-flow');
+      if(view==='project'&&flow)flow.outerHTML=renderPlanningFlow(project());
+      const supervisor=root.querySelector('.work-supervision'),submission=root.querySelector('.store-submission');
+      const imagePanel=root.querySelector('.project-image-panel');
+      if(view==='project'&&imagePanel){
+        const p=project(),stage=imagePanel.querySelector('[data-act="generate-image"]').dataset.stage;
+        const typed=imagePanel.querySelector('input').value;
+        imagePanel.outerHTML=window.OfficeDesignImages.panel(p,stage,C.workspace?.imageGenerationAvailable===true,imageWork.has(p.id),Boolean(runId));
+        root.querySelector('[data-image-instruction]').value=typed;
+      }
+      if(view==='project'&&supervisor)supervisor.outerHTML=window.OfficeSupervisor.report(project(),focused??Math.min(project().stage,4),h,C.workspace?.agentWorkflowVersion);
+      if(view==='project'&&submission){
+        const open=Array.from(submission.querySelectorAll('details'),row=>row.open);
+        submission.outerHTML=storeSubmission(project());
+        root.querySelectorAll('.store-submission details').forEach((row,i)=>row.open=open[i]);
+      }
+      const board=root.querySelector('#project-board');
+      if(view==='project' && board && !board.hidden){
+        releaseBoard?.();releaseBoard=undefined;board.replaceChildren();
+        const p=project();showBoard(p,focused??Math.min(p.stage,4),true);
+      }
+      const usage=root.querySelector('.mo-usage-history');
+      if(view==='project' && usage){
+        const expanded=usage.open,summaryFocused=usage.querySelector('summary')===active;
+        usage.outerHTML=window.OfficeModelUsage.receipts(project());
+        const updated=root.querySelector('.mo-usage-history');
+        updated.open=expanded;
+        if(summaryFocused)updated.querySelector('summary').focus({preventScroll:true});
+      }
+      const issue=root.querySelector('[data-connection-issue]');
+      if(view==='project'&&issue&&project()?.error)issue.outerHTML=retryIssue(project());
+      if(view==='kits')window.OfficeKitCatalog.mount(root.querySelector('#kit-catalog'));
+    }
+    if(active?.isConnected)return;
+    const current=id&&document.getElementById(id);
+    if(current){
+      current.focus({preventScroll:true});
+      if(selection)current.setSelectionRange(...selection);
+    }else{
+      for(const attr of ['data-mo-lang','data-view','data-mode','data-shelf','data-starter','data-member','data-kit','data-kit-tab']){
+        if(!active?.hasAttribute(attr))continue;
+        root.querySelector('['+attr+'="'+CSS.escape(active.getAttribute(attr))+'"]')?.focus({preventScroll:true});
+        break;
+      }
+    }
+  });
+  window.addEventListener('hashchange',()=>{if(!loading)route();});boot();
+})();

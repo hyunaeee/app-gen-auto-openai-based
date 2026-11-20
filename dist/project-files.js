@@ -1,0 +1,72 @@
+(() => {
+  'use strict';
+  const extension='.mo-project';
+  const encoder=new TextEncoder(),decoder=new TextDecoder('utf-8',{fatal:true});
+  const signature=encoder.encode('MO-PROJECT\0\x01');
+  const ivSize=12,tagSize=16,cipherLimit=8*1024*1024;
+  const maxFileBytes=signature.length+ivSize+cipherLimit;
+  const fields=new Set(('name brief target mode stage createdAt planned generatedSpec generatedQuestions recommendations answers '+
+    'wireLayout designIndex designBatch designKit keyColor colorPalette colorMode fontId designDraft composition '+
+    'generatedHtml prototypeHtml previousArtifact acceptanceTests prototypeAcceptanceTests browserReview poChecks research releaseReview '+
+    'stageRequests agentReviews specialistRuns log figmaUrl destination modelUsage designImages imageAttempts automaticImages error errorCode').split(' '));
+  const lists=['generatedQuestions','acceptanceTests','prototypeAcceptanceTests','poChecks','stageRequests','specialistRuns','log','modelUsage'];
+  const dictionaries=['generatedSpec','recommendations','answers','designDraft','composition','browserReview','research','releaseReview','agentReviews','previousArtifact','designImages','imageAttempts'];
+  const stringFields=['name','generatedHtml','prototypeHtml','figmaUrl','destination','colorPalette','colorMode','fontId','error','errorCode'];
+  const isObject=value=>Boolean(value&&typeof value==='object'&&!Array.isArray(value));
+  const secret=/^(?:token|accessToken|refreshToken|idToken|authToken|session|sessionToken|sessionCookie|bearerToken|apiKey|vaultKey|privateKey|privatePem|privateJwk|signingKey|installationKey|installationId|password|secret|secretKey|clientSecret|authorization|cookie|credentials|prototype|constructor)$/i;
+  const localized=(ko,en)=>globalThis.OfficeLocale?.t?.(ko,en)||ko;
+  const invalid=()=>new Error(localized('이 파일은 지원되는 MO 프로젝트 백업이 아닙니다.','This file is not a supported MO project backup.'));
+  const tooLarge=()=>new Error(localized('프로젝트 파일이 8 MiB 보호 한도를 초과합니다.','This project exceeds the 8 MiB encrypted payload limit.'));
+  function validate(p){
+    if(!isObject(p)||p.deleted===true||typeof p.brief!=='string'||!p.brief.trim()||p.brief.length>16000
+      ||!['web','ios','android'].includes(p.target)||!['auto','guided'].includes(p.mode)
+      ||!Number.isInteger(p.stage)||p.stage<0||p.stage>5)throw invalid();
+    if(lists.some(key=>p[key]!=null&&!Array.isArray(p[key]))
+      ||dictionaries.some(key=>p[key]!=null&&!isObject(p[key]))
+      ||stringFields.some(key=>p[key]!=null&&typeof p[key]!=='string'))throw invalid();
+    for(const row of p.stageRequests||[]){
+      if(!isObject(row)||typeof row.id!=='string'||typeof row.text!=='string'||!Number.isInteger(row.stage)||row.stage<0||row.stage>4||!['applied','pending','failed','cancelled'].includes(row.state))throw invalid();
+    }
+    if([p.log,p.modelUsage,p.specialistRuns].some(rows=>rows?.some(row=>!isObject(row))))throw invalid();
+    return Object.fromEntries(Object.entries(p).filter(([key])=>fields.has(key)));
+  }
+  async function exportProject(id,vault){
+    if(typeof id!=='string'||!id||!vault?.key)throw invalid();
+    const record=await vault.read(id);
+    if(!record||record.id!==id||record.deleted)throw new Error(localized('저장된 프로젝트를 찾을 수 없습니다.','The saved project could not be found.'));
+    const project=validate(await vault.decode(record));
+    const json=JSON.stringify(project,(key,value)=>secret.test(key.replace(/[-_]/g,''))||key==='__proto__'?undefined:value);
+    const data=encoder.encode(json);
+    if(data.byteLength+tagSize>cipherLimit)throw tooLarge();
+    const iv=crypto.getRandomValues(new Uint8Array(ivSize));
+    const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:signature},vault.key,data);
+    const title=String(project.name||project.generatedSpec?.name||'MO').replace(/[<>:"/\\|?*\u0000-\u001f\u007f]/g,'-').slice(0,64).replace(/[. ]+$/,'')||'MO';
+    const filename=title+'-'+new Date().toISOString().slice(0,10)+extension;
+    return {blob:new Blob([signature,iv,encrypted],{type:'application/octet-stream'}),filename};
+  }
+  async function importProject(file,vault){
+    if(!vault?.key||typeof file?.arrayBuffer!=='function'||!Number.isSafeInteger(file.size))throw invalid();
+    if(file.size>maxFileBytes)throw tooLarge();
+    if(file.size<=signature.length+ivSize+tagSize)throw invalid();
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    if(bytes.byteLength!==file.size||!signature.every((v,i)=>bytes[i]===v))throw invalid();
+    let decrypted;
+    try{
+      decrypted=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(signature.length,signature.length+ivSize),additionalData:signature},vault.key,bytes.subarray(signature.length+ivSize));
+    }catch{throw new Error(localized('이 작업실의 키로 파일을 열 수 없습니다. 백업한 작업실과 파일 상태를 확인하세요.','This workspace could not unlock the file. Check the original workspace and file integrity.'));}
+    let source;
+    try{source=JSON.parse(decoder.decode(decrypted),(key,value)=>secret.test(key.replace(/[-_]/g,''))||key==='__proto__'?undefined:value);}catch{throw invalid();}
+    const project=validate(source);
+    project.id=crypto.randomUUID();
+    project.createdAt=new Date().toISOString();
+    project.name=String(project.name||project.generatedSpec?.name||project.brief).slice(0,92)+localized(' (복원 사본)',' (restored copy)');
+    project.paused=true;
+    const resume=localized('백업에서 복원했습니다. 이 요청을 다시 시도할 수 있습니다.','Restored from backup. Retry this request to resume it.');
+    if(project.stageRequests)project.stageRequests=project.stageRequests.map(row=>row.state==='pending'?{...row,state:'failed',error:resume}:row);
+    if(project.specialistRuns)project.specialistRuns=project.specialistRuns.map(row=>row.status==='pending'?{...row,status:'failed',error:resume}:row);
+    if(encoder.encode(JSON.stringify(project)).length+tagSize+96>cipherLimit)throw tooLarge();
+    await vault.save(project);
+    return project;
+  }
+  globalThis.OfficeProjectFiles=Object.freeze({extension,maxFileBytes,exportProject,importProject});
+})();

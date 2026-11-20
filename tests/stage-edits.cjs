@@ -1,0 +1,492 @@
+// Isolated localhost origin: real encrypted IndexedDB and Web Locks, synthetic generator and review.
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const http = require('node:http');
+const {chromium} = require('playwright');
+const root = path.join(__dirname,'..');
+const projectId = 'p-test-revisions';
+
+function fixtures() {
+  const {createProject} = window.OfficeEngine, id = 'p-test-revisions';
+  const spec = {name:'독서실',audience:'학생',description:'독서 기록',features:['도서 추가'],screens:['목록']};
+  const html = text => '<!doctype html><html lang="ko"><head><title>독서실</title><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><p>'+text+'</p></body></html>';
+  const seed = createProject('독서실 기록 앱',fixtureMode==='auto'?'auto':'guided','web');
+  Object.assign(seed,{id,name:spec.name,planned:true,stage:['auto','select'].includes(fixtureMode)?3:5,generatedSpec:spec,generatedQuestions:[],
+    answers:{},log:[],wireLayout:0,generatedHtml:html('기존 최종본'),prototypeHtml:html('기존 초안')});
+  if(fixtureMode==='select'){
+    delete seed.designIndex;
+    Object.assign(seed,{name:'동네책방',designKit:'radix',colorMode:'neutral',
+      generatedSpec:{name:'동네책방',audience:'동네 독자',description:'독립서점을 찾고 관심 있는 신간을 내 책장에 담습니다.',
+        features:['주변 서점 찾기','신간 살펴보기','책장에 담기'],screens:['서점 목록','서점의 신간','내 책장']}});
+    const prototype='<!doctype html><html lang="ko"><head><title>동네책방</title></head><body><main>'+
+      seed.generatedSpec.screens.map((screen,index)=>'<section data-office-screen="'+index+'"><h1>'+screen+'</h1><p>승인된 기능 초안</p></section>').join('')+
+      '</main></body></html>';
+    seed.generatedHtml=seed.prototypeHtml=prototype;
+  }
+  if(['legacy-network','interrupted-repair'].includes(fixtureMode))Object.assign(seed,{mode:'guided',stage:4,target:'android',error:'Failed to fetch'});
+  const supervised=fixtureMode.startsWith('supervisor-');
+  const specialists=fixtureMode==='specialist-demo';
+  if(specialists)seed.stage=1;
+  if(fixtureMode==='crew-directory')seed.specialistRuns=[{roleId:'danbi',stage:2,status:'done',purpose:'회귀 검토',deliverable:'저장 후 목록에 표시되는지 확인했습니다.',at:Date.now()}];
+  const imageFixture=fixtureMode.startsWith('images-');
+  if(imageFixture){
+    Object.assign(seed,{stage:1,brief:'여행 사진 포트폴리오 전시',mode:fixtureMode==='images-auto'?'auto':'guided',automaticImages:fixtureMode==='images-auto'});
+  }
+  if(supervised){
+    Object.assign(seed,{mode:'guided',stage:fixtureMode==='supervisor-layout'?3:1,designIndex:0,designKit:null,generatedHtml:null,prototypeHtml:null});
+    seed.generatedSpec={...spec,features:['도서 추가','책 목록 보기'],screens:['목록','상세'],
+      userFlow:[{screen:'목록',action:'책을 선택합니다.'},{screen:'상세',action:'상세 정보를 읽습니다.'}]};
+  }
+  window.fixture = {calls:supervised?JSON.parse(sessionStorage.getItem('fixture-calls')||'[]'):[],
+    fail:false,hold:fixtureMode==='auto',notices:[],reconnections:0};
+  class Vault extends window.OfficeProjectVault {
+    constructor(...args){super(...args);window.store=this;this.pc=null;}
+    async open(...args){await super.open(...args);if(!await this.read(id))await this.save(seed);}
+    async save(...args){
+      await super.save(...args);
+      if(fixture.delayBackup){
+        fixture.delayBackup=false;
+        await new Promise(resolve=>fixture.finishBackup=resolve);
+      }
+    }
+    async sync(){}
+  }
+  window.OfficeProjectVault=Vault;
+  window.record=async()=>store.decode(await store.read(id));
+  window.OfficeConnection={
+    workspace:{subject:'A'.repeat(43),isOwner:true,imageGenerationAvailable:imageFixture,specialistWorkflowVersion:specialists?1:0,...(supervised?{agentWorkflowVersion:1}:{})},async ensure(force){if(force)fixture.reconnections++;return {...this.workspace,vaultKey:btoa('0'.repeat(32))};},
+    async api(name,data){
+      const last=data.stageRequests?.at(-1), state=await record();
+      fixture.calls.push({name,stage:last?.stage,text:last?.text,designId:data.design?.id,handoffStage:data.handoffStage,durable:state.stageRequests?.find(r=>r.text===last?.text)?.state});
+      if(specialists){
+        if(name==='specialist')return {worker:'specialist',roleId:data.roleId,purpose:data.purpose,deliverable:'입력과 결과 화면을 검토했습니다.',recommendations:['저장된 기록을 목록에 표시하세요.'],usage:{id:'fixture-'+data.roleId,model:'gpt-6.2-sol'}};
+        if(name==='build')fixture.forwarded=data.specialistAdvice;
+      }
+      if(imageFixture){
+        if(JSON.stringify(data).includes('data:image/jpeg'))throw Error('Provider received stored image bytes');
+        if(name==='design-image'){
+          if(JSON.stringify(Object.keys(data).sort())!==JSON.stringify(['brief','instruction','layout','palette','projectName','screen','stage']))throw Error('Unexpected image input');
+          if(fixture.fail)throw Error('테스트 이미지 생성 보류');
+          const canvas=document.createElement('canvas');canvas.width=32;canvas.height=16;
+          const brush=canvas.getContext('2d');brush.fillStyle=data.stage==='wireframe'?'#ccc':'#547ee5';brush.fillRect(0,0,32,16);
+          return {model:'gpt-image-2',stage:data.stage,alt:'테스트 여행 사진',dataUrl:canvas.toDataURL('image/jpeg')};
+        }
+      }
+      if(supervised){
+        sessionStorage.setItem('fixture-calls',JSON.stringify(fixture.calls));
+        if(name==='build' && fixtureMode==='supervisor-layout'){
+          const attempt=fixture.calls.filter(call=>call.name==='build').length;
+          const css=OfficeDesignLibrary.compositionCSS('grid',16)+(attempt===2?'@media(min-width:640px){[data-mo-region="collection"]{display:block!important}}':'');
+          return {worker:'implementation',composition:{version:1,layout:'grid',id:attempt===1?1:0},
+            html:'<!doctype html><html lang="ko"><head><title>동네책방</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'</style></head><body><main data-office-screen="0" data-mo-composition="grid"><section data-mo-region="lead"><h1>목록</h1><button id="show">책 정보 보기</button></section><section data-mo-region="collection"><article id="info">신간 안내</article><article>이달의 책</article></section></main><script>document.getElementById("show").onclick=()=>document.getElementById("info").textContent="선택한 책의 정보";</script></body></html>',
+            acceptanceTests:[{label:'책 정보 열기',steps:[{action:'click',selector:'#show'},{action:'assertText',selector:'#info',value:'선택한 책의 정보'}]}]};
+        }
+        if(name==='build')return {worker:'prototype',html:'<!doctype html><html lang="ko"><head><title>책장</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>main{display:grid;gap:12px}button{min-height:48px}</style></head><body><main><section data-office-screen="0"><h1>목록</h1><button id="show">상세로</button></section><section data-office-screen="1"><h2>상세</h2><p id="info">책을 고르세요.</p></section></main><script>document.getElementById("show").onclick=()=>document.getElementById("info").textContent="책 제목을 확인했습니다.";</script></body></html>',
+          acceptanceTests:[{label:'책 상세 확인',steps:[{action:'click',selector:'#show',value:''},{action:'assertText',selector:'#info',value:'책 제목을 확인했습니다.'}]}]};
+        if(name==='supervise'){
+          if(fixtureMode==='supervisor-retry' && fixture.calls.filter(call=>call.name==='supervise').length===1)
+            throw Object.assign(new Error('감독 점검 통신 중단'),{code:'codex_network'});
+          if(fixtureMode==='supervisor-hold')return {worker:'supervisor',passed:false,summary:'감독이 검토를 보류했습니다.',findings:['목록에서 책 정보를 더 확인해야 합니다.']};
+          return {worker:'supervisor',passed:true,summary:'사용자 동선 인계를 확인했습니다.',findings:[]};
+        }
+      }
+      if(fixture.hold){fixture.waiting=true;await new Promise(resolve=>{fixture.resume=resolve;});fixture.waiting=false;fixture.hold=false;}
+      if(fixture.fail)throw Error('검증용 모델 실패');
+      if(fixtureMode==='interrupted-repair'){
+        if(name==='review' && data.html.includes('기존 최종본'))return {blockers:['저장 확인 필요']};
+        if(name==='build' && !sessionStorage.getItem('repair-interrupted')){
+          sessionStorage.setItem('repair-interrupted','1');throw new TypeError('Failed to fetch');
+        }
+      }
+      if(name==='plan')return {spec:{...spec,description:'반영 '+(last?.text||''),features:['도서 추가','분류 '+(last?.text?.length||0)],screens:['도서','상세 '+(last?.text?.length||0)]},questions:[],recommendations:{wireLayout:1}};
+      if(name==='build')return {html:html('생성 '+fixture.calls.length+' '+data.phase+' '+(last?.text?.length||0)),acceptanceTests:[]};
+      if(name==='review')return {verified:true,summary:'검수 완료',sources:[{url:'https://vercel.com/docs',title:'공식 문서'}],blockers:[]};
+      throw Error(name);
+    }
+  };
+  if(!supervised)window.OfficeEngine={...OfficeEngine,verifyArtifact:async()=>({checks:[]}),checks:()=>[{ok:true,label:'검사',detail:'완료'}]};
+  window.OfficeNotifications={async completed(event){const p=await record();fixture.notices.push({event,stage:p.stage,revision:p.revision});}};
+}
+(async()=>{
+  const view=(await fs.readFile(path.join(root,'views','studio.html'),'utf8'))
+    .replace('<script defer src="/connection.js"></script>','')
+    .replace('<script defer src="/studio.js">','<script defer src="/fixtures.js"></script><script defer src="/studio.js">');
+  const server=http.createServer(async(req,res)=>{
+    try{
+      const url=new URL(req.url,'http://localhost'), pathname=decodeURIComponent(url.pathname);
+      if(pathname==='/'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(view);}
+      if(pathname==='/fixtures.js'){res.setHeader('Content-Type','text/javascript');return res.end('('+fixtures.toString()+')()');}
+      const dir=path.join(root,'dist'), file=path.resolve(dir,'.'+pathname);
+      if(!file.startsWith(dir+path.sep))throw Error();
+      const body=await fs.readFile(file);
+      const mime={'.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png'};
+      res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream'});res.end(body);
+    }catch{res.writeHead(404);res.end();}
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  let browser;
+  try{
+    browser=await chromium.launch({channel:'msedge',headless:true});
+    const url='http://127.0.0.1:'+server.address().port+'/#project/'+projectId;
+    const setup=async mode=>{
+      const context=await browser.newContext();
+      await context.addInitScript(m=>window.fixtureMode=m,mode);
+      const page=await context.newPage();page.setDefaultTimeout(6500);
+      page.on('pageerror',e=>console.error('Browser:',e.message));
+      await page.goto(url);await page.locator('.stage-edits').waitFor();
+      return {context,page};
+    };
+    async function fill(page,text){
+      await page.getByLabel('변경할 내용').fill(text);
+      await page.getByRole('button',{name:'수정 요청 반영'}).click();
+    }
+    const state=page=>page.evaluate(()=>record());
+    async function until(check) {
+      const deadline=Date.now()+12000;
+      while(Date.now()<deadline){if(await check())return;await new Promise(r=>setTimeout(r,40));}
+      throw Error('저장 결과를 기다리는 시간이 지났습니다.');
+    }
+    async function waitRow(page,txt,value){
+      await until(async()=>(await state(page)).stageRequests?.some(r=>r.text===txt&&r.state===value));
+    }
+    const active=await setup('select'), activePage=active.page;
+    const checked=page=>page.locator('.design-grid [role=radio][aria-checked=true]');
+    assert.equal(await checked(activePage).getAttribute('data-index'),'0');
+    await activePage.setViewportSize({width:1440,height:960});
+    const layouts=['grid','editorial','index','sidebar','focus'];
+    const selectedPreview=activePage.locator('#project-board .board-frame:visible iframe').contentFrame();
+    const geometries=new Set();
+    for(const [id,layout] of layouts.entries()){
+      await activePage.locator('.design[data-index="'+id+'"]').click();
+      const root=selectedPreview.locator('[data-mo-composition="'+layout+'"]');
+      await root.waitFor();
+      const geometry=await root.evaluate(el=>{
+        const outer=el.getBoundingClientRect();
+        const relative=node=>{
+          const box=node.getBoundingClientRect();
+          return [box.x-outer.x,box.y-outer.y,box.width,box.height].map(n=>Math.round(n/8));
+        };
+        const lead=el.querySelector(':scope > [data-mo-region="lead"]');
+        const collection=el.querySelector(':scope > [data-mo-region="collection"]');
+        if(!lead||!collection||![lead,collection].every(node=>node.offsetWidth>0 && node.offsetHeight>0))return null;
+        return [relative(lead),relative(collection)];
+      });
+      assert.ok(geometry,'Both content regions render for '+layout);
+      geometries.add(JSON.stringify(geometry));
+      assert.equal(await checked(activePage).getAttribute('data-index'),String(id));
+      assert.equal((await state(activePage)).generatedHtml,(await state(activePage)).prototypeHtml);
+      assert.ok(!(await root.textContent()).includes('승인된 기능 초안'),'Design panel should show the chosen candidate rather than an older screen');
+    }
+    assert.equal(geometries.size,5,'Five options must lay out the same content differently with a fixed palette and library');
+    if(process.env.CANDIDATE_SCREENSHOT_DIR){
+      await activePage.locator('.design-grid').evaluate(el=>el.scrollIntoView({block:'center'}));
+      await activePage.screenshot({path:path.join(process.env.CANDIDATE_SCREENSHOT_DIR,'mo-design-candidates-desktop.png'),animations:'disabled'});
+    }
+    await activePage.setViewportSize({width:390,height:844});
+    await activePage.locator('.design[data-index="3"]').click();
+    const boardToggle=activePage.locator('[data-act="toggle-board"]');
+    if(await boardToggle.getAttribute('aria-expanded')==='false')await boardToggle.click();
+    await selectedPreview.locator('[data-mo-composition="sidebar"]').waitFor();
+    assert.ok(await activePage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    if(process.env.CANDIDATE_SCREENSHOT_DIR){
+      await activePage.locator('.design-grid').screenshot({path:path.join(process.env.CANDIDATE_SCREENSHOT_DIR,'mo-design-candidates-mobile.png'),animations:'disabled'});
+    }
+    await activePage.setViewportSize({width:1440,height:960});
+    await activePage.locator('.design[data-index="0"]').click();
+    await until(async()=>(await state(activePage)).designIndex===0);
+    await activePage.evaluate(()=>fixture.delayBackup=true);
+    await activePage.locator('.design[data-index="1"]').click();
+    await activePage.waitForFunction(()=>typeof fixture.finishBackup==='function');
+    await checked(activePage).press('ArrowRight');
+    assert.equal(await checked(activePage).getAttribute('data-index'),'2');
+    assert.equal(await checked(activePage).count(),1);
+    assert.ok(await checked(activePage).evaluate(el=>document.activeElement===el));
+    await activePage.evaluate(()=>fixture.finishBackup());
+    await until(async()=>(await state(activePage)).designIndex===2);
+    await activePage.reload();await checked(activePage).waitFor();
+    assert.equal(await checked(activePage).getAttribute('data-index'),'2');
+    await selectedPreview.locator('[data-mo-composition="index"]').waitFor();
+    const fonts=activePage.locator('.project-fonts');
+    assert.equal(await fonts.getByRole('radio').count(),4);
+    await fonts.getByRole('radio',{name:'고운바탕'}).check();
+    await until(async()=>(await state(activePage)).fontId==='gowunbatang');
+    const sample=activePage.locator('.stage-kit iframe').contentFrame().locator('body');
+    await until(async()=>sample.evaluate(async body=>{
+      await document.fonts.ready;
+      return getComputedStyle(body).fontFamily.includes('Gowun Batang') && [...document.fonts].some(f=>f.family.includes('Gowun Batang')&&f.status==='loaded');
+    }).catch(error=>{if(/Execution context was destroyed|Frame was detached/.test(error.message))return false;throw error;}));
+    await activePage.reload();await fonts.waitFor();assert.ok(await fonts.getByRole('radio',{name:'고운바탕'}).isChecked());
+    await fonts.getByRole('radio',{name:'시안 기본 글꼴'}).check();await until(async()=>!(await state(activePage)).fontId);
+    await active.context.close();
+    const actual=await setup('specialist-demo'),activePanel=actual.page.locator('.specialist-panel');
+    assert.equal(await activePanel.locator('[data-specialist-role] option').count(),15);
+    await activePanel.getByLabel('호출할 직무').selectOption('sol');
+    await activePanel.getByLabel('맡길 일').fill('기록 입력 검토');
+    await activePanel.getByRole('button',{name:'전문가 호출'}).click();
+    await until(async()=>(await state(actual.page)).specialistRuns?.some(r=>r.roleId==='sol'&&r.status==='done'));
+    await activePanel.getByText('기록 입력 검토').waitFor();
+    await actual.page.locator('[data-act="advance"]').click();
+    await until(async()=>(await state(actual.page)).stage===2);
+    assert.deepEqual((await actual.page.evaluate(()=>fixture.forwarded.map(a=>a.roleId))).sort(),['rumi','sol']);
+    assert.equal((await state(actual.page)).modelUsage.filter(r=>r.kind==='specialist').length,2);
+    await actual.context.close();
+    const held=await setup('supervisor-hold');
+    await held.page.locator('[data-act="advance"]').click();
+    await until(async()=>Boolean((await state(held.page)).error));
+    assert.equal((await state(held.page)).stage,1,'A supervisor hold must keep the project on the reviewed stage');
+    await held.page.getByText(/목록에서 책 정보를 더 확인해야 합니다/).first().waitFor();
+    assert.ok(await held.page.locator('[data-step="2"]').isDisabled());
+    assert.equal(await held.page.evaluate(()=>fixture.notices.length),0);
+    if(process.env.CANDIDATE_SCREENSHOT_DIR){
+      await held.page.setViewportSize({width:1440,height:960});
+      await held.page.locator('.work-supervision').scrollIntoViewIfNeeded();
+      await held.page.screenshot({path:path.join(process.env.CANDIDATE_SCREENSHOT_DIR,'mo-supervisor-hold.png'),animations:'disabled'});
+    }
+    await held.context.close();
+    const retry=await setup('supervisor-retry');
+    await retry.page.locator('[data-act="advance"]').click();
+    await until(async()=>Boolean((await state(retry.page)).error));
+    assert.equal((await state(retry.page)).stage,1);
+    await retry.page.reload();
+    await retry.page.locator('[data-act="retry"]').click();
+    await until(async()=>(await state(retry.page)).stage===2);
+    const supervisedCalls=await retry.page.evaluate(()=>fixture.calls);
+    assert.deepEqual(supervisedCalls.map(call=>call.name),['build','supervise','supervise'],'A supervisor retry must reuse the completed worker output');
+    assert.ok(supervisedCalls.filter(call=>call.name==='supervise').every(call=>call.handoffStage===1));
+    await retry.page.locator('[data-step="1"]').click();
+    await retry.page.getByText(/사용자 동선 인계를 확인했습니다/).first().waitFor();
+    await retry.context.close();
+    const layout=await setup('supervisor-layout');
+    await layout.page.locator('[data-act="advance"]').click();
+    await until(async()=>Boolean((await state(layout.page)).error));
+    const wrongCandidate=await state(layout.page);
+    assert.equal(wrongCandidate.stage,3);
+    assert.match(wrongCandidate.error,/다른 디자인/);
+    await layout.page.locator('[data-act="retry"]').click();
+    await until(async()=>(await state(layout.page)).agentReviews?.[3]?.status==='blocked');
+    const wrongLayout=await state(layout.page);
+    const layoutChecks=p=>p.browserReview.checks.filter(c=>c.label.startsWith('후보 레이아웃')).map(c=>[c.label,c.ok]);
+    assert.deepEqual(layoutChecks(wrongLayout),[['후보 레이아웃 · 모바일',true],['후보 레이아웃 · 데스크톱',false]]);
+    assert.equal(wrongLayout.agentReviews[3].source,'browser');
+    await layout.page.locator('.work-supervision').getByText(/후보 레이아웃 · 데스크톱/).waitFor();
+    await layout.page.locator('[data-act="retry"]').click();
+    await until(async()=>(await state(layout.page)).stage===4);
+    const repaired=await state(layout.page);
+    assert.deepEqual(layoutChecks(repaired),[['후보 레이아웃 · 모바일',true],['후보 레이아웃 · 데스크톱',true]]);
+    assert.equal(repaired.agentReviews[3].status,'passed');
+    assert.deepEqual(await layout.page.evaluate(()=>fixture.calls.map(c=>c.name)),['build','build','build','supervise']);
+    await layout.context.close();
+    const pictured=await setup('images-guided'),imagePage=pictured.page;
+    await imagePage.locator('[data-image-instruction]').fill('첫 화면 여행 사진');
+    await imagePage.locator('[data-act="generate-image"]').click();
+    await until(async()=>(await state(imagePage)).imageAttempts?.wireframe?.status==='saved');
+    const boardImage=()=>imagePage.locator('#project-board .board-frame:visible iframe').contentFrame().locator('figure[data-mo-generated-image] img');
+    await until(async()=>boardImage().evaluate(img=>img.complete&&img.naturalWidth===32));
+    await imagePage.locator('[data-act="advance"]').click();await until(async()=>(await state(imagePage)).stage===2);
+    await imagePage.locator('[data-act="advance"]').click();await until(async()=>(await state(imagePage)).stage===3);
+    await imagePage.locator('[data-act="generate-image"]').click();await until(async()=>(await state(imagePage)).imageAttempts?.design?.status==='saved');
+    await imagePage.evaluate(()=>fixture.fail=true);await imagePage.locator('[data-act="generate-image"]').click();
+    await until(async()=>(await state(imagePage)).imageAttempts?.design?.status==='failed');
+    const previousAsset=(await state(imagePage)).designImages.design.dataUrl;
+    await imagePage.reload();await imagePage.locator('.project-image-result').waitFor();
+    assert.equal(await imagePage.locator('.project-image-result').getAttribute('src'),previousAsset);
+    await imagePage.locator('[data-act="advance"]').click();await until(async()=>(await state(imagePage)).stage===4);
+    const exported=await imagePage.evaluate(async()=>{const p=await record();return {html:OfficeEngine.packageFiles(p)['public/index.html'],stored:p.generatedHtml};});
+    assert.ok(exported.html.includes(previousAsset));assert.ok(!exported.stored.includes(previousAsset));
+    const offline=await pictured.context.newPage();let remoteReads=0;
+    await offline.route(/^https?:/,route=>{remoteReads++;return route.abort();});await offline.setContent(exported.html);
+    assert.equal(await offline.locator('figure[data-mo-generated-image="design"] img').evaluate(async img=>{await img.decode();return img.naturalWidth;}),32);
+    assert.equal(remoteReads,0);await pictured.context.close();
+    const imageAuto=await setup('images-auto');
+    await until(async()=>(await state(imageAuto.page)).stage===5);
+    assert.equal(await imageAuto.page.evaluate(()=>fixture.calls.filter(call=>call.name==='design-image').length),2);
+    assert.equal(await imageAuto.page.evaluate(()=>OfficeDesignImages.useful({brief:'내부 지출 승인 대시보드'})),false);
+    await imageAuto.context.close();
+    const archived=await setup('guided'), archive=archived.page;
+    const openDesign=()=>archive.locator('button[data-step="3"]').click();
+    await openDesign();
+    await archive.getByRole('button',{name:'다른 5개 보기'}).click();
+    await archive.locator('.design[data-index="7"]').click();
+    await until(async()=>(await state(archive)).designDraft?.designIndex===7);
+    const original=await state(archive);
+    assert.equal(original.designIndex,0);assert.equal(original.stage,5);
+    assert.equal(await archive.evaluate(()=>fixture.calls.length),0);
+    await archive.reload();await archive.locator('.stage-edits').waitFor();await openDesign();
+    assert.equal(await checked(archive).getAttribute('data-index'),'7');
+    await archive.getByRole('button',{name:'선택 변경 취소'}).click();
+    await until(async()=>!(await state(archive)).designDraft);
+    assert.equal(await checked(archive).getAttribute('data-index'),'0');
+    await archive.getByRole('button',{name:'다른 5개 보기'}).click();
+    await archive.locator('.design[data-index="7"]').click();
+    await archive.locator('.project-fonts').getByRole('radio',{name:'주아'}).check();
+    await archive.evaluate(()=>fixture.fail=true);
+    await archive.getByRole('button',{name:'선택 변경 반영하고 다시 제작'}).click();
+    await until(async()=>(await state(archive)).stageRequests?.at(-1)?.state==='failed');
+    assert.equal((await state(archive)).generatedHtml,original.generatedHtml);
+    assert.equal((await state(archive)).stage,5);assert.equal((await state(archive)).designIndex,0);
+    await archive.evaluate(()=>fixture.fail=false);
+    await archive.getByRole('button',{name:'다시 반영'}).click();
+    await until(async()=>(await state(archive)).stageRequests.at(-1).state==='applied');
+    const rebuilt=await state(archive);
+    assert.equal(rebuilt.previousArtifact.generatedHtml,original.generatedHtml);
+    assert.equal(rebuilt.previousArtifact.designIndex,0);assert.equal(rebuilt.designIndex,7);
+    assert.equal(rebuilt.stage,4);assert.equal(rebuilt.designDraft,null);
+    assert.equal(rebuilt.fontId,'jua');assert.ok(!rebuilt.generatedHtml.includes('data:font/woff2;base64,'));
+    assert.deepEqual(await archive.evaluate(()=>fixture.calls.filter(c=>c.name==='build').map(c=>c.designId)),[7,7]);
+    await archived.context.close();
+    const guided=await setup('guided'), p=guided.page;
+    const hostile='<img src=x onerror=window.bad=1> 모바일 여백 수정';
+    await p.evaluate(()=>fixture.fail=true);
+    await fill(p,hostile);await waitRow(p,hostile,'failed');
+    assert.equal((await state(p)).stage,5);
+    assert.match((await state(p)).generatedHtml,/기존 최종본/);
+    assert.equal(await p.locator('.stage-edits li img').count(),0);
+    await p.reload();await p.getByRole('button',{name:'다시 반영'}).click();await waitRow(p,hostile,'applied');
+    const delivered=await state(p);
+    assert.equal(delivered.stage,4);assert.ok(delivered.research.verified);assert.match(delivered.previousArtifact.generatedHtml,/기존 최종본/);
+    const calls=await p.evaluate(()=>fixture.calls);
+    assert.deepEqual(calls.map(c=>c.name),['build','review']);assert.equal(calls[0].durable,'pending');
+    const download=p.waitForEvent('download');await p.getByRole('button',{name:'수정 전 버전 다운로드'}).click();
+    assert.equal((await download).suggestedFilename(),'mo-previous-revision.zip');
+    for(const stage of [3,2,1,0]){
+      await p.locator('[data-act="step"][data-step="'+stage+'"]').click();
+      const request='요청 '+stage+' '+('가'.repeat(stage+2));
+      await fill(p,request);await waitRow(p,request,'applied');
+      const saved=await state(p);assert.equal(saved.stage,stage);
+      if(stage>=2){assert.match(saved.generatedHtml,/생성/);assert.equal(saved.research,null);}
+      else {assert.equal(saved.generatedHtml,null);assert.equal(saved.wireLayout,1);assert.match(saved.generatedSpec.description,/반영/);}
+    }
+    assert.equal(await p.evaluate(()=>fixture.notices.length),0);
+    assert.ok(await p.evaluate(()=>{
+      try {OfficeStageEdits.change(0,'가'.repeat(1201),'test');return false;}catch{}
+      try {OfficeStageEdits.change(0,'추가','new')(Array.from({length:50},(_,i)=>({id:''+i})));return false;}catch{return true;}
+    }));
+    await guided.context.close();
+    const recovery=await setup('legacy-network');
+    const issue=recovery.page.locator('[data-connection-issue]');
+    assert.match(await issue.innerText(),/로컬 네트워크/);
+    assert.doesNotMatch(await issue.innerText(),/Failed to fetch/);
+    const before=await state(recovery.page);
+    assert.equal(before.stage,4);assert.equal(await recovery.page.locator('.delivery').count(),0);
+    const guide=recovery.page.locator('.store-submission');
+    assert.equal(await guide.locator('summary').count(),6);
+    await guide.locator('summary').filter({hasText:'계정에 필요한 테스트 마치기'}).click();
+    assert.match(await guide.innerText(),/12명 이상이 연속 14일/);
+    await recovery.page.evaluate(()=>OfficeLocale.setLang('en'));
+    assert.match(await guide.innerText(),/12 testers must stay opted in/);
+    await recovery.page.evaluate(()=>OfficeLocale.setLang('ko'));
+    const appleGuide=await recovery.page.evaluate(()=>OfficeEngine.storeGuide('ios'));
+    assert.equal(appleGuide.steps.length,6);
+    assert.ok(appleGuide.steps.some(step=>step.detail.includes('심사를 위해 제출')));
+    assert.ok(appleGuide.steps.some(step=>step.commands.includes('npx cap open ios')));
+    await issue.getByRole('button',{name:'다시 연결하고 이어가기'}).click();
+    await until(async()=>(await state(recovery.page)).stage===5);
+    const recovered=await state(recovery.page);
+    const readme=await recovery.page.evaluate(p=>OfficeEngine.packageFiles(p)['배포-안내.md'],recovered);
+    assert.match(readme,/\.aab/);assert.match(readme,/14151465/);assert.match(readme,/npx cap open android/);
+    assert.equal(recovered.generatedHtml,before.generatedHtml);assert.equal(recovered.prototypeHtml,before.prototypeHtml);
+    assert.equal(recovered.research.verified,true);
+    assert.deepEqual(await recovery.page.evaluate(()=>fixture.calls.map(call=>call.name)),['review']);
+    assert.equal(await recovery.page.evaluate(()=>fixture.reconnections),1);
+    await recovery.context.close();
+    const repair=await setup('interrupted-repair'), repairPage=repair.page;
+    await repairPage.getByRole('button',{name:'다시 연결하고 이어가기'}).click();
+    await until(async()=>{const p=await state(repairPage);return p.releaseRepair&&p.error;});
+    assert.deepEqual(await repairPage.evaluate(()=>fixture.calls.map(call=>call.name)),['review','build']);
+    await repairPage.reload();
+    await repairPage.getByRole('button',{name:'다시 연결하고 이어가기'}).click();
+    await until(async()=>(await state(repairPage)).stage===5);
+    assert.deepEqual(await repairPage.evaluate(()=>fixture.calls.map(call=>call.name)),['build','review']);
+    assert.equal((await state(repairPage)).releaseRepair,undefined);
+    await repair.context.close();
+    const automatic=await setup('auto'), a=automatic.page;
+    await a.waitForFunction(()=>fixture.waiting);
+    const other=await automatic.context.newPage();await other.goto(url);
+    await fill(other,'다른 탭의 메모');
+    await other.locator('#toast').filter({hasText:/다른 탭/}).waitFor();
+    assert.equal(await other.getByLabel('변경할 내용').inputValue(),'다른 탭의 메모');
+    await other.close();
+    await a.locator('[data-act="step"][data-step="2"]').click();
+    const queued='검색 버튼을 하단에 추가';
+    await fill(a,queued);await waitRow(a,queued,'pending');
+    assert.equal((await state(a)).stage,3);
+    assert.match((await state(a)).generatedHtml,/기존 최종본/);
+    await a.getByLabel('변경할 내용').fill('보관할 다른 초안');
+    await a.locator('[data-act="step"][data-step="1"]').click();await a.locator('[data-act="step"][data-step="2"]').click();
+    assert.equal(await a.getByLabel('변경할 내용').inputValue(),'보관할 다른 초안');
+    await a.evaluate(()=>fixture.resume());
+    await waitRow(a,queued,'applied');
+    await until(async()=>(await state(a)).stage===5&&await a.evaluate(()=>fixture.notices.length===1));
+    const notices=await a.evaluate(()=>fixture.notices);assert.equal(notices[0].stage,5);
+    assert.equal(notices[0].event.revision,notices[0].revision);
+    await a.reload();await a.locator('.stage-edits').waitFor();assert.equal(await a.evaluate(()=>fixture.notices.length),0);
+    await automatic.context.close();
+    const directory=await setup('crew-directory'),crew=directory.page;
+    await crew.locator('[data-act="nav"][data-view="team"]').first().click();
+    const roleIds=await crew.locator('.crew-card').evaluateAll(nodes=>nodes.map(el=>el.dataset.member));assert.equal(roleIds.length,15);
+    const examples=new Set();
+    for(const id of roleIds){
+      const role=crew.locator('.crew-card[data-member="'+id+'"]');await role.focus();await role.press('Enter');
+      await crew.waitForURL('**/#team/'+id);
+      assert.equal(await role.getAttribute('aria-pressed'),'true');
+      examples.add(await crew.locator('.crew-workflow dd').nth(1).innerText());
+    }
+    assert.equal(examples.size,15);
+    await crew.locator('.crew-card[data-member="danbi"]').click();await crew.waitForURL('**/#team/danbi');
+    await crew.locator('.crew-receipt').getByText('저장 후 목록에 표시되는지 확인했습니다.').waitFor();
+    const toolHelp=crew.locator('.crew-tools summary');await toolHelp.focus();await toolHelp.press('Enter');
+    await crew.locator('.crew-tools code').getByText('POST /api/specialist').waitFor();
+    if(process.env.CANDIDATE_SCREENSHOT_DIR){
+      await crew.setViewportSize({width:1440,height:960});await crew.locator('#crew-profile').scrollIntoViewIfNeeded();
+      await crew.screenshot({path:path.join(process.env.CANDIDATE_SCREENSHOT_DIR,'mo-crew-role-guide.png'),animations:'disabled'});
+    }
+    await crew.setViewportSize({width:390,height:844});assert.ok(await crew.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await crew.evaluate(()=>OfficeLocale.setLang('en'));await crew.getByRole('heading',{name:'QA engineer'}).waitFor();
+    await crew.getByText('Example deliverable',{exact:true}).waitFor();await crew.locator('[data-crew-project]').click();
+    await crew.waitForURL('**/#project/'+projectId);assert.ok(await crew.locator('[data-step="2"]').evaluate(el=>el.classList.contains('here')));
+    assert.equal(await crew.evaluate(()=>fixture.calls.length),0);await directory.context.close();
+    const deletion=await setup('guided'),library=deletion.page;
+    await library.locator('[data-act="nav"][data-view="library"]').first().click();
+    const erase=library.getByRole('button',{name:'독서실 삭제'}),dialog=library.getByRole('dialog',{name:'프로젝트를 삭제할까요?'});
+    await erase.click();
+    assert.equal(await dialog.locator('strong').textContent(),'독서실');
+    assert.match(await dialog.textContent(),/한 번 삭제하면 되돌릴 수 없습니다/);
+    assert.match(await dialog.textContent(),/직접 내려받은 ZIP/);
+    assert.ok(await dialog.getByRole('button',{name:'취소'}).evaluate(el=>el===document.activeElement));
+    if(process.env.CANDIDATE_SCREENSHOT_DIR){
+      await library.setViewportSize({width:1440,height:960});
+      await library.screenshot({path:path.join(process.env.CANDIDATE_SCREENSHOT_DIR,'mo-project-deletion-confirmation.png'),animations:'disabled'});
+    }
+    await library.keyboard.press('Escape');await erase.waitFor();assert.equal(await dialog.count(),0);
+    await library.evaluate(async()=>{
+      for(const name of ['지도 실험','보관할 프로젝트']){
+        const p=OfficeEngine.createProject(name,'guided','web');p.name=name;await store.save(p);
+      }
+    });
+    await library.reload();
+    const locked=library.getByRole('checkbox',{name:'독서실 선택'}),ready=library.getByRole('checkbox',{name:'지도 실험 선택'});
+    const keep=library.getByRole('checkbox',{name:'보관할 프로젝트 선택'});
+    assert.ok(await library.getByRole('button',{name:'선택한 0개 삭제'}).isDisabled());
+    await locked.check();await ready.check();
+    const bulk=library.getByRole('button',{name:'선택한 2개 삭제'}),both=library.getByRole('dialog',{name:'프로젝트 2개를 삭제할까요?'});
+    await bulk.click();
+    assert.deepEqual((await both.locator('li').allTextContents()).sort(),['독서실','지도 실험'].sort());
+    assert.match(await both.textContent(),/영구 삭제/);
+    assert.ok(await both.getByRole('button',{name:'취소'}).evaluate(el=>el===document.activeElement));
+    await both.getByRole('button',{name:'취소'}).click();
+    assert.ok(await locked.isChecked()&&await ready.isChecked());assert.ok(!await keep.isChecked());
+    const workingTab=await deletion.context.newPage();await workingTab.goto(url);
+    await workingTab.evaluate(id=>{void navigator.locks.request('little-office-'+id,()=>new Promise(r=>window.unlockDeleteTest=r));},projectId);
+    await workingTab.waitForFunction(()=>typeof window.unlockDeleteTest==='function');
+    await bulk.click();await both.getByRole('button',{name:'프로젝트 삭제'}).click();
+    await library.locator('#toast').getByText(/제작 중입니다/).waitFor();assert.ok(await locked.isChecked());assert.equal(await ready.count(),0);
+    assert.ok(!await keep.isChecked());assert.ok(await library.getByRole('button',{name:'선택한 1개 삭제'}).isEnabled());
+    await workingTab.evaluate(()=>unlockDeleteTest());await workingTab.close();
+    await keep.check();await bulk.click();await both.getByRole('button',{name:'프로젝트 삭제'}).click();
+    await library.getByText('아직 프로젝트가 없습니다').waitFor();
+    assert.deepEqual(await library.evaluate(()=>store.load()),[]);
+    await library.reload();await library.getByText('아직 프로젝트가 없습니다').waitFor();await deletion.context.close();
+    console.log('Passed candidate geometry and persistence, rejected and retried handoffs, mobile and desktop composition checks, all five stage edits, competing tabs and durable completion.');
+  }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
+})().catch(e=>{console.error(e);process.exitCode=1;});

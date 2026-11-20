@@ -1,0 +1,237 @@
+// Run with Playwright; the normal studio uses a disposable vault and a fixture generator.
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const {chromium} = require('playwright');
+
+const root = path.join(__dirname, '..');
+const origin = 'http://127.0.0.1:4318';
+
+function fixture() {
+  const session = {isOwner:true, subject:'A'.repeat(43), vaultKey:btoa('1'.repeat(32)),modelPolicyVersion:1};
+  const planUsage={id:'turn-fixture-plan',model:'gpt-6.2-astra',effort:'high',elapsedMs:92000,inputTokens:10000,cachedInputTokens:2000,outputTokens:3000,totalTokens:13000};
+  const spec = {name:'동네책방', description:'우리 동네 독립서점을 찾고 다음에 읽을 책을 담습니다.',
+    audience:'동네 독자', features:['서점 탐색','신간 확인','읽을 책 저장'], screens:['우리 동네 서점','서점의 신간','내 책장'],
+    userFlow:[{screen:'우리 동네 서점',action:'가까운 독립서점을 고릅니다.'},{screen:'서점의 신간',action:'관심 있는 신간을 담습니다.'},{screen:'내 책장',action:'다음에 읽을 책을 확인합니다.'}]};
+  const html = '<!doctype html><html lang="ko"><head><title>동네책방</title><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><main>'+
+    spec.screens.map((s,i)=>'<section data-office-screen="'+i+'"><h1>'+s+'</h1></section>').join('')+'</main></body></html>';
+  window.workspaceCalls = [];
+  window.OfficeConnection = {workspace:session, async ensure(){return session;}, async api(name,data) {
+    workspaceCalls.push({name,colors:data.design?.colors});
+    if(name==='plan')return {spec, questions:[], recommendations:{wireLayout:0},usage:planUsage};
+    if(name==='build')return {html, acceptanceTests:[]};
+    throw Error('Unexpected fixture endpoint '+name);
+  }};
+  window.OfficeProjectVault = class extends window.OfficeProjectVault {
+    constructor(...args){super(...args);this.pc=null;window.readWorkspace=async id=>this.decode(await this.read(id));}
+    async saveFigmaUrl(project,url){
+      if(window.blockLocalSave)throw Error('브라우저 저장 실패');
+      if(!window.blockBackup)return super.saveFigmaUrl(project,url);
+      this.pc={field:'base',name:'테스트 백업',api:async()=>{throw Error('오프라인');}};
+      try{return await super.saveFigmaUrl(project,url);}finally{this.pc=null;}
+    }
+    async sync(){}
+  };
+}
+
+async function run() {
+  const html = (await fs.readFile(path.join(root, 'views/studio.html'),'utf8'))
+    .replace('<script defer src="/studio.js">','<script defer src="/workspace-fixture.js"></script><script defer src="/studio.js">');
+  const browser = await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'msedge',headless:true});
+  try {
+    const context=await browser.newContext({viewport:{width:1440,height:960}});
+    await context.route('**/*',async route=>{
+      const url=new URL(route.request().url());
+      if(url.origin==='https://embed.figma.com')return route.fulfill({contentType:'text/html',body:'<title>Figma fixture</title>'});
+      if(url.origin!==origin)return route.abort();
+      if(url.pathname==='/')return route.fulfill({contentType:'text/html',body:html});
+      if(url.pathname==='/workspace-fixture.js')return route.fulfill({contentType:'text/javascript',body:'('+fixture.toString()+')()'});
+      if(url.pathname==='/connection.js')return route.fulfill({contentType:'text/javascript',body:''});
+      if(!/^\/(assets\/)?[\w.-]+$/.test(url.pathname))return route.fulfill({status:404});
+      try{await route.fulfill({path:path.join(root,'dist',url.pathname)});}catch{await route.fulfill({status:404});}
+    });
+    const page=await context.newPage();
+    page.setDefaultTimeout(7000);
+    const errors=[];page.on('pageerror',error=>errors.push(error.message));
+    await page.goto(origin);
+    await page.getByRole('button',{name:'질문하며 진행'}).click();
+    const openColor=page.locator('[data-act="draft-colors"]');
+    assert.match(await openColor.textContent(),/키컬러\s*·\s*흑백/);
+    const forecast=page.locator('[data-usage-forecast]');
+    const estimate=page.locator('.mo-model-estimate');
+    assert.match(await estimate.innerText(),/기획 GPT-6\.2 Astra.*제작·검수 GPT-6\.2 Sol/);
+    const smallForecast=await forecast.innerText();
+    assert.match(smallForecast,/크레딧 상당.*분/);
+    await page.locator('#brief').fill('원격 근무자가 실시간으로 협업하는 공간을 만듭니다.');
+    assert.notEqual(await forecast.innerText(),smallForecast);
+    const estimateDetails=estimate.locator('summary');
+    await estimateDetails.focus();await estimateDetails.press('Enter');
+    assert.ok(await estimate.getByRole('link',{name:/크레딧 기준/}).isVisible());
+    if(process.env.USAGE_FORECAST_SCREENSHOT)await estimate.screenshot({path:process.env.USAGE_FORECAST_SCREENSHOT,animations:'disabled'});
+    await page.setViewportSize({width:320,height:568});
+    assert.ok(await estimate.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await page.setViewportSize({width:1440,height:960});
+    await page.locator('#brief').fill('우리 동네 독립서점과 신간을 살펴보는 웹 서비스를 만들고 싶어요.');
+    await openColor.click();
+    const dialog=page.getByRole('dialog');
+    const neutral=dialog.getByRole('radio',{name:'흑백',exact:true});
+    const custom=dialog.getByRole('radio',{name:'직접 선택',exact:true});
+    const hex=dialog.getByRole('textbox',{name:'HEX 색상 코드'});
+    const apply=dialog.getByRole('button',{name:'이 조합 적용'});
+    await neutral.focus();
+    await page.keyboard.press('ArrowRight');
+    assert.ok(await dialog.locator('input[value="topic"]').isChecked());
+    assert.ok(!await hex.isVisible());
+    await page.keyboard.press('ArrowRight');
+    assert.ok(await custom.isChecked());
+    await page.setViewportSize({width:320,height:568});
+    assert.ok(await dialog.evaluate(node=>{
+      const box=node.getBoundingClientRect();
+      return box.left>=0 && box.right<=innerWidth+1 && node.scrollWidth<=node.clientWidth+1;
+    }),'The palette should fit the smallest phone viewport');
+    await hex.fill('#d5');
+    assert.ok(await apply.isDisabled());
+    assert.equal(await hex.getAttribute('aria-invalid'),'true');
+    const hexError=await hex.getAttribute('aria-describedby');
+    assert.ok(await dialog.locator('#'+hexError).isVisible());
+    await page.keyboard.press('Escape');
+    assert.ok(!await dialog.count());
+    assert.match(await openColor.textContent(),/흑백/);
+    await openColor.click();
+    assert.ok(await neutral.isChecked());
+    await custom.check();
+    await hex.fill('#d55a35');
+    assert.equal(await dialog.locator('.palette-values code').nth(2).textContent(),'#D55A35');
+    await apply.click();
+    await page.setViewportSize({width:1440,height:960});
+    await page.getByRole('button',{name:'제작 시작'}).click();
+    await page.locator('.planning-view .plan-summary').waitFor();
+    const id=decodeURIComponent(new URL(page.url()).hash.split('/').pop());
+    const stored=()=>page.evaluate(id=>readWorkspace(id),id);
+    const receipts=page.locator('.mo-usage-history');
+    await receipts.locator('summary').click();
+    assert.match(await receipts.innerText(),/GPT-6\.2 Astra/);
+    assert.match(await receipts.innerText(),/13,000 토큰 · 92초/);
+    assert.match(await receipts.innerText(),/4\.62 크레딧 상당/);
+    assert.equal((await stored()).modelUsage.length,1);
+    await page.evaluate(()=>OfficeLocale.setLang('en'));
+    assert.match(await receipts.innerText(),/1 call completed/);
+    assert.match(await receipts.innerText(),/1 metered call · 4\.62 credit equivalents/);
+    await page.evaluate(()=>OfficeLocale.setLang('ko'));
+    assert.equal((await stored()).keyColor,'#d55a35');
+    assert.equal((await stored()).colorMode,'custom');
+    assert.equal(await page.evaluate(()=>workspaceCalls.find(c=>c.name==='plan').colors[2]),'#d55a35');
+    const toggle=page.locator('[data-act="toggle-board"]');
+    assert.equal(await toggle.count(),0);
+    await page.getByRole('button',{name:'기획 확정',exact:true}).click();
+    await toggle.waitFor();
+    const target=await toggle.getAttribute('aria-controls');
+    assert.ok(target,'Board switch needs to identify its panel');
+    const panel=page.locator('[id="'+target+'"]');
+    const editor=page.getByLabel('변경할 내용');
+    const url=page.url();
+    assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+    assert.ok(await panel.isVisible());
+    await editor.fill('신간 목록에 서점 이름도 표시해 주세요.');
+    await toggle.click();
+    assert.equal(await page.url(),url);
+    assert.ok(!await panel.isVisible());
+    assert.equal(await editor.inputValue(),'신간 목록에 서점 이름도 표시해 주세요.');
+    await page.locator('[data-act="wire-screen"][data-screen-index="1"]').click();
+    assert.equal(await panel.locator('[data-layer="1"]').getAttribute('aria-pressed'),'true');
+    assert.equal(await editor.inputValue(),'신간 목록에 서점 이름도 표시해 주세요.');
+    assert.equal(await page.url(),url);
+    await toggle.click();
+    await page.reload();
+    await toggle.waitFor();
+    assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+    assert.ok(!await panel.isVisible());
+    await toggle.click();
+    await panel.waitFor();
+    const stage=page.locator('.stage-panel'), stageRect=await stage.boundingBox(), dockRect=await panel.boundingBox();
+    assert.ok(dockRect.x>=stageRect.x+stageRect.width-2,'The desktop board should sit beside the step panel');
+    const layout=page.locator('[data-act="wire"][data-layout="1"]');
+    const frame=panel.locator('.board-frame iframe').first();
+    const before=await frame.getAttribute('srcdoc');
+    await layout.click();
+    await page.waitForFunction(async id=>(await readWorkspace(id)).wireLayout===1,id);
+    await page.waitForFunction(previous=>{
+      const next=document.querySelector('#project-board .board-frame iframe')?.getAttribute('srcdoc');
+      return next && next!==previous;
+    },before);
+    if(process.env.WORKSPACE_BOARD_SCREENSHOT){
+      await page.evaluate(()=>window.scrollTo(0,0));
+      await page.screenshot({path:process.env.WORKSPACE_BOARD_SCREENSHOT,animations:'disabled'});
+    }
+    for(const width of [390,320]){
+      await page.setViewportSize({width,height:844});
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Horizontal overflow at '+width+'px');
+    }
+    await page.getByRole('button',{name:'와이어프레임 승인',exact:true}).click();
+    await page.getByRole('heading',{name:'기능·보안 검수',exact:true}).waitFor();
+    assert.ok(await panel.isVisible());
+    assert.ok(await panel.locator('iframe').count()>0);
+    assert.equal((await stored()).keyColor,'#d55a35');
+    assert.deepEqual(errors,[]);
+    const figmaTab=page.getByRole('tab',{name:'Figma',exact:true});
+    const nativeTab=page.getByRole('tab',{name:'화면 보드',exact:true});
+    const urlField=page.getByRole('textbox',{name:'Figma 공유 링크'});
+    const connect=page.getByRole('button',{name:'링크 연결'});
+    await nativeTab.focus();
+    await nativeTab.press('ArrowRight');
+    assert.ok(await figmaTab.evaluate(el=>el===document.activeElement));
+    assert.equal(await page.getByRole('link',{name:'동네책방 예시'}).getAttribute('href'),'/samples/bookshop/compare.html');
+    for(const invalid of ['http://figma.com/design/TestKey','https://figma.com.other.example/design/TestKey','https://x@www.figma.com/design/TestKey','https://www.figma.com/embed?url=example']){
+      await urlField.fill(invalid);await connect.click();
+      assert.equal(await urlField.getAttribute('aria-invalid'),'true');
+      assert.equal(await page.locator('.board-figma-screen iframe').count(),0);
+    }
+    const original='https://www.figma.com/proto/TestBookshopKey?node-id=4-7&starting-point-node-id=4%3A7';
+    const share=original+'&t=tracking&redirect=discard';
+    await urlField.fill(share);
+    await urlField.evaluate(el=>{el.setSelectionRange(4,7);OfficeLocale.setLang('en');});
+    const englishUrl=page.getByRole('textbox',{name:'Figma share link'});
+    assert.equal(await englishUrl.inputValue(),share);
+    assert.deepEqual(await englishUrl.evaluate(el=>[el===document.activeElement,el.selectionStart,el.selectionEnd]),[true,4,7]);
+    await page.evaluate(()=>OfficeLocale.setLang('ko'));
+    await toggle.click();await toggle.click();
+    assert.equal(await urlField.inputValue(),share);
+    await page.evaluate(()=>window.blockLocalSave=true);await connect.click();
+    await page.getByText('브라우저 저장 실패',{exact:true}).waitFor();
+    assert.equal(await urlField.inputValue(),share);assert.equal((await stored()).figmaUrl,undefined);
+    await page.evaluate(()=>{window.blockLocalSave=false;window.blockBackup=true;});await connect.click();
+    const originalLink=page.getByRole('link',{name:'Figma에서 열기'});
+    await page.getByText('이 브라우저에 저장했습니다. 백업 동기화 대기 중입니다.').waitFor();
+    assert.equal(await originalLink.getAttribute('href'),original);
+    assert.equal((await stored()).figmaUrl,original);
+    const iframe=page.locator('.board-figma-screen iframe');
+    assert.equal(await iframe.getAttribute('src'),original.replace('www.','embed.')+'&embed-host=me-owner');
+    assert.ok(await page.getByRole('button',{name:'링크 변경'}).evaluate(el=>el===document.activeElement));
+    await page.reload();await iframe.waitFor();
+    assert.equal(await originalLink.getAttribute('href'),original);
+    await page.evaluate(id=>location.hash='board/'+id,id);
+    await page.locator('.board-workspace .board-figma-screen iframe').waitFor();
+    await nativeTab.click();assert.ok(await page.locator('.board-viewport').isVisible());
+    await page.setViewportSize({width:1440,height:960});
+    await page.locator('.board-heading a').click();
+    await page.getByRole('button',{name:'스튜디오 홈',exact:true}).click();
+    await page.getByRole('button',{name:'질문하며 진행'}).click();
+    await page.locator('#brief').fill('출근 일지를 작성하는 웹 서비스를 만들고 싶어요.');
+    await page.getByRole('button',{name:'제작 시작'}).click();
+    await page.getByRole('button',{name:'기획 확정',exact:true}).click();
+    await toggle.waitFor();
+    if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click();
+    await figmaTab.click();
+    assert.equal(await urlField.inputValue(),'');assert.equal(await iframe.count(),0);
+    await page.evaluate(id=>location.hash='project/'+id,id);
+    await figmaTab.click();
+    assert.equal(await originalLink.getAttribute('href'),original);
+    await page.getByRole('button',{name:'링크 변경'}).click();
+    await page.getByRole('button',{name:'연결 해제'}).click();
+    await page.getByText('연결을 해제했습니다.',{exact:true}).waitFor();
+    assert.equal((await stored()).figmaUrl,'');assert.equal(await iframe.count(),0);
+    assert.deepEqual(errors,[]);
+    console.log('Passed responsive palette and usage UI, wireframe navigation, Figma link isolation, persistence, focus and backup handling.');
+  }finally{await browser.close();}
+}
+run().catch(error=>{console.error(error);process.exitCode=1;});

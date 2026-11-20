@@ -1,0 +1,33 @@
+나오너 Windows 개인 실행기
+
+첫 로그인
+1. Node.js 22 이상과 공식 Codex CLI를 설치하세요. PowerShell에서 node --version 및 codex --version으로 확인할 수 있습니다.
+   https://nodejs.org/en/download
+   https://developers.openai.com/codex/cli/
+2. 압축을 모두 푼 뒤 start-naoner.cmd를 엽니다. 본인의 유료 ChatGPT 계정으로 Codex에 로그인하세요. 처음 로그인할 때는 실행기에 표시되는 OpenAI 주소를 엽니다.
+3. 실행기에 표시된 owner-public.pem 공개키 파일을 나오너 운영자에게 전달하세요. 운영자가 자기 스튜디오의 멤버 관리에서 이 키를 초대합니다.
+4. 초대 등록 후 https://me-owner.vercel.app 에서 내 PC 계정으로 작업실 열기를 누르고 이 사이트에 로컬 네트워크 연결을 허용하세요. 초대받은 작업 공간은 암호화된 클라우드 백업을 사용합니다. 내 프로젝트에서 백업 연결 상태를 확인할 수 있습니다.
+
+매일 사용
+start-naoner.cmd를 실행하고 작업하는 동안 창을 열어 두세요. 다시 로그인하면 같은 작업 공간의 프로젝트를 이어갈 수 있습니다. Windows에서 ChatGPT 계정을 변경할 때는 실행기 창을 닫고 Codex에서 새 계정 로그인을 마친 뒤 실행기를 다시 여세요.
+
+이 PC에서 작업 공간과 데이터는 해당 Windows 사용자의 %LOCALAPPDATA%\Naoner\accounts 아래에 계정별로 보관됩니다. 멤버에게 표시되는 공개키만 운영자에게 공유하세요.
+
+다른 PC 또는 재설치
+원래 PC에서 PowerShell로 압축을 푼 폴더를 열고 다음 명령으로 12자 이상의 복구 암호를 정하세요. 파일은 설치 키와 개인 PC에 백업된 프로젝트의 최신 암호화본을 담습니다. 복구 파일과 암호는 본인이 보관하세요.
+
+  .\start-naoner.cmd --export "D:\naoner-recovery.naoner"
+
+기존 운영자가 start-office.cmd를 쓰는 경우 원래 프로젝트 폴더에서 .\start-office.cmd --export "D:\naoner-recovery.naoner"를 실행합니다. 이 파일은 새 Windows 실행기와 Mac 실행기에서 모두 가져올 수 있습니다.
+
+새 PC에 같은 패키지와 Codex를 설치하고 같은 ChatGPT 계정과 워크스페이스에 로그인한 다음 복구 파일을 가져오세요.
+
+  .\start-naoner.cmd --import "D:\naoner-recovery.naoner"
+  .\start-naoner.cmd
+
+계정에 설치가 여러 개일 때의 명령
+  .\start-naoner.cmd --public-key
+  .\start-naoner.cmd --list
+  .\start-naoner.cmd --use 설치ID
+
+이전에 초대된 설치 키를 복구하면 같은 클라우드 작업 공간에 연결됩니다. PC와 복구 파일을 모두 잃으면 기존 설치의 암호화된 프로젝트를 열 수 없습니다.

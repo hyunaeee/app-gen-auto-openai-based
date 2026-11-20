@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="동네책방 앱 샘플에서 독립서점의 신간을 둘러보고 내 책장에 담아 보세요.">
+  <title>우리 동네 서점 · 동네책방</title>
+  <link rel="icon" href="./book-symbol.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./bookshop.css">
+  <script defer src="./bookshop.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">본문으로 이동</a>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a class="brand" href="#stores"><img src="./book-symbol.svg" width="32" height="32" alt="">동네책방</a>
+    </div>
+  </header>
+  <div class="layout">
+    <nav class="navigation" aria-label="화면 탐색">
+      <p class="meta">둘러보기</p>
+      <div class="nav-links">
+        <a href="#stores" aria-current="page">우리 동네 서점</a>
+        <a href="#releases">서점의 신간</a>
+        <a href="#shelf">내 책장</a>
+      </div>
+    </nav>
+    <main id="content" tabindex="-1">
+      <section data-screen="stores" aria-labelledby="stores-title">
+        <div class="screen-heading">
+          <p class="meta">서울 성북구</p>
+          <h1 id="stores-title" tabindex="-1">우리 동네 서점</h1>
+          <p class="summary">가까운 독립서점을 고릅니다.</p>
+        </div>
+        <article class="feature">
+          <img class="storefront" src="./storefront.svg" alt="" width="112" height="112">
+          <div class="details">
+            <span class="tag">독립서점</span>
+            <h2>모퉁이책방</h2>
+            <p>성북구 성북동&nbsp; · &nbsp;골목길 12</p>
+            <p class="meta">화–일 12:00–19:00&nbsp; · &nbsp;월요일 휴무</p>
+          </div>
+        </article>
+        <a class="action" data-action="releases" href="#releases">이 서점의 신간 보기</a>
+      </section>
+      <section data-screen="releases" aria-labelledby="releases-title" hidden>
+        <div class="screen-heading">
+          <p class="meta">성북동 · 모퉁이책방</p>
+          <h1 id="releases-title" tabindex="-1">서점의 신간</h1>
+          <p class="summary">관심 있는 신간을 담습니다.</p>
+        </div>
+        <article class="feature">
+          <div class="book-cover" aria-hidden="true"><span>도시 채집</span><strong>골목을 걷는<br>문장들</strong><i></i></div>
+          <div class="details">
+            <span class="tag">에세이</span>
+            <h2>골목을 걷는 문장들</h2>
+            <p class="meta">한여름 지음&nbsp; · &nbsp;낮은책</p>
+            <p>서울의 작은 골목에서 만난 장면을 담은 산문집.</p>
+          </div>
+        </article>
+        <button class="action" data-action="save" type="button">내 책장에 담기</button>
+        <a class="action" data-action="shelf" href="#shelf" hidden>담은 책 확인</a>
+      </section>
+      <section data-screen="shelf" aria-labelledby="shelf-title" hidden>
+        <div class="screen-heading">
+          <p class="meta">나의 독서 목록</p>
+          <h1 id="shelf-title" tabindex="-1">내 책장</h1>
+          <p class="summary">다음에 읽을 책을 확인합니다.</p>
+        </div>
+        <div class="shelf-state" data-shelf="saved" hidden>
+          <article class="feature">
+            <div class="book-cover" aria-hidden="true"><span>도시 채집</span><strong>골목을 걷는<br>문장들</strong><i></i></div>
+            <div class="details">
+              <span class="tag">읽을 책</span>
+              <h2>골목을 걷는 문장들</h2>
+              <p class="meta">한여름 지음&nbsp; · &nbsp;낮은책</p>
+              <p>모퉁이책방에서 담은 책</p>
+            </div>
+          </article>
+          <button class="action secondary" type="button" data-action="remove">책장에서 빼기</button>
+        </div>
+        <div class="shelf-state" data-shelf="empty">
+          <div class="empty-state">
+            <h2>아직 담은 책이 없습니다.</h2>
+            <p class="summary">서점의 신간에서 다음에 읽을 책을 담아 보세요.</p>
+          </div>
+          <a class="action" href="#releases" data-action="browse">신간 둘러보기</a>
+        </div>
+      </section>
+    </main>
+  </div>
+  <p role="status" class="sr-only" id="feedback"></p>
+  <noscript><p>서점의 신간을 살펴보고 책장에 저장하려면 JavaScript를 켜 주세요.</p></noscript>
+</body>
+</html>

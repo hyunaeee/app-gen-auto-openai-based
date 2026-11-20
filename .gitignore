@@ -1,0 +1,11 @@
+.private/
+.vercel/
+node_modules/
+.env*
+*.log
+*.naoner
+*.mo-project
+*.p12
+*.jks
+*.keystore
+__pycache__/

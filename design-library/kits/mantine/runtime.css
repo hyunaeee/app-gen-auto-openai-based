@@ -1,0 +1,6 @@
+/* MO adapter · Mantine 9.8.1 · MIT · provenance in design-library/manifest.json. */
+:root {
+  --mo-source-space: 1rem;
+  --mo-source-radius: 0.5rem;
+  --mo-source-control-height: 2.625rem;
+}

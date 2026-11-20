@@ -1,0 +1,159 @@
+(() => {
+  'use strict';
+  const drafts = new Map();
+  const inputsInFlight = new Set();
+  const artifactKeys = ['stage','planned','name','generatedSpec','generatedQuestions','recommendations','answers',
+    'wireLayout','generatedHtml','prototypeHtml','acceptanceTests','prototypeAcceptanceTests','browserReview',
+    'poChecks','research','releaseReview','composition'];
+  const designKeys=['designIndex','designBatch','designKit','keyColor','colorPalette','colorMode','fontId'];
+  const states = {pending:'반영 대기', applied:'반영 완료', failed:'반영 실패', cancelled:'취소됨'};
+  const stageNames = ['기획','와이어프레임','기능·보안 검수','디자인','출시 검수'];
+
+  function change(stage, text, id, action = 'new', designChoice) {
+    const value = String(text || '').trim();
+    if (!Number.isInteger(stage) || stage < 0 || stage > 4 || !value || value.length > 1200)
+      throw new Error('수정 요청은 1~1,200자로 입력해 주세요.');
+    const created = Date.now();
+    return rows => {
+      if (action === 'new') {
+        if (rows.some(row => row.id === id)) return rows;
+        if (rows.length >= 50) throw new Error('프로젝트별 수정 요청은 최대 50개까지 저장합니다.');
+        const row={id,stage,text:value,state:'pending',created};
+        if(stage===3 && designChoice)row.designChoice=Object.fromEntries(designKeys.map(key=>[key,designChoice[key]??null]));
+        return [...rows,row];
+      }
+      const old = rows.find(row => row.id === id);
+      if (!old || old.state !== 'failed') throw new Error('현재 요청 상태를 확인한 뒤 다시 시도해 주세요.');
+      return rows.map(row => row.id === id ? {...row,state:action === 'cancel' ? 'cancelled' : 'pending',error:''} : row);
+    };
+  }
+  const pending = p => p.stageRequests?.find(row => row.state === 'pending' && row.stage <= p.stage);
+  const failed = p => p.stageRequests?.some(row => row.state === 'failed');
+  const applied = rows => (rows || []).filter(row => !row.state || row.state === 'applied')
+    .sort((a,b)=>(a.at||a.created||0)-(b.at||b.created||0));
+  function backup(p) {
+    const snapshot = {at:Date.now(),brief:p.brief,target:p.target,designIndex:p.designIndex,designBatch:p.designBatch,
+      designKit:p.designKit,keyColor:p.keyColor,colorPalette:p.colorPalette,colorMode:p.colorMode,fontId:p.fontId,
+      mode:p.mode,stageRequests:applied(p.stageRequests).map(({stage,text})=>({stage,text}))};
+    for (const key of artifactKeys) if (p[key] !== undefined) snapshot[key] = structuredClone(p[key]);
+    return snapshot;
+  }
+  async function regenerate(p, row, {api,input,build,verify,review}) {
+    const target = structuredClone({...p,previousArtifact:undefined,log:undefined});
+    const redesign=row.stage===3 && row.designChoice;
+    if(redesign)for(const key of designKeys)target[key]=redesign[key]??null;
+    target.stage = row.stage;
+    target.stageRequests = [...applied(p.stageRequests), {...row,state:'applied',at:Date.now()}];
+    target.research = target.releaseReview = null;
+    if (row.stage <= 1) {
+      const result = await api('plan',input(target));
+      if (!result.spec?.name || !result.spec.features?.length || !result.spec.screens?.length)
+        throw new Error('요청을 반영한 기획과 화면 구성을 받지 못했습니다.');
+      const wire = Number(result.recommendations?.wireLayout ?? p.wireLayout ?? 0);
+      if (row.stage === 1 && JSON.stringify([p.generatedSpec?.name,p.generatedSpec?.features,p.generatedSpec?.screens,p.generatedSpec?.userFlow,p.wireLayout]) ===
+          JSON.stringify([result.spec.name,result.spec.features,result.spec.screens,result.spec.userFlow,wire]))
+        throw new Error('화면 구성의 변경을 확인할 수 없습니다. 요청을 다시 반영해 주세요.');
+      if (row.stage === 0 && JSON.stringify(p.generatedSpec) === JSON.stringify(result.spec) &&
+          JSON.stringify(p.generatedQuestions) === JSON.stringify(result.questions))
+        throw new Error('기획의 변경을 확인할 수 없습니다. 요청을 다시 반영해 주세요.');
+      target.planned = true;
+      target.name = result.spec.name;
+      target.generatedSpec = result.spec;
+      if (Array.isArray(result.questions)) target.generatedQuestions = result.questions;
+      target.recommendations = result.recommendations || p.recommendations || {};
+      if(p.recommendations?.topicKeyColor)target.recommendations={...target.recommendations,topicKeyColor:p.recommendations.topicKeyColor};
+      target.wireLayout = [0,1,2].includes(wire) ? wire : 0;
+      target.answers = Object.fromEntries((target.generatedQuestions || []).filter(q => p.answers?.[q.id]).map(q => [q.id,p.answers[q.id]]));
+      for (const key of ['generatedHtml','prototypeHtml','browserReview','poChecks','composition']) target[key] = null;
+      target.acceptanceTests = []; target.prototypeAcceptanceTests = [];
+    } else {
+      const prototype = row.stage === 2, phase = prototype ? 'prototype' : 'final';
+      const previous = (prototype && p.prototypeHtml) || p.generatedHtml || '';
+      target.generatedHtml = previous;
+      const result = await api('build',{...input(target),phase});
+      if (!result.html?.trim()) throw new Error('요청을 반영한 실행 화면을 받지 못했습니다.');
+      build(target,result,prototype);
+      if (target.generatedHtml === previous) throw new Error('실행 화면의 변경을 확인할 수 없습니다. 요청을 다시 반영해 주세요.');
+      if (row.stage === 4) await review(target);
+      else await verify(target,phase);
+      if (target.generatedHtml === previous) throw new Error('검수된 화면에서 변경을 확인할 수 없습니다.');
+    }
+    const updated=Object.fromEntries(artifactKeys.map(key => [key,target[key]]));
+    if(redesign){
+      for(const key of designKeys)updated[key]=target[key];
+      updated.designDraft=null;
+      updated.stage=4;
+    }
+    return updated;
+  }
+
+  async function download(snapshot) {
+    const {generatedHtml,prototypeHtml,...plan} = snapshot;
+    const files = {'project.json':JSON.stringify(plan,null,2)};
+    const fonts=window.OfficeProjectFonts,asset=await fonts?.load(snapshot.fontId);
+    const decorate=html=>asset?fonts.decorate(html,snapshot.fontId,asset):html;
+    if (generatedHtml) files['index.html'] = decorate(generatedHtml);
+    if (prototypeHtml) files['prototype.html'] = decorate(prototypeHtml);
+    if(asset)files['licenses/'+snapshot.fontId+'-OFL.txt']=asset.license;
+    for (const source of [generatedHtml,prototypeHtml].filter(Boolean))
+      Object.assign(files,window.OfficeDesignLibrary?.licenses(source) || {},window.OfficeGalleryReferences?.licenses(source) || {});
+    const url = URL.createObjectURL(window.OfficeEngine.archive(files)), link = document.createElement('a');
+    link.href = url; link.download = 'mo-previous-revision.zip';
+    document.body.append(link); link.click(); link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+  }
+  function element(tag,text = '') {
+    const el = document.createElement(tag); el.textContent = text; return el;
+  }
+  function mount(host,p,stage,submit,report) {
+    const key = p.id + ':' + stage, form = element('form'), title = element('h3',stageNames[stage]+' 수정 요청');
+    host.className = 'stage-edits';
+    const label = element('label','변경할 내용'), input = element('textarea'), send = element('button','수정 요청 반영');
+    input.id = 'stage-edit-text'; label.htmlFor = input.id; input.maxLength = 1200; input.rows = 3; input.required = true;
+    input.placeholder = ['예: 대상 사용자를 동네 주민으로 바꿔 주세요.','예: 검색 화면을 첫 화면으로 옮겨 주세요.',
+      '예: 빈 제목을 저장하면 입력 안내를 보여 주세요.','예: 기본 버튼 모서리를 둥글게 바꿔 주세요.',
+      '예: 모바일에서 결제 안내가 잘리지 않도록 수정 후 검수해 주세요.'][stage];
+    input.value = drafts.get(key) || '';
+    input.oninput = () => { if (input.value) drafts.set(key,input.value); else drafts.delete(key); };
+    send.type = 'submit'; send.className = 'primary'; send.disabled = inputsInFlight.has(key);
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (inputsInFlight.has(key)) return;
+      const original = input.value;
+      inputsInFlight.add(key); send.disabled = true;
+      try {
+        await submit(stage,original);
+        if (drafts.get(key) === original) {drafts.delete(key); if (input.value === original) input.value = '';}
+      } catch (error) {report(error.message);}
+      finally {inputsInFlight.delete(key); const current = document.getElementById('stage-edit-text'); if (current?.dataset.key === key) {current.form.querySelector('button[type=submit]').disabled = false; current.value = drafts.get(key) || '';}}
+    };
+    input.dataset.key = key;
+    form.append(label,input,send); host.append(title,form);
+    const requests = (p.stageRequests || []).filter(row=>row.stage===stage);
+    if (requests.length) {
+      const history = element('details'), list = element('ol');
+      history.open = requests.some(row=>row.state === 'pending'||row.state==='failed');
+      history.append(element('summary','수정 이력 '+requests.length+'건'));
+      for (const row of requests.slice().reverse()) {
+        const item = element('li'), state = element('b',states[row.state] || '반영 완료');
+        item.append(state,element('p',row.text));
+        if (row.state === 'failed') {
+          item.append(element('small',row.error || '변경 전 결과가 보존되었습니다.'));
+          for (const [action,caption] of [['retry','다시 반영'],['cancel','요청 취소']]) {
+            const button = element('button',caption); button.type='button'; button.className='quiet';
+            button.onclick=async()=>{button.disabled=true;try{await submit(stage,row.text,row.id,action);}catch(e){report(e.message);}finally{button.disabled=false;}};
+            item.append(button);
+          }
+        }
+        list.append(item);
+      }
+      history.append(list); host.append(history);
+    }
+    if (p.previousArtifact) {
+      const button = element('button','수정 전 버전 다운로드'); button.type='button';button.className='quiet';
+      button.onclick=async()=>{button.disabled=true;try{await download(p.previousArtifact);}catch(error){report(error.message);}finally{button.disabled=false;}};
+      host.append(button);
+    }
+  }
+  window.OfficeStageEdits = Object.freeze({change,pending,failed,applied,backup,regenerate,mount});
+})();

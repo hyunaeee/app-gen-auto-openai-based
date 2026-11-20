@@ -1,0 +1,15 @@
+.stage-edits { border-top: 1px solid var(--line,#34433d); margin-top: 1.5rem; padding-top: 1.35rem; }
+.stage-edits h3 { margin: 0 0 .8rem; font-size: 1rem; }
+.stage-edits form { display: grid; gap: .55rem; }
+.stage-edits label, .stage-edits summary { font-size: .85rem; font-weight: 650; }
+.stage-edits textarea { background: var(--surface,#18201d); border: 1px solid var(--line,#44534c); border-radius: .45rem; color: inherit; font: inherit; line-height: 1.5; min-height: 5rem; padding: .7rem; resize: vertical; width: 100%; box-sizing: border-box; }
+.stage-edits textarea:focus-visible { outline: 2px solid var(--key,#85dbc0); outline-offset: 2px; }
+.stage-edits form button, .stage-edits > button { justify-self: start; }
+.stage-edits details, .stage-edits > button { margin-top: .9rem; }
+.stage-edits summary { cursor: pointer; }
+.stage-edits ol { margin: .7rem 0 0; padding-left: 1.35rem; }
+.stage-edits li { padding: .35rem 0; overflow-wrap: anywhere; }
+.stage-edits li p { margin: .25rem 0; white-space: pre-wrap; }
+.stage-edits li b, .stage-edits li small { font-size: .8rem; }
+.stage-edits li small { display: block; }
+.stage-edits li button { margin: .4rem .4rem 0 0; }

@@ -1,0 +1,1937 @@
+{
+  "schemaVersion": 1,
+  "kits": [
+    {
+      "id": "material",
+      "name": "Material Design 3",
+      "publisher": "Google · Material Web",
+      "category": "mobile",
+      "description": "버튼, 텍스트 필드, 체크박스, 칩, 목록, 대화상자와 포커스 링",
+      "homepage": "https://material-web.dev/",
+      "repository": "https://github.com/material-components/material-web",
+      "package": "@material/web",
+      "version": "2.5.0",
+      "license": "Apache-2.0",
+      "tarball": "https://registry.npmjs.org/@material/web/-/web-2.5.0.tgz",
+      "integrity": "sha512-x2Uovyq8E/Zc1xHXd9s1eBMXF5pMHVAt70pISKd0fL3Ajj4L6zQaQUY/awcfR2RDAMKXC7i4+vr0arv1YaOR/g==",
+      "sources": [
+        {
+          "id": "material",
+          "package": "@material/web",
+          "version": "2.5.0",
+          "gitHead": "b4de401eb665ec63474f39319a4ba8f2145974cc",
+          "tarball": "https://registry.npmjs.org/@material/web/-/web-2.5.0.tgz",
+          "integrity": "sha512-x2Uovyq8E/Zc1xHXd9s1eBMXF5pMHVAt70pISKd0fL3Ajj4L6zQaQUY/awcfR2RDAMKXC7i4+vr0arv1YaOR/g==",
+          "archiveSha256": "d2974cfab7e8249774c39d9cab22cd24cae9204a74c62b7cb40106c7bac798ed",
+          "repository": "https://github.com/material-components/material-web"
+        }
+      ],
+      "files": [
+        {
+          "path": "kits/material/source/material/button/internal/shared-styles.css",
+          "source": "material",
+          "upstreamPath": "button/internal/shared-styles.css",
+          "sha256": "52d521c6b0103da0404900e8e35a51af5132ae5d0d97b45cb965131a57de3499",
+          "bytes": 4024,
+          "kind": "component"
+        },
+        {
+          "path": "kits/material/source/material/button/internal/filled-styles.css",
+          "source": "material",
+          "upstreamPath": "button/internal/filled-styles.css",
+          "sha256": "127b40f5bbd044fcfe17a54e79e813497816082591d94eb908274d3c309e55e9",
+          "bytes": 4347,
+          "kind": "component"
+        },
+        {
+          "path": "kits/material/source/material/checkbox/internal/checkbox-styles.css",
+          "source": "material",
+          "upstreamPath": "checkbox/internal/checkbox-styles.css",
+          "sha256": "7b7572ed7f0ff456b0f168034f54f91f4438e25899c52269686546bbbe3408a9",
+          "bytes": 6413,
+          "kind": "component"
+        },
+        {
+          "path": "kits/material/source/material/dialog/internal/dialog-styles.css",
+          "source": "material",
+          "upstreamPath": "dialog/internal/dialog-styles.css",
+          "sha256": "81db80dc56d3895e380edac6cc04181617ece491b6e7758aa7b1f25bf49cf1ad",
+          "bytes": 4256,
+          "kind": "component"
+        },
+        {
+          "path": "kits/material/source/material/field/internal/filled-styles.css",
+          "source": "material",
+          "upstreamPath": "field/internal/filled-styles.css",
+          "sha256": "687ffe9a7532058b376db30d17810fe9a770bdd26573eaa756153f6d5663723b",
+          "bytes": 13299,
+          "kind": "component"
+        },
+        {
+          "path": "kits/material/source/material/textfield/internal/filled-styles.css",
+          "source": "material",
+          "upstreamPath": "textfield/internal/filled-styles.css",
+          "sha256": "d1dcea684d186eec65c71007d21b1d6fdc4c24cb2df0a8ba9493aa8cde88609f",
+          "bytes": 18366,
+          "kind": "component"
+        },
+        {
+          "path": "kits/material/source/material/chips/internal/assist-styles.css",
+          "source": "material",
+          "upstreamPath": "chips/internal/assist-styles.css",
+          "sha256": "bd047cfa799432f4c5d90a3319610ceecd5020dca5c94b0fd6d2f32e214a31fd",
+          "bytes": 4830,
+          "kind": "component"
+        },
+        {
+          "path": "kits/material/source/material/list/internal/list-styles.css",
+          "source": "material",
+          "upstreamPath": "list/internal/list-styles.css",
+          "sha256": "2fe9085b969bf2bec35b9a1a6b423230c892a553134d7e82b4d19df0cec8849d",
+          "bytes": 222,
+          "kind": "component"
+        },
+        {
+          "path": "kits/material/source/material/focus/internal/focus-ring-styles.css",
+          "source": "material",
+          "upstreamPath": "focus/internal/focus-ring-styles.css",
+          "sha256": "c292baf85ef54fa9782790fbc2e696b7663f4e8fe055689f80ebdde2cd8387af",
+          "bytes": 2655,
+          "kind": "component"
+        },
+        {
+          "path": "kits/material/source/material/typography/md-typescale-styles.css",
+          "source": "material",
+          "upstreamPath": "typography/md-typescale-styles.css",
+          "sha256": "fb7a861dbf74450bb3c49366145539fd0185d771ab53369a18f977f0de3ccb8d",
+          "bytes": 5525,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/material/source/material/tokens/versions/latest/sass/_md-comp-button-medium.scss",
+          "source": "material",
+          "upstreamPath": "tokens/versions/latest/sass/_md-comp-button-medium.scss",
+          "sha256": "0a7f8a8b2bf785ce66109d29bad39c9b917e5fa5036ad3bd2c3c975143174b4f",
+          "bytes": 1916,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/material/source/material/tokens/versions/latest/sass/_md-comp-filled-button.scss",
+          "source": "material",
+          "upstreamPath": "tokens/versions/latest/sass/_md-comp-filled-button.scss",
+          "sha256": "12ce424cea1e55da8a83b08359a73a84fba339984366087b98af96fd35b63a22",
+          "bytes": 13712,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/material/source/material/tokens/versions/latest/sass/_md-sys-shape.scss",
+          "source": "material",
+          "upstreamPath": "tokens/versions/latest/sass/_md-sys-shape.scss",
+          "sha256": "9082f60d9522a004f3b868328e15f990d5f3b2173fa459fcfeba19266c25063d",
+          "bytes": 2185,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/material/source/material/tokens/versions/latest/sass/_md-sys-typescale.scss",
+          "source": "material",
+          "upstreamPath": "tokens/versions/latest/sass/_md-sys-typescale.scss",
+          "sha256": "7cfeae8b9eb51af63f4e423aa92f47dafeeaf0ade87f585ebee0ba366ea0dc14",
+          "bytes": 27253,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/material/source/material/tokens/versions/latest/sass/_md-sys-motion.scss",
+          "source": "material",
+          "upstreamPath": "tokens/versions/latest/sass/_md-sys-motion.scss",
+          "sha256": "a8b17ba962a014fa7fc22030154be8b4c84d00ef96c484c040ab29bc65e8377d",
+          "bytes": 4535,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/material/LICENSE",
+          "source": "material",
+          "upstreamPath": "LICENSE",
+          "sha256": "295cdb4364b782931c914f5ca8c47fac87c732fa7e448b788a47aa5b25728212",
+          "bytes": 11348,
+          "kind": "license"
+        }
+      ],
+      "noticePaths": [],
+      "licensePath": "kits/material/LICENSE",
+      "runtimeTokens": {
+        "space": "8px",
+        "radius": "8px",
+        "controlHeight": "40px"
+      },
+      "runtimeEvidence": {
+        "space": {
+          "path": "kits/material/source/material/tokens/versions/latest/sass/_md-comp-button-medium.scss",
+          "token": "icon-label-space"
+        },
+        "radius": {
+          "path": "kits/material/source/material/tokens/versions/latest/sass/_md-sys-shape.scss",
+          "token": "corner-value-small"
+        },
+        "controlHeight": {
+          "path": "kits/material/source/material/tokens/versions/latest/sass/_md-comp-filled-button.scss",
+          "token": "filled-button container-height"
+        }
+      },
+      "runtimePath": "kits/material/runtime.css",
+      "runtimeSha256": "ef253aab058933fb071fec657f675c601530aad7de22c6b9213a7d80c40899ca"
+    },
+    {
+      "id": "ionic",
+      "name": "Ionic",
+      "publisher": "Ionic",
+      "category": "mobile",
+      "description": "iOS·Material 버튼 및 폼, 하단 탭, 모바일 툴바와 고대비 테마",
+      "homepage": "https://ionicframework.com/docs",
+      "repository": "https://github.com/ionic-team/ionic-framework",
+      "package": "@ionic/core",
+      "version": "9.0.12",
+      "license": "MIT",
+      "tarball": "https://registry.npmjs.org/@ionic/core/-/core-9.0.12.tgz",
+      "integrity": "sha512-rq2yIoEBx9WQsm2xWfi8b61u0jBTuhKkFi4A5BOV5el477AWQoCSLkEU0mUEapZMf+SpBI+sj9VAqiN3aQkCGw==",
+      "sources": [
+        {
+          "id": "ionic",
+          "package": "@ionic/core",
+          "version": "9.0.12",
+          "gitHead": "fd302b4ebea20f9f6f00d3865e23d2e1c02f01c8",
+          "tarball": "https://registry.npmjs.org/@ionic/core/-/core-9.0.12.tgz",
+          "integrity": "sha512-rq2yIoEBx9WQsm2xWfi8b61u0jBTuhKkFi4A5BOV5el477AWQoCSLkEU0mUEapZMf+SpBI+sj9VAqiN3aQkCGw==",
+          "archiveSha256": "b79879b86d1d0dc3f34ac9568e37de0f23dd300194cb19ec5d992136455f7069",
+          "repository": "https://github.com/ionic-team/ionic-framework"
+        }
+      ],
+      "files": [
+        {
+          "path": "kits/ionic/source/ionic/dist/collection/components/button/button.ios.css",
+          "source": "ionic",
+          "upstreamPath": "dist/collection/components/button/button.ios.css",
+          "sha256": "d7d962c60cb7769736d58f5d0253237ddf0ad4bee135e899301c613c0cd8df65",
+          "bytes": 19712,
+          "kind": "component"
+        },
+        {
+          "path": "kits/ionic/source/ionic/dist/collection/components/button/button.md.css",
+          "source": "ionic",
+          "upstreamPath": "dist/collection/components/button/button.md.css",
+          "sha256": "b79ed3970cca9d89c8e6e48760b4148d174cc94bb1f5feb7421a1a7f8793db15",
+          "bytes": 17016,
+          "kind": "component"
+        },
+        {
+          "path": "kits/ionic/source/ionic/dist/collection/components/input/input.ios.css",
+          "source": "ionic",
+          "upstreamPath": "dist/collection/components/input/input.ios.css",
+          "sha256": "24d01d06171bab10d522375e83c6e657db8c16c0e725b9e3a2af456e40d24c8c",
+          "bytes": 23474,
+          "kind": "component"
+        },
+        {
+          "path": "kits/ionic/source/ionic/dist/collection/components/input/input.md.css",
+          "source": "ionic",
+          "upstreamPath": "dist/collection/components/input/input.md.css",
+          "sha256": "06056c1daeefe8c0769e8980e335d15f6c56c2b3f5f8cccc3011439cc735a08f",
+          "bytes": 40808,
+          "kind": "component"
+        },
+        {
+          "path": "kits/ionic/source/ionic/dist/collection/components/tab-bar/tab-bar.ios.css",
+          "source": "ionic",
+          "upstreamPath": "dist/collection/components/tab-bar/tab-bar.ios.css",
+          "sha256": "8ad616d08062c1528f0b2127684f928ad8d92c9b6510da85e4642bc638bf917f",
+          "bytes": 8595,
+          "kind": "component"
+        },
+        {
+          "path": "kits/ionic/source/ionic/dist/collection/components/tab-bar/tab-bar.md.css",
+          "source": "ionic",
+          "upstreamPath": "dist/collection/components/tab-bar/tab-bar.md.css",
+          "sha256": "7c5eec7e4a4d1047617a60318c566a7b0ab892108d61bdc70645133aafa90cd1",
+          "bytes": 8104,
+          "kind": "component"
+        },
+        {
+          "path": "kits/ionic/source/ionic/dist/collection/components/toolbar/toolbar.ios.css",
+          "source": "ionic",
+          "upstreamPath": "dist/collection/components/toolbar/toolbar.ios.css",
+          "sha256": "08a51ac91aa70114fd074931fd54ae21ce35cd4f44f496e3e9e598cfa42318c0",
+          "bytes": 7593,
+          "kind": "component"
+        },
+        {
+          "path": "kits/ionic/source/ionic/dist/collection/components/card/card.ios.css",
+          "source": "ionic",
+          "upstreamPath": "dist/collection/components/card/card.ios.css",
+          "sha256": "decdf40b1dea2598806560a68fccb4e5703da01fbdcc7033558101399c2e52a2",
+          "bytes": 6065,
+          "kind": "component"
+        },
+        {
+          "path": "kits/ionic/source/ionic/dist/collection/components/card/card.md.css",
+          "source": "ionic",
+          "upstreamPath": "dist/collection/components/card/card.md.css",
+          "sha256": "cef908ca33223ea947689b64a69e20550e1393f420fd5517fa0a92d018d7d7d2",
+          "bytes": 6005,
+          "kind": "component"
+        },
+        {
+          "path": "kits/ionic/source/ionic/dist/collection/components/modal/modal.ios.css",
+          "source": "ionic",
+          "upstreamPath": "dist/collection/components/modal/modal.ios.css",
+          "sha256": "f3b1a031fdf425b796c8be0ad539573a1bac02dad613b39fda9b17db2542ecf3",
+          "bytes": 10210,
+          "kind": "component"
+        },
+        {
+          "path": "kits/ionic/source/ionic/dist/collection/components/checkbox/checkbox.ios.css",
+          "source": "ionic",
+          "upstreamPath": "dist/collection/components/checkbox/checkbox.ios.css",
+          "sha256": "0005fb1780986affaaaf7d347ea9a22d68cb43735978eb0558dc73ce46f4cce2",
+          "bytes": 14606,
+          "kind": "component"
+        },
+        {
+          "path": "kits/ionic/source/ionic/css/padding.css",
+          "source": "ionic",
+          "upstreamPath": "css/padding.css",
+          "sha256": "d21eb4800f07f1c4cd7040ce47771ec6ed6ef58a864b3d79988eecbacde8a42d",
+          "bytes": 3074,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/ionic/source/ionic/css/palettes/high-contrast.class.css",
+          "source": "ionic",
+          "upstreamPath": "css/palettes/high-contrast.class.css",
+          "sha256": "5adfbd9668a3bb12612945c57e8f377b6db476bc47cc34e318dd6c978e181e02",
+          "bytes": 3258,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/ionic/source/ionic/css/palettes/dark.class.css",
+          "source": "ionic",
+          "upstreamPath": "css/palettes/dark.class.css",
+          "sha256": "51039da850005ef90ef903117d439d2d9a6f76f539d88af03fb82480a1ba4282",
+          "bytes": 5727,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/ionic/LICENSE",
+          "source": "ionic",
+          "upstreamPath": "LICENSE",
+          "sha256": "fa8725a0baf2a84788bd5e34f99ae64b7ea256a5c037ff37761180e0c5ece28a",
+          "bytes": 1090,
+          "kind": "license"
+        }
+      ],
+      "noticePaths": [],
+      "licensePath": "kits/ionic/LICENSE",
+      "runtimeTokens": {
+        "space": "1em",
+        "radius": "14px",
+        "controlHeight": "3.1em"
+      },
+      "runtimeEvidence": {
+        "space": {
+          "path": "kits/ionic/source/ionic/dist/collection/components/button/button.ios.css",
+          "token": "iOS button padding-start"
+        },
+        "radius": {
+          "path": "kits/ionic/source/ionic/dist/collection/components/button/button.ios.css",
+          "token": "iOS button border-radius"
+        },
+        "controlHeight": {
+          "path": "kits/ionic/source/ionic/dist/collection/components/button/button.ios.css",
+          "token": "iOS button min-height"
+        }
+      },
+      "runtimePath": "kits/ionic/runtime.css",
+      "runtimeSha256": "f642fdb31a86ac51ba919b7121166120fe85b27346af4b9df01e6951718c9ccc"
+    },
+    {
+      "id": "framework7",
+      "name": "Framework7",
+      "publisher": "Framework7",
+      "category": "mobile",
+      "description": "iOS·Material 탐색 바와 버튼, 목록, 카드 및 바텀 시트",
+      "homepage": "https://framework7.io/",
+      "repository": "https://github.com/framework7io/framework7",
+      "package": "framework7",
+      "version": "9.3.0",
+      "license": "MIT",
+      "tarball": "https://registry.npmjs.org/framework7/-/framework7-9.3.0.tgz",
+      "integrity": "sha512-mNRzCY47KstmPWq0LGkaCsRSUUK4EcxkYvz9bIffevRAf8usm4qKXLZkloJdF7FGyn8W3BHhTyNmJdMkmjkNKw==",
+      "sources": [
+        {
+          "id": "framework7",
+          "package": "framework7",
+          "version": "9.3.0",
+          "gitHead": "21dda2b420179727b98804c8b2aadcc9a3e2f22e",
+          "tarball": "https://registry.npmjs.org/framework7/-/framework7-9.3.0.tgz",
+          "integrity": "sha512-mNRzCY47KstmPWq0LGkaCsRSUUK4EcxkYvz9bIffevRAf8usm4qKXLZkloJdF7FGyn8W3BHhTyNmJdMkmjkNKw==",
+          "archiveSha256": "1f05cf252d4d304df9e9ec08edc59fa915757e02b72f3b57ee53e23547d3eb56",
+          "repository": "https://github.com/framework7io/framework7"
+        }
+      ],
+      "files": [
+        {
+          "path": "kits/framework7/source/framework7/components/button/button-vars.less",
+          "source": "framework7",
+          "upstreamPath": "components/button/button-vars.less",
+          "sha256": "4a2f1e3ab82f7de2600663a4d3bf5c8f96985fd1e0c879b155929ddf79b44129",
+          "bytes": 4244,
+          "kind": "component"
+        },
+        {
+          "path": "kits/framework7/source/framework7/components/list/list-vars.less",
+          "source": "framework7",
+          "upstreamPath": "components/list/list-vars.less",
+          "sha256": "6fdb1759cdc95d033761de0b2de8f00ca789567c274ce2079a83cc613f2af295",
+          "bytes": 6477,
+          "kind": "component"
+        },
+        {
+          "path": "kits/framework7/source/framework7/components/navbar/navbar-vars.less",
+          "source": "framework7",
+          "upstreamPath": "components/navbar/navbar-vars.less",
+          "sha256": "1fb199e8aa43fd2bd2997de942dfe575f6ddfa3d76eb9ceaa18a9b7e8054799e",
+          "bytes": 2512,
+          "kind": "component"
+        },
+        {
+          "path": "kits/framework7/source/framework7/components/input/input-vars.less",
+          "source": "framework7",
+          "upstreamPath": "components/input/input-vars.less",
+          "sha256": "97fdd2a990516cf42b6e988f39e25e0bc26ec0f06c6074eeed84582bb243b523",
+          "bytes": 2986,
+          "kind": "component"
+        },
+        {
+          "path": "kits/framework7/source/framework7/components/sheet/sheet-vars.less",
+          "source": "framework7",
+          "upstreamPath": "components/sheet/sheet-vars.less",
+          "sha256": "57169b0316d3ea53a8518eb6eb3a2adc953460033eb6a75c93a51d45d2a5b77c",
+          "bytes": 666,
+          "kind": "component"
+        },
+        {
+          "path": "kits/framework7/source/framework7/components/toolbar/toolbar-vars.less",
+          "source": "framework7",
+          "upstreamPath": "components/toolbar/toolbar-vars.less",
+          "sha256": "2e446149d504631541bdcd4da6eb3979b259006d37c6544370cb5cca505acd1e",
+          "bytes": 2615,
+          "kind": "component"
+        },
+        {
+          "path": "kits/framework7/source/framework7/components/card/card-vars.less",
+          "source": "framework7",
+          "upstreamPath": "components/card/card-vars.less",
+          "sha256": "96136b3d31b7c62659145ec74bc892cdf5affbc5a383b311a101d5353d6c5507",
+          "bytes": 3242,
+          "kind": "component"
+        },
+        {
+          "path": "kits/framework7/source/framework7/components/searchbar/searchbar-vars.less",
+          "source": "framework7",
+          "upstreamPath": "components/searchbar/searchbar-vars.less",
+          "sha256": "6002b2cc950e27ab971cc4e1773328d024693dc9b25b783cd4c6d200fa21f0fb",
+          "bytes": 2941,
+          "kind": "component"
+        },
+        {
+          "path": "kits/framework7/source/framework7/components/button/button-ios.less",
+          "source": "framework7",
+          "upstreamPath": "components/button/button-ios.less",
+          "sha256": "6ecba409966636d737f2dead72662744a05f36be847c67802d58be4806e73eb8",
+          "bytes": 432,
+          "kind": "component"
+        },
+        {
+          "path": "kits/framework7/source/framework7/components/button/button-md.less",
+          "source": "framework7",
+          "upstreamPath": "components/button/button-md.less",
+          "sha256": "3a81f75ee386e22494beb68bee94b47e5ec376f20831c3be922432b7e2cd9b78",
+          "bytes": 233,
+          "kind": "component"
+        },
+        {
+          "path": "kits/framework7/source/framework7/components/sheet/sheet.css",
+          "source": "framework7",
+          "upstreamPath": "components/sheet/sheet.css",
+          "sha256": "4c56ac188f8ddbdd0fb8aa6665112615794454f4f7d33a8497ba263c7eb0b803",
+          "bytes": 6430,
+          "kind": "component"
+        },
+        {
+          "path": "kits/framework7/source/framework7/components/card/card.css",
+          "source": "framework7",
+          "upstreamPath": "components/card/card.css",
+          "sha256": "ffd659a917a35ffaf7453c230ea6f2538018a4cb0957cf88665f1f51ca0039c2",
+          "bytes": 9803,
+          "kind": "component"
+        },
+        {
+          "path": "kits/framework7/LICENSE",
+          "source": "framework7",
+          "upstreamPath": "LICENSE",
+          "sha256": "1c115994b4470862e1fa6d694a326f5d745dd8e77027a5ab18e7c285b05fa59e",
+          "bytes": 1087,
+          "kind": "license"
+        }
+      ],
+      "noticePaths": [],
+      "licensePath": "kits/framework7/LICENSE",
+      "runtimeTokens": {
+        "space": "10px",
+        "radius": "4px",
+        "controlHeight": "48px"
+      },
+      "runtimeEvidence": {
+        "space": {
+          "path": "kits/framework7/source/framework7/components/button/button-vars.less",
+          "token": "iOS button-padding-horizontal"
+        },
+        "radius": {
+          "path": "kits/framework7/source/framework7/components/button/button-vars.less",
+          "token": "iOS button-border-radius"
+        },
+        "controlHeight": {
+          "path": "kits/framework7/source/framework7/components/button/button-vars.less",
+          "token": "iOS large button-height"
+        }
+      },
+      "runtimePath": "kits/framework7/runtime.css",
+      "runtimeSha256": "fca56a26cbb79b547bedb87f76ecb682865d01219b826b0962bfcc3c0c334815"
+    },
+    {
+      "id": "fluent",
+      "name": "Fluent 2",
+      "publisher": "Microsoft",
+      "category": "productivity",
+      "description": "버튼 상태, 명암 테마, 포커스 선, 서체와 애니메이션 곡선",
+      "homepage": "https://fluent2.microsoft.design/",
+      "repository": "https://github.com/microsoft/fluentui",
+      "package": "@fluentui/tokens",
+      "version": "1.0.0-alpha.24",
+      "license": "MIT",
+      "tarball": "https://registry.npmjs.org/@fluentui/tokens/-/tokens-1.0.0-alpha.24.tgz",
+      "integrity": "sha512-YrjGQfnxBR+9o8wXyTflON3Ohsv7OrZWYLVRU+7RaiFO1gcu36iDm3WjudlVmYuWRLDO0Gmxotm6RQNhbZuEQQ==",
+      "sources": [
+        {
+          "id": "fluent",
+          "package": "@fluentui/tokens",
+          "version": "1.0.0-alpha.24",
+          "gitHead": "2dd2a9a96210919c35b210a1aa8e873ab67dbada",
+          "tarball": "https://registry.npmjs.org/@fluentui/tokens/-/tokens-1.0.0-alpha.24.tgz",
+          "integrity": "sha512-YrjGQfnxBR+9o8wXyTflON3Ohsv7OrZWYLVRU+7RaiFO1gcu36iDm3WjudlVmYuWRLDO0Gmxotm6RQNhbZuEQQ==",
+          "archiveSha256": "34c6302fdc0a6b683506e5e7c4a34257f5fb214ed5d586c95ae3ce94b1e679e3",
+          "repository": "https://github.com/microsoft/fluentui"
+        },
+        {
+          "id": "fluent-components",
+          "package": "@fluentui/react-button",
+          "version": "9.11.3",
+          "gitHead": "cd81f8c1913a7e98991e6c5d33c76dbfa1cc50f4",
+          "tarball": "https://registry.npmjs.org/@fluentui/react-button/-/react-button-9.11.3.tgz",
+          "integrity": "sha512-P1622p89/sVI1oC2zMVgkTKVCQTdPnahOV4k2T29qlWLyiGf17Nkq3n/yC+ie/zGi//qXjhzFuqLYALRRgfxfg==",
+          "archiveSha256": "007efc4f4078beffaba3bd273dd0fab47f2c2d395fce6248052b73e455588ed9",
+          "repository": "https://github.com/microsoft/fluentui"
+        }
+      ],
+      "files": [
+        {
+          "path": "kits/fluent/source/fluent/lib/global/spacings.js",
+          "source": "fluent",
+          "upstreamPath": "lib/global/spacings.js",
+          "sha256": "fe0173312fb47831ae8a5473cb5ae5dac331463a51aa5a4693008aa01269297e",
+          "bytes": 1217,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/fluent/source/fluent/lib/global/fonts.js",
+          "source": "fluent",
+          "upstreamPath": "lib/global/fonts.js",
+          "sha256": "1d5a8484bcb056352a1d4b742be285e6c0b2e0614dd4cc52008d4f5faf408814",
+          "bytes": 1200,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/fluent/source/fluent/lib/global/borderRadius.js",
+          "source": "fluent",
+          "upstreamPath": "lib/global/borderRadius.js",
+          "sha256": "9cb0d0f62ab38c303e23d33b0d7c7daedc4bea7c8496353717a96684fddcb267",
+          "bytes": 383,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/fluent/source/fluent/lib/global/strokeWidths.js",
+          "source": "fluent",
+          "upstreamPath": "lib/global/strokeWidths.js",
+          "sha256": "fecfdcc9ed462301eda53155fc3b87993c83973a7484dcb003ea1d81d42f5460",
+          "bytes": 152,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/fluent/source/fluent/lib/global/durations.js",
+          "source": "fluent",
+          "upstreamPath": "lib/global/durations.js",
+          "sha256": "9c76c14097283703c9451999fd57597ea379b931e03cc1903acd7ac69a1f0e53",
+          "bytes": 262,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/fluent/source/fluent/lib/global/curves.js",
+          "source": "fluent",
+          "upstreamPath": "lib/global/curves.js",
+          "sha256": "eb0ef0cd756e1c1ae2b9505b2230083d63c66fafc0c2ee6d8ae0aa6f8daf6552",
+          "bytes": 485,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/fluent/source/fluent/lib/global/typographyStyles.js",
+          "source": "fluent",
+          "upstreamPath": "lib/global/typographyStyles.js",
+          "sha256": "52f9dc6c5b0600870b544b1560afcd1e1baab96c25848f4c1998abf166f98951",
+          "bytes": 3564,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/fluent/source/fluent/lib/alias/lightColor.js",
+          "source": "fluent",
+          "upstreamPath": "lib/alias/lightColor.js",
+          "sha256": "95c25a2fbfc3b465be4b0130bf40dbc0a2bfddd432b2551619055f64f165a6e6",
+          "bytes": 9426,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/fluent/source/fluent/lib/alias/darkColor.js",
+          "source": "fluent",
+          "upstreamPath": "lib/alias/darkColor.js",
+          "sha256": "bcff717c006279025ed9325f02ce6e831226bca2bc320a1499d0fa821e2cfc18",
+          "bytes": 9451,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/fluent/LICENSE",
+          "source": "fluent",
+          "upstreamPath": "LICENSE",
+          "sha256": "8189edb8b17032b0fa631dc776cc363080a51e8650821c8faad43ec22a303685",
+          "bytes": 1254,
+          "kind": "license"
+        },
+        {
+          "path": "kits/fluent/source/fluent-components/lib/components/Button/useButtonStyles.styles.raw.js",
+          "source": "fluent-components",
+          "upstreamPath": "lib/components/Button/useButtonStyles.styles.raw.js",
+          "sha256": "266f0391004f52a6f0f3bf33e8e4071680447ba10129252cab18b86592c42c3e",
+          "bytes": 18011,
+          "kind": "component"
+        },
+        {
+          "path": "kits/fluent/legal/fluent-components-LICENSE",
+          "source": "fluent-components",
+          "upstreamPath": "LICENSE",
+          "sha256": "2dc0463ff32ad517905415f5545975dc8b9fb0f7e585bcbad68209b8e576f35c",
+          "bytes": 1260,
+          "kind": "license"
+        }
+      ],
+      "noticePaths": [
+        "kits/fluent/legal/fluent-components-LICENSE"
+      ],
+      "licensePath": "kits/fluent/LICENSE",
+      "runtimeTokens": {
+        "space": "12px",
+        "radius": "4px",
+        "controlHeight": "32px"
+      },
+      "runtimeEvidence": {
+        "space": {
+          "path": "kits/fluent/source/fluent/lib/global/spacings.js",
+          "token": "spacingHorizontalM → m"
+        },
+        "radius": {
+          "path": "kits/fluent/source/fluent/lib/global/borderRadius.js",
+          "token": "borderRadiusMedium"
+        },
+        "controlHeight": {
+          "path": "kits/fluent/source/fluent-components/lib/components/Button/useButtonStyles.styles.raw.js",
+          "token": "medium button, 20px line + 2 × 5px padding + 2 × 1px stroke"
+        }
+      },
+      "runtimePath": "kits/fluent/runtime.css",
+      "runtimeSha256": "7d050450963763753875d6607975dbb5ff076495e129458a3828bb745ab844ed"
+    },
+    {
+      "id": "carbon",
+      "name": "Carbon",
+      "publisher": "IBM",
+      "category": "productivity",
+      "description": "데이터 중심 업무 화면의 버튼, 텍스트 입력, 탭, 알림 및 명암 테마",
+      "homepage": "https://carbondesignsystem.com/",
+      "repository": "https://github.com/carbon-design-system/carbon",
+      "package": "@carbon/themes",
+      "version": "11.86.0",
+      "license": "Apache-2.0",
+      "tarball": "https://registry.npmjs.org/@carbon/themes/-/themes-11.86.0.tgz",
+      "integrity": "sha512-hqoDEfhAhrtoVgjmsRCaIvTJ8CDdvAm4iwnA1g8LftcB1ik4IazH5NucY1f6Ttoran4obpjUTRNtOxQVAZhK1Q==",
+      "sources": [
+        {
+          "id": "carbon",
+          "package": "@carbon/themes",
+          "version": "11.86.0",
+          "gitHead": "4c2a5622e18ba209282ca0d70c23b1b34be8dc8e",
+          "tarball": "https://registry.npmjs.org/@carbon/themes/-/themes-11.86.0.tgz",
+          "integrity": "sha512-hqoDEfhAhrtoVgjmsRCaIvTJ8CDdvAm4iwnA1g8LftcB1ik4IazH5NucY1f6Ttoran4obpjUTRNtOxQVAZhK1Q==",
+          "archiveSha256": "2e0732d94854b8e37259188271cbb939744824ba806def48d5baa81d9916b836",
+          "repository": "https://github.com/carbon-design-system/carbon"
+        },
+        {
+          "id": "carbon-layout",
+          "package": "@carbon/layout",
+          "version": "11.63.0",
+          "gitHead": "d9c9a18b8ffcc3c03881c88999a3675e4e1b6b1a",
+          "tarball": "https://registry.npmjs.org/@carbon/layout/-/layout-11.63.0.tgz",
+          "integrity": "sha512-crAS//pE8xmRZmz4ecx96UUScTfaipVYJNR5qOaku5PoJRjiYvqn8CY5Dmd087bjurO4pt/H33V6dv9qBnqzQg==",
+          "archiveSha256": "80cbdc951eb1dff9feee18acbc96cb94f29ce1577afe344512dd18b6c9c33e41",
+          "repository": "https://github.com/carbon-design-system/carbon"
+        },
+        {
+          "id": "carbon-styles",
+          "package": "@carbon/styles",
+          "version": "1.120.0",
+          "gitHead": "4c2a5622e18ba209282ca0d70c23b1b34be8dc8e",
+          "tarball": "https://registry.npmjs.org/@carbon/styles/-/styles-1.120.0.tgz",
+          "integrity": "sha512-cfMYo8CeBIJZwKaVIkRIBEli+giVbweZXrqDivTjWAmONZpq6uFQigNrGDRGSiJcnE9wh9A8JZ9UW1ahXabwGQ==",
+          "archiveSha256": "e88c9cd34fbd74021cf82b74070fdb0e046b266a14044c22414e34b80cd02a25",
+          "repository": "https://github.com/carbon-design-system/carbon"
+        }
+      ],
+      "files": [
+        {
+          "path": "kits/carbon/source/carbon/tokens/themes/white/button.tokens.json",
+          "source": "carbon",
+          "upstreamPath": "tokens/themes/white/button.tokens.json",
+          "sha256": "ce90032e40bd55d3d74e54217a4e2543f70beef2c739fb3b2471e9fad5012f53",
+          "bytes": 3909,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/carbon/source/carbon/tokens/themes/g100/button.tokens.json",
+          "source": "carbon",
+          "upstreamPath": "tokens/themes/g100/button.tokens.json",
+          "sha256": "c75f068e4e0473c35df53583ed41c7d91bf8b3618903d7e4f1b9b463c966c9b8",
+          "bytes": 4044,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/carbon/source/carbon/tokens/themes/white/notification.tokens.json",
+          "source": "carbon",
+          "upstreamPath": "tokens/themes/white/notification.tokens.json",
+          "sha256": "1db13cfa2a7c2fc076c026e0297ded827a28b2f39c3243e0e93f5e1ea1e65b79",
+          "bytes": 2894,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/carbon/source/carbon/tokens/themes/white/tag.tokens.json",
+          "source": "carbon",
+          "upstreamPath": "tokens/themes/white/tag.tokens.json",
+          "sha256": "a048f2ee613313902934ccbbf66fb9c31156792802156a198c0895d1d8a6ac6e",
+          "bytes": 8077,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/carbon/source/carbon/tokens/themes/g100/tag.tokens.json",
+          "source": "carbon",
+          "upstreamPath": "tokens/themes/g100/tag.tokens.json",
+          "sha256": "87cd7c93ff4029f21f0d987f05c18bb9c6cd77c69ac4e65b044fa7e6987edd37",
+          "bytes": 8074,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/carbon/source/carbon/tokens/themes/white/theme.tokens.json",
+          "source": "carbon",
+          "upstreamPath": "tokens/themes/white/theme.tokens.json",
+          "sha256": "833121700037abc7562dc6de8ff5f46b248a8e40e35a2dd83f239e6f6f2fea70",
+          "bytes": 75264,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/carbon/source/carbon/tokens/themes/g100/theme.tokens.json",
+          "source": "carbon",
+          "upstreamPath": "tokens/themes/g100/theme.tokens.json",
+          "sha256": "17bd6a03f52749f4e371df1236039c09acf2773879101403a9b79953ca500e88",
+          "bytes": 75906,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/carbon/LICENSE",
+          "source": "carbon",
+          "upstreamPath": "LICENSE",
+          "sha256": "037b3e9eaff51477b270e9082f54b99175e4dd893548654f00995045b68294b8",
+          "bytes": 11339,
+          "kind": "license"
+        },
+        {
+          "path": "kits/carbon/source/carbon-layout/scss/generated/_spacing.scss",
+          "source": "carbon-layout",
+          "upstreamPath": "scss/generated/_spacing.scss",
+          "sha256": "2121128c8a571e226f8ab9878b94de4793c1a1dbb37affa7fa0b05d70ee31edd",
+          "bytes": 1852,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/carbon/source/carbon-layout/scss/generated/_border-radius.scss",
+          "source": "carbon-layout",
+          "upstreamPath": "scss/generated/_border-radius.scss",
+          "sha256": "62bcd9b27e2f6af926e299082178a0600c61d6c2e923543bc16c15e7c91c6edc",
+          "bytes": 1276,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/carbon/source/carbon-layout/scss/generated/_container.scss",
+          "source": "carbon-layout",
+          "upstreamPath": "scss/generated/_container.scss",
+          "sha256": "df9b87ee1b3c454a1cc9ea3026df01b50c1d860f4115e02c6cccc1dad892ccba",
+          "bytes": 927,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/carbon/source/carbon-layout/scss/generated/_icon-size.scss",
+          "source": "carbon-layout",
+          "upstreamPath": "scss/generated/_icon-size.scss",
+          "sha256": "70ad4c67899da9299b7e0c3d33166fa372b34129f1f2637db9cca7bac264566d",
+          "bytes": 554,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/carbon/source/carbon-layout/tokens/layout.tokens.json",
+          "source": "carbon-layout",
+          "upstreamPath": "tokens/layout.tokens.json",
+          "sha256": "4eeec84edc0e4db926df4223b66c0900feb0f611853168c54869389cde34278c",
+          "bytes": 11196,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/carbon/legal/carbon-layout-LICENSE",
+          "source": "carbon-layout",
+          "upstreamPath": "LICENSE",
+          "sha256": "037b3e9eaff51477b270e9082f54b99175e4dd893548654f00995045b68294b8",
+          "bytes": 11339,
+          "kind": "license"
+        },
+        {
+          "path": "kits/carbon/source/carbon-styles/scss/components/button/_button.scss",
+          "source": "carbon-styles",
+          "upstreamPath": "scss/components/button/_button.scss",
+          "sha256": "0107e4b80af22e8640d9b6a104c210bcecdfcd44bb0d16fce653c228705e5e8e",
+          "bytes": 13290,
+          "kind": "component"
+        },
+        {
+          "path": "kits/carbon/source/carbon-styles/scss/components/button/_radius.scss",
+          "source": "carbon-styles",
+          "upstreamPath": "scss/components/button/_radius.scss",
+          "sha256": "9fe18d38ff057a60e98092982606f49e94dbdbb0a5586cdb66cffb7870585b30",
+          "bytes": 2572,
+          "kind": "component"
+        },
+        {
+          "path": "kits/carbon/source/carbon-styles/scss/components/text-input/_text-input.scss",
+          "source": "carbon-styles",
+          "upstreamPath": "scss/components/text-input/_text-input.scss",
+          "sha256": "c88d5d387dcd61a36969233cba463468e3194d728af3c8b5eac183bd89563102",
+          "bytes": 14945,
+          "kind": "component"
+        },
+        {
+          "path": "kits/carbon/source/carbon-styles/scss/components/modal/_modal.scss",
+          "source": "carbon-styles",
+          "upstreamPath": "scss/components/modal/_modal.scss",
+          "sha256": "7d5bd46c8167911db9ce9efcd02ae3ee5670e802c12ef574ae23042a5eb66059",
+          "bytes": 20159,
+          "kind": "component"
+        },
+        {
+          "path": "kits/carbon/source/carbon-styles/scss/components/tabs/_tabs.scss",
+          "source": "carbon-styles",
+          "upstreamPath": "scss/components/tabs/_tabs.scss",
+          "sha256": "63fd455a1815b496f3eb9070f56b96749285d4f0daf72377bb274f8d48ec6671",
+          "bytes": 24044,
+          "kind": "component"
+        },
+        {
+          "path": "kits/carbon/legal/carbon-styles-LICENSE",
+          "source": "carbon-styles",
+          "upstreamPath": "LICENSE",
+          "sha256": "037b3e9eaff51477b270e9082f54b99175e4dd893548654f00995045b68294b8",
+          "bytes": 11339,
+          "kind": "license"
+        }
+      ],
+      "noticePaths": [],
+      "licensePath": "kits/carbon/LICENSE",
+      "runtimeTokens": {
+        "space": "0.75rem",
+        "radius": "0px",
+        "controlHeight": "3rem"
+      },
+      "runtimeEvidence": {
+        "space": {
+          "path": "kits/carbon/source/carbon-layout/scss/generated/_spacing.scss",
+          "token": "spacing-04"
+        },
+        "radius": {
+          "path": "kits/carbon/source/carbon-layout/scss/generated/_border-radius.scss",
+          "token": "border-radius-00"
+        },
+        "controlHeight": {
+          "path": "kits/carbon/source/carbon-layout/scss/generated/_container.scss",
+          "token": "container-04"
+        }
+      },
+      "runtimePath": "kits/carbon/runtime.css",
+      "runtimeSha256": "a84eb0f79b60c84c733094e5a97988d3ca9b761460a3a245d72d5eafaa192791"
+    },
+    {
+      "id": "spectrum",
+      "name": "Spectrum CSS",
+      "publisher": "Adobe",
+      "category": "productivity",
+      "description": "중간·큰 조작 크기, 라이트·다크 테마, 도구 화면용 구성요소 토큰",
+      "homepage": "https://opensource.adobe.com/spectrum-css/",
+      "repository": "https://github.com/adobe/spectrum-css",
+      "package": "@spectrum-css/tokens",
+      "version": "16.0.2",
+      "license": "Apache-2.0",
+      "tarball": "https://registry.npmjs.org/@spectrum-css/tokens/-/tokens-16.0.2.tgz",
+      "integrity": "sha512-VF/O5I903qpwO6TUZY4hTvYTy7t5HHe1nY6xBD2ZbaT4tX5Dm7RsSw8umVw5qbjCinHJL/pEsb0xsWtlsyUicQ==",
+      "sources": [
+        {
+          "id": "spectrum",
+          "package": "@spectrum-css/tokens",
+          "version": "16.0.2",
+          "gitHead": "f35a5ade69dc49e86e8dcd0a2ea8c1af0f2471b2",
+          "tarball": "https://registry.npmjs.org/@spectrum-css/tokens/-/tokens-16.0.2.tgz",
+          "integrity": "sha512-VF/O5I903qpwO6TUZY4hTvYTy7t5HHe1nY6xBD2ZbaT4tX5Dm7RsSw8umVw5qbjCinHJL/pEsb0xsWtlsyUicQ==",
+          "archiveSha256": "65521e235e08300b99d14fe183f7dd3756cc386106c6fa49dafd973e0a19da8e",
+          "repository": "https://github.com/adobe/spectrum-css"
+        }
+      ],
+      "files": [
+        {
+          "path": "kits/spectrum/source/spectrum/dist/css/global-vars.css",
+          "source": "spectrum",
+          "upstreamPath": "dist/css/global-vars.css",
+          "sha256": "ed26ca8ce7727d4e5c44890c5ff3d9c04a10deb8c40e8906ec601f407c4919dc",
+          "bytes": 45255,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/spectrum/source/spectrum/dist/css/medium-vars.css",
+          "source": "spectrum",
+          "upstreamPath": "dist/css/medium-vars.css",
+          "sha256": "3d9a467a20d29257458a66cd4e5b5fbd21c1fd39a733e319e6325dad36fd0ddf",
+          "bytes": 33015,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/spectrum/source/spectrum/dist/css/large-vars.css",
+          "source": "spectrum",
+          "upstreamPath": "dist/css/large-vars.css",
+          "sha256": "7be0c1a7e99854675e8c746fece87140351dc181e6ff0ca14f8afb059640af3b",
+          "bytes": 32846,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/spectrum/source/spectrum/dist/css/light-vars.css",
+          "source": "spectrum",
+          "upstreamPath": "dist/css/light-vars.css",
+          "sha256": "a129840fc624a9a1562c0151bc1612d5e772ef58b2a4f419026ec959407b3633",
+          "bytes": 49430,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/spectrum/source/spectrum/dist/css/dark-vars.css",
+          "source": "spectrum",
+          "upstreamPath": "dist/css/dark-vars.css",
+          "sha256": "202baca3c1e638d017d57eb3ca624a4fbbe935892043a3e260401c0bd1a2b359",
+          "bytes": 49470,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/spectrum/LICENSE",
+          "source": "spectrum",
+          "upstreamPath": "LICENSE",
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd",
+          "bytes": 11357,
+          "kind": "license",
+          "url": "https://raw.githubusercontent.com/adobe/spectrum-css/f35a5ade69dc49e86e8dcd0a2ea8c1af0f2471b2/LICENSE"
+        },
+        {
+          "path": "kits/spectrum/legal/spectrum-COPYRIGHT",
+          "source": "spectrum",
+          "upstreamPath": "COPYRIGHT",
+          "sha256": "a09a3808bbc4919fe81a1447a3f9f719ca3c1e419f355d5dc9b6ab1496084017",
+          "bytes": 590,
+          "kind": "notice",
+          "url": "https://raw.githubusercontent.com/adobe/spectrum-css/f35a5ade69dc49e86e8dcd0a2ea8c1af0f2471b2/COPYRIGHT"
+        }
+      ],
+      "noticePaths": [
+        "kits/spectrum/legal/spectrum-COPYRIGHT"
+      ],
+      "licensePath": "kits/spectrum/LICENSE",
+      "runtimeTokens": {
+        "space": "8px",
+        "radius": "8px",
+        "controlHeight": "40px"
+      },
+      "runtimeEvidence": {
+        "space": {
+          "path": "kits/spectrum/source/spectrum/dist/css/global-vars.css",
+          "token": "spacing-100"
+        },
+        "radius": {
+          "path": "kits/spectrum/source/spectrum/dist/css/global-vars.css",
+          "token": "corner-radius-100"
+        },
+        "controlHeight": {
+          "path": "kits/spectrum/source/spectrum/dist/css/large-vars.css",
+          "token": "large scale component-height-100"
+        }
+      },
+      "runtimePath": "kits/spectrum/runtime.css",
+      "runtimeSha256": "fb19fc7ce2a7917424c648d252e0db0fb08a1187460e43671bc4338be29955e1"
+    },
+    {
+      "id": "radix",
+      "name": "Radix Themes & Colors",
+      "publisher": "WorkOS",
+      "category": "web",
+      "description": "명암별 12단계 팔레트, 밀도·모서리·버튼·카드·대화상자와 탭",
+      "homepage": "https://www.radix-ui.com/themes",
+      "repository": "https://github.com/radix-ui/colors",
+      "package": "@radix-ui/colors",
+      "version": "3.0.0",
+      "license": "MIT",
+      "tarball": "https://registry.npmjs.org/@radix-ui/colors/-/colors-3.0.0.tgz",
+      "integrity": "sha512-FUOsGBkHrYJwCSEtWRCIfQbZG7q1e6DgxCIOe1SUQzDe/7rXXeA47s8yCn6fuTNQAj1Zq4oTFi9Yjp3wzElcxg==",
+      "sources": [
+        {
+          "id": "radix",
+          "package": "@radix-ui/colors",
+          "version": "3.0.0",
+          "gitHead": "c4d0e50006c71ec51c4d6ff349062ab261b57e67",
+          "tarball": "https://registry.npmjs.org/@radix-ui/colors/-/colors-3.0.0.tgz",
+          "integrity": "sha512-FUOsGBkHrYJwCSEtWRCIfQbZG7q1e6DgxCIOe1SUQzDe/7rXXeA47s8yCn6fuTNQAj1Zq4oTFi9Yjp3wzElcxg==",
+          "archiveSha256": "f6cec1ff1fcc58a45eeefc25d0e6aa1f1659845dbd198963617a86e43d21f3d1",
+          "repository": "https://github.com/radix-ui/colors"
+        },
+        {
+          "id": "radix-themes",
+          "package": "@radix-ui/themes",
+          "version": "3.3.0",
+          "gitHead": null,
+          "tarball": "https://registry.npmjs.org/@radix-ui/themes/-/themes-3.3.0.tgz",
+          "integrity": "sha512-I0/h2CRNTpYNB7Mi3xFIvSsQq5a108d7kK8dTO5zp5b9HR5QJXKag6B8tjpz2ITkVYkFdkGk45doNkSr7OxwNw==",
+          "archiveSha256": "6275ab12eb6b35c56ce44b2f65786a8226642078584e6dd3a423766a327a992a",
+          "repository": "https://github.com/radix-ui/themes"
+        }
+      ],
+      "files": [
+        {
+          "path": "kits/radix/source/radix/mint.css",
+          "source": "radix",
+          "upstreamPath": "mint.css",
+          "sha256": "3f65454768b7d3913cc0ff7f61484cf53ddaa6090000409bbdac77e488949595",
+          "bytes": 1041,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/radix/source/radix/mint-dark.css",
+          "source": "radix",
+          "upstreamPath": "mint-dark.css",
+          "sha256": "8ab74905cfbf75747269a146c49ee5fcf05dd2c397da968522cf2070f4cae34e",
+          "bytes": 1024,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/radix/source/radix/sage.css",
+          "source": "radix",
+          "upstreamPath": "sage.css",
+          "sha256": "b8243be4b93e3e6075125000a032039c0a3ab92b59971468668f3b12b102a6f1",
+          "bytes": 1041,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/radix/source/radix/sage-dark.css",
+          "source": "radix",
+          "upstreamPath": "sage-dark.css",
+          "sha256": "575b93badb346bc45ee40527b306002bd87bc6d4843b1303f2cc81d9ed10952a",
+          "bytes": 1024,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/radix/source/radix/red.css",
+          "source": "radix",
+          "upstreamPath": "red.css",
+          "sha256": "b6ff5723edb3161efb8e0217ee373d0d4f844f63f921f0fd88fe970754a9b7a2",
+          "bytes": 1020,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/radix/source/radix/red-dark.css",
+          "source": "radix",
+          "upstreamPath": "red-dark.css",
+          "sha256": "c65a4340bf310a3f37473a2db1986ec0e7af35fb41541f63b10364240c7825e1",
+          "bytes": 995,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/radix/source/radix/blue.css",
+          "source": "radix",
+          "upstreamPath": "blue.css",
+          "sha256": "01862cc2b3c61bc4d7724d764b919124ae83fb2b00c0aaa55bf9c7d94557459f",
+          "bytes": 1038,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/radix/source/radix/blue-dark.css",
+          "source": "radix",
+          "upstreamPath": "blue-dark.css",
+          "sha256": "6a27324f2ad7d53649d40bddfd397db276d4fad8626945fd54d903190ba58c23",
+          "bytes": 1014,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/radix/source/radix/gray.css",
+          "source": "radix",
+          "upstreamPath": "gray.css",
+          "sha256": "254092c943058abe44b2405b97385737d8577b52195569e35830b8830bf288bb",
+          "bytes": 1043,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/radix/source/radix/gray-dark.css",
+          "source": "radix",
+          "upstreamPath": "gray-dark.css",
+          "sha256": "f6b0d39917f70f87bfc208ed0cedb407314669e3ca298d34a750ec0da6e99bc1",
+          "bytes": 1028,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/radix/LICENSE",
+          "source": "radix",
+          "upstreamPath": "LICENSE",
+          "sha256": "9c400881b9139571aa7acc3bd6e422a4f05223b4519169fb661298fb44bf228e",
+          "bytes": 1062,
+          "kind": "license"
+        },
+        {
+          "path": "kits/radix/source/radix-themes/src/styles/tokens/space.css",
+          "source": "radix-themes",
+          "upstreamPath": "src/styles/tokens/space.css",
+          "sha256": "e7ef02a71575ecc896c0d330ad88d3548bdf68b58bce5a828fa37a497452cc2a",
+          "bytes": 394,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/radix/source/radix-themes/src/styles/tokens/radius.css",
+          "source": "radix-themes",
+          "upstreamPath": "src/styles/tokens/radius.css",
+          "sha256": "14ae4e5ce53ab722f6e4b1d3e4b74a4d977c18da7483ded86173ca4df284c5da",
+          "bytes": 902,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/radix/source/radix-themes/src/styles/tokens/typography.css",
+          "source": "radix-themes",
+          "upstreamPath": "src/styles/tokens/typography.css",
+          "sha256": "6e3eceb987598abf72bdd8a338e7270d91000ab326bfc3d2852368e5436f04cd",
+          "bytes": 7880,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/radix/source/radix-themes/src/components/_internal/base-button.css",
+          "source": "radix-themes",
+          "upstreamPath": "src/components/_internal/base-button.css",
+          "sha256": "b1d99aafad784cb0e02b42890fd5bcab0ee09bbd734e965d59ed8e3c293f2400",
+          "bytes": 13540,
+          "kind": "component"
+        },
+        {
+          "path": "kits/radix/source/radix-themes/src/components/_internal/base-card.css",
+          "source": "radix-themes",
+          "upstreamPath": "src/components/_internal/base-card.css",
+          "sha256": "48b4998bb80910aa3bfa81386654f33f81cd9769d4f08fef4906a511d49b9f53",
+          "bytes": 8029,
+          "kind": "component"
+        },
+        {
+          "path": "kits/radix/source/radix-themes/src/components/_internal/base-dialog.css",
+          "source": "radix-themes",
+          "upstreamPath": "src/components/_internal/base-dialog.css",
+          "sha256": "c1cc1495a5df537aa59b8b4cb234b4d72d13cd104ab66d7fbd600e37b0b6932b",
+          "bytes": 3532,
+          "kind": "component"
+        },
+        {
+          "path": "kits/radix/source/radix-themes/src/components/button.css",
+          "source": "radix-themes",
+          "upstreamPath": "src/components/button.css",
+          "sha256": "e5a1fe958585311767f760c6d2f7fd17ab7edbb4818549e1c8d0d079c65406a3",
+          "bytes": 4493,
+          "kind": "component"
+        },
+        {
+          "path": "kits/radix/source/radix-themes/src/components/card.css",
+          "source": "radix-themes",
+          "upstreamPath": "src/components/card.css",
+          "sha256": "940089032a4fd239a19f758f89392f72f5973a667114faa1ca9a0dd344f813bc",
+          "bytes": 6279,
+          "kind": "component"
+        },
+        {
+          "path": "kits/radix/source/radix-themes/src/components/tabs.css",
+          "source": "radix-themes",
+          "upstreamPath": "src/components/tabs.css",
+          "sha256": "3f266e53c0553da78a4c80f74678a1894c13b4e8f27f34a212b52425de4786b6",
+          "bytes": 178,
+          "kind": "component"
+        },
+        {
+          "path": "kits/radix/source/radix-themes/src/components/dialog.css",
+          "source": "radix-themes",
+          "upstreamPath": "src/components/dialog.css",
+          "sha256": "332c37f1b483740c0bc29e3231a5c703da71dd48c89958de22183c426ace4f95",
+          "bytes": 39,
+          "kind": "component"
+        },
+        {
+          "path": "kits/radix/legal/radix-themes-LICENSE",
+          "source": "radix-themes",
+          "upstreamPath": "LICENSE",
+          "sha256": "89e4ae7d91c640c6e8a3ca90ba578d799eb2491b766ed65e0725ba36499d56ba",
+          "bytes": 1063,
+          "kind": "license"
+        }
+      ],
+      "noticePaths": [
+        "kits/radix/legal/radix-themes-LICENSE"
+      ],
+      "licensePath": "kits/radix/LICENSE",
+      "runtimeTokens": {
+        "space": "12px",
+        "radius": "8px",
+        "controlHeight": "40px"
+      },
+      "runtimeEvidence": {
+        "space": {
+          "path": "kits/radix/source/radix-themes/src/styles/tokens/space.css",
+          "token": "space-3 at scale 1"
+        },
+        "radius": {
+          "path": "kits/radix/source/radix-themes/src/styles/tokens/radius.css",
+          "token": "radius-4 at scaling and radius-factor 1"
+        },
+        "controlHeight": {
+          "path": "kits/radix/source/radix-themes/src/styles/tokens/space.css",
+          "token": "size 3 base button uses space-7 at scale 1"
+        }
+      },
+      "runtimePath": "kits/radix/runtime.css",
+      "runtimeSha256": "ca34b9efa3bc40cb448aa5403defb8929caeee893c110015b283bd99048155df"
+    },
+    {
+      "id": "open-props",
+      "name": "Open Props",
+      "publisher": "Open Props",
+      "category": "foundation",
+      "description": "크기·서체·그림자·테두리·비율과 모션을 조합하는 CSS 토큰",
+      "homepage": "https://open-props.style/",
+      "repository": "https://github.com/argyleink/open-props",
+      "package": "open-props",
+      "version": "1.7.23",
+      "license": "MIT",
+      "tarball": "https://registry.npmjs.org/open-props/-/open-props-1.7.23.tgz",
+      "integrity": "sha512-+xyrJmxV9QUBFbSwPROYhOg/FLXry+uuPr4R+B5EaE4556Oc18/8ZC/fL5A+/lbRSwNvA0Alh+C0KpyFWLmLZg==",
+      "sources": [
+        {
+          "id": "open-props",
+          "package": "open-props",
+          "version": "1.7.23",
+          "gitHead": "fcb77853851109cc45a801fc18b36293eb1f5be7",
+          "tarball": "https://registry.npmjs.org/open-props/-/open-props-1.7.23.tgz",
+          "integrity": "sha512-+xyrJmxV9QUBFbSwPROYhOg/FLXry+uuPr4R+B5EaE4556Oc18/8ZC/fL5A+/lbRSwNvA0Alh+C0KpyFWLmLZg==",
+          "archiveSha256": "b251723ca5b16660b4c97980b17b39d7c8cb6c8df6c39a6deaf439362027437f",
+          "repository": "https://github.com/argyleink/open-props"
+        }
+      ],
+      "files": [
+        {
+          "path": "kits/open-props/source/open-props/src/props.sizes.css",
+          "source": "open-props",
+          "upstreamPath": "src/props.sizes.css",
+          "sha256": "9df4d9369105ef74288efcf9c0261d2ef9893e09669f25637e46a87f8109d583",
+          "bytes": 1935,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/open-props/source/open-props/src/props.borders.css",
+          "source": "open-props",
+          "upstreamPath": "src/props.borders.css",
+          "sha256": "90a7d2cc5664647983d80d5c25fea69bc8b0a57ad9898ecd2c22f33cb742fda6",
+          "bytes": 1439,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/open-props/source/open-props/src/props.fonts.css",
+          "source": "open-props",
+          "upstreamPath": "src/props.fonts.css",
+          "sha256": "ba041962ded7cb37a69021fc8ebb84ca586269bb36e6a4a8b4de34630068727b",
+          "bytes": 2805,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/open-props/source/open-props/src/props.easing.css",
+          "source": "open-props",
+          "upstreamPath": "src/props.easing.css",
+          "sha256": "0767db9d3c7a630d21cd399cf9797357713a4b675e48c8281af62cddd8f01ee0",
+          "bytes": 6415,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/open-props/source/open-props/src/props.shadows.light.css",
+          "source": "open-props",
+          "upstreamPath": "src/props.shadows.light.css",
+          "sha256": "1160efce3ab6d08cd1dedc7740c31aa274f4e8107e836ba15a716a2646af7a4c",
+          "bytes": 3181,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/open-props/source/open-props/src/props.shadows.dark.css",
+          "source": "open-props",
+          "upstreamPath": "src/props.shadows.dark.css",
+          "sha256": "12df6f7d585fda1aca10246fbaf07116755b47b8b530afc13f54c34ee7a2acb3",
+          "bytes": 3183,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/open-props/source/open-props/src/props.aspects.css",
+          "source": "open-props",
+          "upstreamPath": "src/props.aspects.css",
+          "sha256": "fcdbb315c25f081d3c5a2da83c4cab23f773f16cdd20ee56bfa933272744f6e2",
+          "bytes": 172,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/open-props/source/open-props/src/props.media.css",
+          "source": "open-props",
+          "upstreamPath": "src/props.media.css",
+          "sha256": "d898e8904fb72caf3ffc08b1a5d8b06712ccbcafde0e59c8717647fa170280b1",
+          "bytes": 2578,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/open-props/LICENSE",
+          "source": "open-props",
+          "upstreamPath": "LICENSE",
+          "sha256": "fed3aa342094f6bb33701d09133c159a4c124e509ede255a889dd2c28ec3ab6e",
+          "bytes": 1068,
+          "kind": "license"
+        }
+      ],
+      "noticePaths": [],
+      "licensePath": "kits/open-props/LICENSE",
+      "runtimeTokens": {
+        "space": "1rem",
+        "radius": "5px",
+        "controlHeight": "3rem"
+      },
+      "runtimeEvidence": {
+        "space": {
+          "path": "kits/open-props/source/open-props/src/props.sizes.css",
+          "token": "size-3"
+        },
+        "radius": {
+          "path": "kits/open-props/source/open-props/src/props.borders.css",
+          "token": "radius-2"
+        },
+        "controlHeight": {
+          "path": "kits/open-props/source/open-props/src/props.sizes.css",
+          "token": "size-8 (studio choice for touch controls)"
+        }
+      },
+      "runtimePath": "kits/open-props/runtime.css",
+      "runtimeSha256": "955f9f9decc5f4ad2c8db3f244af446fce77ff1478d37d05908bddea2c992568"
+    },
+    {
+      "id": "bootstrap",
+      "name": "Bootstrap",
+      "publisher": "Bootstrap",
+      "category": "web",
+      "description": "반응형 그리드, 탐색 바, 폼, 대화상자, 버튼과 카드",
+      "homepage": "https://getbootstrap.com/",
+      "repository": "https://github.com/twbs/bootstrap",
+      "package": "bootstrap",
+      "version": "5.3.9",
+      "license": "MIT",
+      "tarball": "https://registry.npmjs.org/bootstrap/-/bootstrap-5.3.9.tgz",
+      "integrity": "sha512-20cU0rcfw8WdxtVbmfU+xT2EjvVTw9Ror/h1Qvd7DXCujRg8OO9mdBCsmTHdJFf3BuadmBNJtgIuUXsBqSkk/w==",
+      "sources": [
+        {
+          "id": "bootstrap",
+          "package": "bootstrap",
+          "version": "5.3.9",
+          "gitHead": "349bdb50b8ab6782248c1b296443087cd7222ead",
+          "tarball": "https://registry.npmjs.org/bootstrap/-/bootstrap-5.3.9.tgz",
+          "integrity": "sha512-20cU0rcfw8WdxtVbmfU+xT2EjvVTw9Ror/h1Qvd7DXCujRg8OO9mdBCsmTHdJFf3BuadmBNJtgIuUXsBqSkk/w==",
+          "archiveSha256": "06bdf78289c3c12ea99d40df84eedf6278c724c73eebf38f11f3a65b44ec8c94",
+          "repository": "https://github.com/twbs/bootstrap"
+        }
+      ],
+      "files": [
+        {
+          "path": "kits/bootstrap/source/bootstrap/scss/_buttons.scss",
+          "source": "bootstrap",
+          "upstreamPath": "scss/_buttons.scss",
+          "sha256": "1b3b05d4373aa664739d785aed07cd6edc6e5eb3e8de99195a2c94b4ad4851ff",
+          "bytes": 7057,
+          "kind": "component"
+        },
+        {
+          "path": "kits/bootstrap/source/bootstrap/scss/_variables.scss",
+          "source": "bootstrap",
+          "upstreamPath": "scss/_variables.scss",
+          "sha256": "2028586359e972b2fc1db719f90a6afc65dc9a0f73bdcafeb69455c1b076a9a1",
+          "bytes": 76568,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/bootstrap/source/bootstrap/scss/_variables-dark.scss",
+          "source": "bootstrap",
+          "upstreamPath": "scss/_variables-dark.scss",
+          "sha256": "f002abf8b3e88db3c2dd3b4a500c1a0f36253c8f07cfb00e38938b672f4a5803",
+          "bytes": 5413,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/bootstrap/source/bootstrap/scss/_nav.scss",
+          "source": "bootstrap",
+          "upstreamPath": "scss/_nav.scss",
+          "sha256": "08c0961ae5549a5f566f773d885a6cf1cb0b79efd9d5735620b2c5325995f30a",
+          "bytes": 5211,
+          "kind": "component"
+        },
+        {
+          "path": "kits/bootstrap/source/bootstrap/scss/_navbar.scss",
+          "source": "bootstrap",
+          "upstreamPath": "scss/_navbar.scss",
+          "sha256": "4ba84db63c217f21c9112013a8d756f6816b5f5a2ad114c7107dede832aee6a6",
+          "bytes": 9155,
+          "kind": "component"
+        },
+        {
+          "path": "kits/bootstrap/source/bootstrap/scss/_modal.scss",
+          "source": "bootstrap",
+          "upstreamPath": "scss/_modal.scss",
+          "sha256": "91e7b63651817ab19e9bc6ecc0ce9ad73f4bff76dbf3648ed6cdff22ff357645",
+          "bytes": 7924,
+          "kind": "component"
+        },
+        {
+          "path": "kits/bootstrap/source/bootstrap/scss/_card.scss",
+          "source": "bootstrap",
+          "upstreamPath": "scss/_card.scss",
+          "sha256": "8abcc0f8f185a604564e66d005099b22e7b2272c9ef1cede7826ed3891f57f8b",
+          "bytes": 6921,
+          "kind": "component"
+        },
+        {
+          "path": "kits/bootstrap/source/bootstrap/scss/forms/_form-control.scss",
+          "source": "bootstrap",
+          "upstreamPath": "scss/forms/_form-control.scss",
+          "sha256": "447be851ab7e013a5310e182129e14b038ee3ab47abff1697bd8b5fa9ffc5fee",
+          "bytes": 6590,
+          "kind": "component"
+        },
+        {
+          "path": "kits/bootstrap/source/bootstrap/scss/forms/_form-select.scss",
+          "source": "bootstrap",
+          "upstreamPath": "scss/forms/_form-select.scss",
+          "sha256": "e45b168eb19cbe0f84aa491ae540f0784e4f2aad8557bb1c4510730fe9031f9d",
+          "bytes": 2488,
+          "kind": "component"
+        },
+        {
+          "path": "kits/bootstrap/source/bootstrap/scss/forms/_form-check.scss",
+          "source": "bootstrap",
+          "upstreamPath": "scss/forms/_form-check.scss",
+          "sha256": "44ec2f4eff27069f19a6c1ada5d12310c7bb3668e996d2c01edd4018dfe65a01",
+          "bytes": 4854,
+          "kind": "component"
+        },
+        {
+          "path": "kits/bootstrap/source/bootstrap/dist/css/bootstrap-grid.css",
+          "source": "bootstrap",
+          "upstreamPath": "dist/css/bootstrap-grid.css",
+          "sha256": "e2f069f9f28d931b88683512ad2793934bdff9321bf11365b3f2c7fa032dc49a",
+          "bytes": 70323,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/bootstrap/LICENSE",
+          "source": "bootstrap",
+          "upstreamPath": "LICENSE",
+          "sha256": "bc0cd18d94c028f1c0b62ec9fdaddcb9921c1e07c29cf52dc7df8cca9daf2488",
+          "bytes": 1093,
+          "kind": "license"
+        }
+      ],
+      "noticePaths": [],
+      "licensePath": "kits/bootstrap/LICENSE",
+      "runtimeTokens": {
+        "space": "1rem",
+        "radius": "0.375rem",
+        "controlHeight": "2.375rem"
+      },
+      "runtimeEvidence": {
+        "space": {
+          "path": "kits/bootstrap/source/bootstrap/scss/_variables.scss",
+          "token": "spacer"
+        },
+        "radius": {
+          "path": "kits/bootstrap/source/bootstrap/scss/_variables.scss",
+          "token": "border-radius"
+        },
+        "controlHeight": {
+          "path": "kits/bootstrap/source/bootstrap/scss/_variables.scss",
+          "token": "base input: default line, vertical padding and border at 16px"
+        }
+      },
+      "runtimePath": "kits/bootstrap/runtime.css",
+      "runtimeSha256": "074f1c92edfafcdfa630b0a619bf0d5af32c0ea1c47cf1e110e57e8788fea92a"
+    },
+    {
+      "id": "mantine",
+      "name": "Mantine",
+      "publisher": "Mantine",
+      "category": "web",
+      "description": "앱 셸, 폼, 탭, 모달, 알림과 입체적인 카드 스타일",
+      "homepage": "https://mantine.dev/",
+      "repository": "https://github.com/mantinedev/mantine",
+      "package": "@mantine/core",
+      "version": "9.8.1",
+      "license": "MIT",
+      "tarball": "https://registry.npmjs.org/@mantine/core/-/core-9.8.1.tgz",
+      "integrity": "sha512-+ayBTxun7MslJL6x4qaylVy6TyHu3o68+PH22gt70eJSHgy0CHYR/c2q+BYxS8WvORuc4f5mr0xFbi0vzlgHug==",
+      "sources": [
+        {
+          "id": "mantine",
+          "package": "@mantine/core",
+          "version": "9.8.1",
+          "gitHead": "b786c430ad370e6c9f7bce224008e996b2634bc3",
+          "tarball": "https://registry.npmjs.org/@mantine/core/-/core-9.8.1.tgz",
+          "integrity": "sha512-+ayBTxun7MslJL6x4qaylVy6TyHu3o68+PH22gt70eJSHgy0CHYR/c2q+BYxS8WvORuc4f5mr0xFbi0vzlgHug==",
+          "archiveSha256": "62e67a66940e299482fcac181f6f6b1baba1cd2ab81dd68e09fa8a7a4763341e",
+          "repository": "https://github.com/mantinedev/mantine"
+        }
+      ],
+      "files": [
+        {
+          "path": "kits/mantine/source/mantine/styles/default-css-variables.css",
+          "source": "mantine",
+          "upstreamPath": "styles/default-css-variables.css",
+          "sha256": "f7055deb25c97c8a387fe5a2c3a7c5715f8619b30dadb1fa151e86da792c1dc8",
+          "bytes": 27238,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/mantine/source/mantine/styles/Button.css",
+          "source": "mantine",
+          "upstreamPath": "styles/Button.css",
+          "sha256": "9a2f47839f71f7f326ff0e4033b523d162b8206da6172d89657af5384b7b3ada",
+          "bytes": 9513,
+          "kind": "component"
+        },
+        {
+          "path": "kits/mantine/source/mantine/styles/Input.css",
+          "source": "mantine",
+          "upstreamPath": "styles/Input.css",
+          "sha256": "d49a45520ecdf6833af3dfdbc80738276bf10a7b5096c20b96c550e2e8b25292",
+          "bytes": 12902,
+          "kind": "component"
+        },
+        {
+          "path": "kits/mantine/source/mantine/styles/Card.css",
+          "source": "mantine",
+          "upstreamPath": "styles/Card.css",
+          "sha256": "0abd33d08f28420761bd554c7a6a9977cc486678ba11e9782ef9c0fdc9dcdaaf",
+          "bytes": 2596,
+          "kind": "component"
+        },
+        {
+          "path": "kits/mantine/source/mantine/styles/Modal.css",
+          "source": "mantine",
+          "upstreamPath": "styles/Modal.css",
+          "sha256": "f99b635b2570216d44c36fb2078da7fb76779c9718e3c079a5a36f38e46610c3",
+          "bytes": 1735,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/mantine/source/mantine/styles/Tabs.css",
+          "source": "mantine",
+          "upstreamPath": "styles/Tabs.css",
+          "sha256": "f6708d33348c541e5ba7f1c03bbc4851b79bd6e603f2eae43046bf1efef703bd",
+          "bytes": 10803,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/mantine/source/mantine/styles/Checkbox.css",
+          "source": "mantine",
+          "upstreamPath": "styles/Checkbox.css",
+          "sha256": "fbe5862056670ecae534f0344506cbbcf883c6cfe453d1d81ef8428f5b1b9013",
+          "bytes": 3479,
+          "kind": "component"
+        },
+        {
+          "path": "kits/mantine/source/mantine/styles/Badge.css",
+          "source": "mantine",
+          "upstreamPath": "styles/Badge.css",
+          "sha256": "d411d4fd330a79bb67facde18c99f19f608acf826620673fb1648745917e81d8",
+          "bytes": 3904,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/mantine/source/mantine/styles/AppShell.css",
+          "source": "mantine",
+          "upstreamPath": "styles/AppShell.css",
+          "sha256": "e4a3064d4762db5b693ba675297d1b037b8e12552a81f67091b45c300a512915",
+          "bytes": 8354,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/mantine/source/mantine/styles/Notification.css",
+          "source": "mantine",
+          "upstreamPath": "styles/Notification.css",
+          "sha256": "f91d9b04f09c1107d475b96d7795985aa6752da7166aedf7459f138788acebf6",
+          "bytes": 3650,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/mantine/LICENSE",
+          "source": "mantine",
+          "upstreamPath": "LICENSE",
+          "sha256": "61c765e625bc25d55143f14de7554685c52f21d9e671d3d204304691a163d06a",
+          "bytes": 1073,
+          "kind": "license"
+        }
+      ],
+      "noticePaths": [],
+      "licensePath": "kits/mantine/LICENSE",
+      "runtimeTokens": {
+        "space": "1rem",
+        "radius": "0.5rem",
+        "controlHeight": "2.625rem"
+      },
+      "runtimeEvidence": {
+        "space": {
+          "path": "kits/mantine/source/mantine/styles/default-css-variables.css",
+          "token": "spacing-md at scale 1"
+        },
+        "radius": {
+          "path": "kits/mantine/source/mantine/styles/default-css-variables.css",
+          "token": "radius-md at scale 1"
+        },
+        "controlHeight": {
+          "path": "kits/mantine/source/mantine/styles/Button.css",
+          "token": "button-height-md at scale 1"
+        }
+      },
+      "runtimePath": "kits/mantine/runtime.css",
+      "runtimeSha256": "1813bf8d02dd23dff38ff19f946983cc8525e71f68acdeac9ade498cd38f1668"
+    },
+    {
+      "id": "antd-mobile",
+      "name": "Ant Design Mobile",
+      "publisher": "Ant Design",
+      "category": "mobile",
+      "description": "모바일 탐색·탭 바, 목록, 입력 폼, 액션 시트 및 팝업",
+      "homepage": "https://mobile.ant.design/",
+      "repository": "https://github.com/ant-design/ant-design-mobile",
+      "package": "antd-mobile",
+      "version": "5.43.0",
+      "license": "MIT",
+      "tarball": "https://registry.npmjs.org/antd-mobile/-/antd-mobile-5.43.0.tgz",
+      "integrity": "sha512-Pe8P/hHmv1vDHzbGuT6C23SJPeiH7ryESi001eiNqEm9WzEgyKhV60T69Mt26fUvkF7k6Wd75cMcdDziGYeJbw==",
+      "sources": [
+        {
+          "id": "antd-mobile",
+          "package": "antd-mobile",
+          "version": "5.43.0",
+          "gitHead": "0ffa8749888eec500edc9e58900b39dbe403d017",
+          "tarball": "https://registry.npmjs.org/antd-mobile/-/antd-mobile-5.43.0.tgz",
+          "integrity": "sha512-Pe8P/hHmv1vDHzbGuT6C23SJPeiH7ryESi001eiNqEm9WzEgyKhV60T69Mt26fUvkF7k6Wd75cMcdDziGYeJbw==",
+          "archiveSha256": "abd9e665404441e2e7b7ab46757cfc8d2b7be122bcb4095f8c21249e275bde7d",
+          "repository": "https://github.com/ant-design/ant-design-mobile"
+        }
+      ],
+      "files": [
+        {
+          "path": "kits/antd-mobile/source/antd-mobile/es/global/theme-default.css",
+          "source": "antd-mobile",
+          "upstreamPath": "es/global/theme-default.css",
+          "sha256": "d674a71a821cfc990f95d50dcc974122c8f7782581403db3207dede78e2fd571",
+          "bytes": 1304,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/antd-mobile/source/antd-mobile/es/global/theme-dark.css",
+          "source": "antd-mobile",
+          "upstreamPath": "es/global/theme-dark.css",
+          "sha256": "ad21457402317011f75b18f90d2001b5f1162fa8b314889330cfff753072dbb4",
+          "bytes": 591,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/antd-mobile/source/antd-mobile/es/components/button/button.css",
+          "source": "antd-mobile",
+          "upstreamPath": "es/components/button/button.css",
+          "sha256": "3fe10e90c09d50b9a1163367ca92d55968f974d32b195245aaad7908df14393a",
+          "bytes": 3358,
+          "kind": "component"
+        },
+        {
+          "path": "kits/antd-mobile/source/antd-mobile/es/components/nav-bar/nav-bar.css",
+          "source": "antd-mobile",
+          "upstreamPath": "es/components/nav-bar/nav-bar.css",
+          "sha256": "5e9f70031c75df93837a9d5977ae89dcec06902cd4c309d90d6a1f619d66c4f5",
+          "bytes": 858,
+          "kind": "component"
+        },
+        {
+          "path": "kits/antd-mobile/source/antd-mobile/es/components/tab-bar/tab-bar.css",
+          "source": "antd-mobile",
+          "upstreamPath": "es/components/tab-bar/tab-bar.css",
+          "sha256": "7c5b894e2dd76e538e9ead1c99931b6b1074a2ed253634736e2eac5d1d5d81bb",
+          "bytes": 849,
+          "kind": "component"
+        },
+        {
+          "path": "kits/antd-mobile/source/antd-mobile/es/components/list/list.css",
+          "source": "antd-mobile",
+          "upstreamPath": "es/components/list/list.css",
+          "sha256": "837ea274de494028dc0672deda5dd9ea300d80bde71f527e5f6ba75c76b7d49b",
+          "bytes": 2515,
+          "kind": "component"
+        },
+        {
+          "path": "kits/antd-mobile/source/antd-mobile/es/components/form/form.css",
+          "source": "antd-mobile",
+          "upstreamPath": "es/components/form/form.css",
+          "sha256": "1a6b28d3e3865b7d3af7179c17aafb793663313a5d6fc84e782227cd6be2f2c9",
+          "bytes": 788,
+          "kind": "component"
+        },
+        {
+          "path": "kits/antd-mobile/source/antd-mobile/es/components/form/form-item.css",
+          "source": "antd-mobile",
+          "upstreamPath": "es/components/form/form-item.css",
+          "sha256": "86162bea5de922bf130bb95de819328c65c92a5fb71887630d4d896ee0dca3c7",
+          "bytes": 1583,
+          "kind": "component"
+        },
+        {
+          "path": "kits/antd-mobile/source/antd-mobile/es/components/action-sheet/action-sheet.css",
+          "source": "antd-mobile",
+          "upstreamPath": "es/components/action-sheet/action-sheet.css",
+          "sha256": "c8d4f7b5d0f5dbecb04786a159cbb2cb1e6526d2260ec53d28e643c37dc9807a",
+          "bytes": 1481,
+          "kind": "component"
+        },
+        {
+          "path": "kits/antd-mobile/source/antd-mobile/es/components/popup/popup.css",
+          "source": "antd-mobile",
+          "upstreamPath": "es/components/popup/popup.css",
+          "sha256": "c24a116fac867a45c0bbec12b01a9852f0d8355bd9600c80aaa213f252558f9e",
+          "bytes": 1062,
+          "kind": "component"
+        },
+        {
+          "path": "kits/antd-mobile/LICENSE",
+          "source": "antd-mobile",
+          "upstreamPath": "LICENSE.txt",
+          "sha256": "6835e92002e6d34b1a82e482771ce7da23cca4ddf4a5d4a62c789af9a6b235ac",
+          "bytes": 1100,
+          "kind": "license"
+        }
+      ],
+      "noticePaths": [],
+      "licensePath": "kits/antd-mobile/LICENSE",
+      "runtimeTokens": {
+        "space": "12px",
+        "radius": "8px",
+        "controlHeight": "45px"
+      },
+      "runtimeEvidence": {
+        "space": {
+          "path": "kits/antd-mobile/source/antd-mobile/es/components/button/button.css",
+          "token": "button horizontal padding"
+        },
+        "radius": {
+          "path": "kits/antd-mobile/source/antd-mobile/es/global/theme-default.css",
+          "token": "radius-m"
+        },
+        "controlHeight": {
+          "path": "kits/antd-mobile/source/antd-mobile/es/components/nav-bar/nav-bar.css",
+          "token": "navigation bar height, used as minimum control scale"
+        }
+      },
+      "runtimePath": "kits/antd-mobile/runtime.css",
+      "runtimeSha256": "a63d94ebf3eea0d51f9ba270cc34736f2970b19f1d1544b5b7a5bbf1a18ce10a"
+    },
+    {
+      "id": "primer",
+      "name": "Primer Primitives",
+      "publisher": "GitHub",
+      "category": "productivity",
+      "description": "터치·포인터 입력을 위한 조작 크기, 간격, 타이포그래피, 모션",
+      "homepage": "https://primer.style/",
+      "repository": "https://github.com/primer/primitives",
+      "package": "@primer/primitives",
+      "version": "11.10.0",
+      "license": "MIT",
+      "tarball": "https://registry.npmjs.org/@primer/primitives/-/primitives-11.10.0.tgz",
+      "integrity": "sha512-ihZxIst4Izry284StKFjpbYvX6R/IBFTLu+qiuAmR93PsKF2hdjoabhSYwKI8iCxOUx94jVP55bI3NoY7STjYQ==",
+      "sources": [
+        {
+          "id": "primer",
+          "package": "@primer/primitives",
+          "version": "11.10.0",
+          "gitHead": "3f51f80ee9510974032917c9b8ac9586656c88bc",
+          "tarball": "https://registry.npmjs.org/@primer/primitives/-/primitives-11.10.0.tgz",
+          "integrity": "sha512-ihZxIst4Izry284StKFjpbYvX6R/IBFTLu+qiuAmR93PsKF2hdjoabhSYwKI8iCxOUx94jVP55bI3NoY7STjYQ==",
+          "archiveSha256": "99f4ebd9b6ef21ce06ac8081ed0456cc7bea016c268f0cfc6898dda895cab4a9",
+          "repository": "https://github.com/primer/primitives"
+        }
+      ],
+      "files": [
+        {
+          "path": "kits/primer/source/primer/dist/css/base/size/size.css",
+          "source": "primer",
+          "upstreamPath": "dist/css/base/size/size.css",
+          "sha256": "84139b5ef4e09da469e360a928f23d62479a8b37e9ebbeabd5c9c3795b3fea60",
+          "bytes": 1000,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/primer/source/primer/dist/css/base/motion/motion.css",
+          "source": "primer",
+          "upstreamPath": "dist/css/base/motion/motion.css",
+          "sha256": "355acaae09bcb0cd0ec2a0d09c3ed3e966047ca0c410e82222a20245a5a9f342",
+          "bytes": 1110,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/primer/source/primer/dist/css/base/typography/typography.css",
+          "source": "primer",
+          "upstreamPath": "dist/css/base/typography/typography.css",
+          "sha256": "0564da8953da95586772ac617378280464f2bb59f880753f56d46f3ef92f9cf0",
+          "bytes": 1675,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/primer/source/primer/dist/css/functional/size/border.css",
+          "source": "primer",
+          "upstreamPath": "dist/css/functional/size/border.css",
+          "sha256": "223a01cf4a8ff2fdf6c87e6eae88144406e082f019f43d1a18c712287de3ec2a",
+          "bytes": 1578,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/primer/source/primer/dist/css/functional/size/radius.css",
+          "source": "primer",
+          "upstreamPath": "dist/css/functional/size/radius.css",
+          "sha256": "b0b77f22244ebff700ae01032abc16378bf19f713a7e56a880655f967d00e860",
+          "bytes": 713,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/primer/source/primer/dist/css/functional/size/size-coarse.css",
+          "source": "primer",
+          "upstreamPath": "dist/css/functional/size/size-coarse.css",
+          "sha256": "c042a689af05baff3c55c629ae9da5bf224a0fcdd6580fee34625a05424d66f0",
+          "bytes": 526,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/primer/source/primer/dist/css/functional/size/size-fine.css",
+          "source": "primer",
+          "upstreamPath": "dist/css/functional/size/size-fine.css",
+          "sha256": "d4277415058f75fd8fe51169fa30099dea0b791d5cda61cbb3de79f74a607e7a",
+          "bytes": 514,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/primer/source/primer/dist/css/functional/size/size.css",
+          "source": "primer",
+          "upstreamPath": "dist/css/functional/size/size.css",
+          "sha256": "98c0a8cc23c939e100fba0a0e37299249d534f979d6da64629ad228416f5be64",
+          "bytes": 2622,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/primer/source/primer/dist/css/functional/size/viewport.css",
+          "source": "primer",
+          "upstreamPath": "dist/css/functional/size/viewport.css",
+          "sha256": "eb9bc7a5b7b75ac1a089fed78ee9c43fef89d3bab19d56582043aed54b8ea14f",
+          "bytes": 471,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/primer/source/primer/dist/css/functional/size/breakpoints.css",
+          "source": "primer",
+          "upstreamPath": "dist/css/functional/size/breakpoints.css",
+          "sha256": "8d32038de12300b417b3cfc492ac546de31c30be8f799192c6b91d4f5e3578c3",
+          "bytes": 194,
+          "kind": "reference"
+        },
+        {
+          "path": "kits/primer/LICENSE",
+          "source": "primer",
+          "upstreamPath": "LICENSE",
+          "sha256": "e63582a78dddebe610b6cb59f0e7f5f761c1bb6a1c9551443beddc64fe525c3a",
+          "bytes": 1078,
+          "kind": "license"
+        }
+      ],
+      "noticePaths": [],
+      "licensePath": "kits/primer/LICENSE",
+      "runtimeTokens": {
+        "space": "0.5rem",
+        "radius": "0.375rem",
+        "controlHeight": "2.75rem"
+      },
+      "runtimeEvidence": {
+        "space": {
+          "path": "kits/primer/source/primer/dist/css/functional/size/size.css",
+          "token": "control-medium-gap"
+        },
+        "radius": {
+          "path": "kits/primer/source/primer/dist/css/functional/size/radius.css",
+          "token": "borderRadius-medium"
+        },
+        "controlHeight": {
+          "path": "kits/primer/source/primer/dist/css/functional/size/size.css",
+          "token": "control-minTarget-coarse"
+        }
+      },
+      "runtimePath": "kits/primer/runtime.css",
+      "runtimeSha256": "e03995cc6dc8d0fd0eddb783d2e59e72e3b8dc71fb5992d460be7ebe60524c82"
+    }
+  ]
+}

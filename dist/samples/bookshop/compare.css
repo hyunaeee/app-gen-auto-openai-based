@@ -1,0 +1,27 @@
+:root{color-scheme:dark;font:16px/1.5 Inter,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:#f5f4f0;background:#151516}
+*{box-sizing:border-box}
+body{margin:0}
+body>header,main{width:min(1120px,calc(100% - 40px));margin:auto}
+body>header,.intro,.toolbar,.brand,.launch,h1,.mo-language,.switch{display:flex;align-items:center}
+body>header,.intro,.toolbar{justify-content:space-between;gap:14px}
+body>header{padding:17px 0;border-bottom:1px solid #333336}
+main{padding:clamp(26px,5vw,64px) 0 32px}
+a{color:inherit;text-decoration:none}
+a:hover{text-decoration:underline;text-underline-offset:3px}
+button{cursor:pointer;font:inherit;color:inherit}
+.brand{gap:8px;font-weight:700}
+.mo-language,.switch{gap:3px;background:#121213;border:1px solid #39393b;padding:3px;border-radius:8px}
+.mo-language button,.switch button{border:0;background:none;color:#b8b8bb;border-radius:5px;padding:6px 9px;font-size:13px}
+button[aria-pressed=true]{color:#fff;background:#343437}
+.intro{align-items:flex-end;margin-bottom:24px}
+h1{gap:12px;font-size:clamp(25px,4vw,42px);margin:0;letter-spacing:-.05em}
+h1 img{image-rendering:pixelated}
+p{margin:8px 0 0;color:#bcbcc0;word-break:keep-all}
+.launch{flex:none;gap:14px;background:#85dbc0;color:#10251f;font-size:14px;font-weight:700;padding:11px 16px;border-radius:8px}
+section{border:1px solid #3b3b3e;border-radius:13px;overflow:hidden;background:#1c1c1e}
+.toolbar{padding:10px 14px;flex-wrap:wrap}
+.toolbar a,.hint{font-size:13px;color:#c2c2c4}
+iframe{display:block;width:100%;height:clamp(380px,63vh,750px);border:0;background:#252528;border-block:1px solid #38383b}
+.hint{margin:0;padding:12px 16px}
+:focus-visible{outline:2px solid #85dbc0;outline-offset:3px}
+@media(max-width:560px){.intro{display:grid;justify-content:start}.launch{justify-self:start}body>header,main{width:calc(100% - 28px)}.toolbar{padding:8px}}

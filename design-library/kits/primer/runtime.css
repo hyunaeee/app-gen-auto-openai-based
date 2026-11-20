@@ -1,0 +1,6 @@
+/* MO adapter · Primer Primitives 11.10.0 · MIT · provenance in design-library/manifest.json. */
+:root {
+  --mo-source-space: 0.5rem;
+  --mo-source-radius: 0.375rem;
+  --mo-source-control-height: 2.75rem;
+}

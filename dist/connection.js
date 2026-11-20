@@ -1,0 +1,171 @@
+(() => {
+  const base = 'http://127.0.0.1:4317';
+  let current, inFlight,sessionEpoch=0;
+  const pendingJobs=new Map();
+  const t=(ko,en)=>window.OfficeLocale?.t(ko,en)??ko;
+  function connectionMessage(code){
+    if(code==='studio_unreachable')return t('나오너 사이트에 연결할 수 없습니다. 인터넷 연결을 확인한 뒤 다시 시도하세요.','The studio site is unreachable. Check your internet connection and try again.');
+    if(code==='launcher_unreachable')return t('실행기와 연결이 끊겼습니다. 이 컴퓨터에서 최신 나오너 실행기를 켜고 브라우저의 로컬 네트워크 접근을 허용한 뒤 다시 시도하세요.','The launcher is unreachable. Open the latest MO launcher on this computer, allow local network access in the browser, then retry.');
+    if(code==='launcher_timeout')return t('실행기 응답을 기다리는 시간이 지났습니다. 실행기 창을 켜 둔 채 다시 시도하세요.','The launcher did not respond in time. Keep its window open and retry.');
+    if(code==='job_missing')return t('실행기가 다시 시작되었거나 작업 보관 시간이 지났습니다. 현재 단계에서 다시 시도하세요.','The launcher restarted or the saved job expired. Retry the current stage.');
+  }
+  function networkError(error,local){
+    const code=local?(error.name==='TimeoutError'?'launcher_timeout':'launcher_unreachable'):'studio_unreachable';
+    return Object.assign(new Error(connectionMessage(code)),{code,transport:true});
+  }
+  async function siteFetch(path,options){
+    try{return await fetch(path,options);}catch(error){throw networkError(error,false);}
+  }
+  const sessions=window.BroadcastChannel?new BroadcastChannel('naoner-sessions-v1'):null;
+  function readProfile(raw){
+    const email=typeof raw?.email==='string'?raw.email.trim():'';
+    if(!email||email.length>320||/[\x00-\x1f\x7f]/.test(email))return null;
+    const nickname=typeof raw.nickname==='string'?raw.nickname.trim():'';
+    return Object.freeze({email,nickname});
+  }
+  function accountChanged(){window.dispatchEvent?.(new Event('mo-accountchange'));}
+  function clearSession(){sessionEpoch++;current=null;accountChanged();}
+  const switched=()=>Object.assign(new Error(t('작업 계정이 변경되었습니다.','The workspace account changed.')),{code:'workspace_changed'});
+  function invalidateProfile(session){
+    if(!session||current!==session||session.profileStatus==='unverified')return;
+    session.profile=null;session.profileStatus='unverified';accountChanged();
+  }
+  const identityErrors=new Set(['session_expired','account_unverifiable','owner_mismatch','membership_required','login_required','plan_required','workspace_changed']);
+  if(sessions)sessions.onmessage=({data})=>{
+    if(data?.type==='logout'){clearSession();location.replace('/');return;}
+    if(!current)return;
+    if(data?.type==='login' && data.subject!==current.subject){clearSession();location.reload();return;}
+    if(data?.type==='profile' && data.subject===current?.subject)void ensure(true).catch(()=>{});
+  };
+  async function connect() {
+    const epoch=sessionEpoch;
+    const challenge = await siteFetch('/api/session',{cache:'no-store'}).then(r=>r.json());
+    let res;
+    try {
+      res = await fetch(base+'/connect',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nonce:challenge.nonce}),signal:AbortSignal.timeout(35000)});
+    } catch(error) { throw networkError(error,true); }
+    const data=await res.json();
+    if(!res.ok || !data.assertion) {
+      const error=new Error(data.reason||'ChatGPT 로그인을 완료한 뒤 다시 연결해 주세요.');
+      error.code=data.code;
+      if(data.loginUrl) { const u=new URL(data.loginUrl); if(u.protocol==='https:'&& (u.hostname==='auth.openai.com'||u.hostname==='auth0.openai.com'||u.hostname==='chatgpt.com'))error.loginUrl=u.href; }
+      throw error;
+    }
+    if(epoch!==sessionEpoch)throw switched();
+    const auth=await siteFetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({assertion:data.assertion,publicKey:data.publicKey})});
+    const identity=await auth.json();
+    if(!auth.ok)throw Object.assign(new Error(identity.reason||'이 설치의 공개키를 운영자에게 전달해 초대를 받은 후 다시 로그인하세요.'),{code:identity.code});
+    if(epoch!==sessionEpoch || (identity.subject && data.installationId && identity.subject!==data.installationId))throw switched();
+    const subject=identity.subject||data.installationId||'';
+    if(current && current.subject!==subject){clearSession();location.reload();throw switched();}
+    const profile=readProfile(data.profile),profileStatus=profile?'ready':data.profile?'unverified':'legacy';
+    const changed=current?.profileStatus!==profileStatus||current?.profile?.email!==profile?.email||current?.profile?.nickname!==profile?.nickname;
+    current={token:data.token,vaultKey:data.vaultKey,subject,profile,profileStatus,modelPolicyVersion:data.modelPolicyVersion===1?1:0,agentWorkflowVersion:data.agentWorkflowVersion===1?1:0,imageGenerationAvailable:data.imageGenerationAvailable===true,resumableJobs:data.resumableJobs===true,role:identity.role||'owner',isOwner:identity.isOwner??(identity.role!=='guest'),cloudAvailable:identity.cloudAvailable===true,backupEnabled:identity.backupEnabled===true};
+    current.specialistWorkflowVersion=data.specialistWorkflowVersion===1?1:0;
+    if(changed)accountChanged();
+    sessions?.postMessage({type:'login',subject});
+    return current;
+  }
+  function ensure(force=false) {
+    if(!force && current)return Promise.resolve(current);
+    if(!inFlight){
+      const previous=current;
+      inFlight=connect().catch(err=>{invalidateProfile(previous);throw err;}).finally(()=>{inFlight=null;});
+    }
+    return inFlight;
+  }
+  async function post(name,body,timeout,retry=true,expectedSubject) {
+    const session=await ensure();
+    if(expectedSubject!==undefined && expectedSubject!==session.subject)throw switched();
+    let response,data;
+    try{
+      response=await fetch(base+'/api/'+name,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+session.token},body:JSON.stringify(body),signal:AbortSignal.timeout(timeout)});
+      data=await response.json();
+    }catch(error){throw networkError(error,true);}
+    if(response.status===401 && data.code==='session_expired' && retry){await ensure(true);return post(name,body,timeout,false,expectedSubject);}
+    if(!response.ok || data.available===false){
+      if(identityErrors.has(data.code))invalidateProfile(session);
+      const error=new Error(connectionMessage(data.code)||data.reason||'작업을 완료하지 못했습니다. 다시 시도해 주세요.');
+      error.code=data.code;
+      throw error;
+    }
+    return data;
+  }
+  async function api(name,body,localProjectId,resumeOnly=false,operationId) {
+    const session=await ensure();
+    if(name==='specialist'){
+      if(session.specialistWorkflowVersion!==1||!operationId)throw new Error('전문가 호출을 지원하는 실행기를 연결해 주세요.');
+      const poll=()=>post('job-status',{operationId},35000,true,session.subject);
+      let result=resumeOnly?await poll():await post(name,{...body,operationId},35000,true,session.subject);
+      while(result.pending===true){await new Promise(resolve=>setTimeout(resolve,1500));result=await poll();}
+      return result;
+    }
+    const image=name==='design-image';
+    if(image&&(!localProjectId||Object.hasOwn(body,'projectId')))throw new Error('이미지 작업 범위를 확인할 수 없습니다.');
+    const missing=()=>Object.assign(new Error(connectionMessage('job_missing')),{code:'job_missing'});
+    if(image&&resumeOnly&&!session.resumableJobs)throw missing();
+    if(!session.resumableJobs||!['plan','build','review','supervise','design-image'].includes(name))
+      return post(name,body,name.startsWith('vault/')?35000:660000,true,session.subject);
+    const key='mo.pending-job.v1.'+session.subject+'.'+(image?localProjectId:body.projectId||'studio')+'.'+name+(image?'.'+body.stage:'');
+    const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(body)));
+    const signature=Array.from(new Uint8Array(bytes),byte=>byte.toString(16).padStart(2,'0')).join('');
+    let prior=pendingJobs.get(key);
+    try{prior=JSON.parse(localStorage.getItem(key))||prior;}catch{}
+    if(image&&resumeOnly&&prior?.signature!==signature)throw missing();
+    const entry=prior?.signature===signature?prior:{signature,id:crypto.randomUUID()};
+    pendingJobs.set(key,entry);
+    try{localStorage.setItem(key,JSON.stringify(entry));}catch{}
+    const finish=()=>{
+      if(pendingJobs.get(key)?.id===entry.id)pendingJobs.delete(key);
+      try{if(JSON.parse(localStorage.getItem(key))?.id===entry.id)localStorage.removeItem(key);}catch{}
+    };
+    try{
+      let result=image&&prior?.signature===signature?await post('job-status',{operationId:entry.id},35000,true,session.subject):await post(name,{...body,operationId:entry.id},35000,true,session.subject);
+      while(result.pending===true){
+        await new Promise(resolve=>setTimeout(resolve,1500));
+        result=await post('job-status',{operationId:entry.id},35000,true,session.subject);
+      }
+      finish();return result;
+    }catch(error){
+      if(!error.transport)finish();
+      throw error;
+    }
+  }
+  async function cloudRequest(path,body,retry=true){
+    const session=await ensure(),subject=session.subject;
+    const r=await siteFetch(path,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',cache:'no-store',body:JSON.stringify({...body,expectedSubject:subject}),signal:AbortSignal.timeout(25000)});
+    if(r.status===401&&retry){await ensure(true);return cloudRequest(path,body,false);}
+    const data=await r.json().catch(()=>{throw new Error(r.status===413?'프로젝트가 클라우드 백업의 요청 크기 제한을 넘었습니다.':'클라우드 백업 서비스 응답을 확인할 수 없습니다.');});
+    if(!r.ok){if(identityErrors.has(data.code))invalidateProfile(session);const error=new Error(data.reason||'계정 백업에 연결할 수 없습니다.');error.code=data.code;throw error;}
+    return data;
+  }
+  window.OfficeConnection={ensure,api,connectionMessage,
+    get workspace(){
+      if(!current)return null;
+      const {subject,role,isOwner,cloudAvailable,backupEnabled,profile,profileStatus,modelPolicyVersion,agentWorkflowVersion,specialistWorkflowVersion,imageGenerationAvailable}=current;
+      return Object.freeze({subject,role,isOwner,cloudAvailable,backupEnabled,profile,profileStatus,modelPolicyVersion,agentWorkflowVersion,specialistWorkflowVersion,imageGenerationAvailable});
+    },
+    async setNickname(nickname){
+      const epoch=sessionEpoch,session=await ensure();
+      if(!session.profile)throw new Error(t('계정 정보를 다시 확인해 주세요.','Reconnect to verify your account.'));
+      const result=await post('profile/name',{nickname},35000,true,session.subject);
+      const profile=readProfile(result.profile);
+      if(epoch!==sessionEpoch||!profile||!current||current.subject!==session.subject||profile.email.toLowerCase()!==current.profile?.email.toLowerCase())throw switched();
+      current.profile=profile;current.profileStatus='ready';accountChanged();
+      sessions?.postMessage({type:'profile',subject:current.subject});
+      return profile;
+    },
+    cloud:(name,body)=>cloudRequest('/api/project-vault/'+name.replace(/^vault\//,''),body),
+    async setCloudBackup(enabled){
+      const result=await cloudRequest('/api/account/backup',{enabled});
+      if(result.subject!==current.subject)throw new Error('계정이 변경됐습니다. 스튜디오를 다시 여세요.');
+      current.backupEnabled=result.backupEnabled===true;
+      return current.backupEnabled;
+    },
+    logout:async()=>{
+    clearSession();
+    await fetch('/api/session',{method:'DELETE'});
+    sessions?.postMessage({type:'logout'});
+    location.replace('/');
+  }};
+})();

@@ -1,0 +1,6 @@
+.cast-avatar,.cast-avatar image { image-rendering:pixelated; }
+[data-motion="on"] .spotlight-actor .cast-body { animation:naoner-breathe 2.8s steps(1,end) infinite; }
+@keyframes naoner-breathe {
+  0%,60%,100% { transform:translateY(0); }
+  42% { transform:translateY(-1px); }
+}
