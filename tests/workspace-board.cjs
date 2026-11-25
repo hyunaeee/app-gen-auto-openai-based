@@ -8,16 +8,23 @@ const root = path.join(__dirname, '..');
 const origin = 'http://127.0.0.1:4318';
 
 function fixture() {
-  const session = {isOwner:true, subject:'A'.repeat(43), vaultKey:btoa('1'.repeat(32)),modelPolicyVersion:1};
+  const session = {isOwner:true, subject:'A'.repeat(43), vaultKey:btoa('1'.repeat(32)),modelPolicyVersion:1,designReferenceVersion:1};
   const planUsage={id:'turn-fixture-plan',model:'gpt-6.2-astra',effort:'high',elapsedMs:92000,inputTokens:10000,cachedInputTokens:2000,outputTokens:3000,totalTokens:13000};
   const spec = {name:'동네책방', description:'우리 동네 독립서점을 찾고 다음에 읽을 책을 담습니다.',
     audience:'동네 독자', features:['서점 탐색','신간 확인','읽을 책 저장'], screens:['우리 동네 서점','서점의 신간','내 책장'],
     userFlow:[{screen:'우리 동네 서점',action:'가까운 독립서점을 고릅니다.'},{screen:'서점의 신간',action:'관심 있는 신간을 담습니다.'},{screen:'내 책장',action:'다음에 읽을 책을 확인합니다.'}]};
   const html = '<!doctype html><html lang="ko"><head><title>동네책방</title><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><main>'+
-    spec.screens.map((s,i)=>'<section data-office-screen="'+i+'"><h1>'+s+'</h1></section>').join('')+'</main></body></html>';
+    spec.screens.map((s,i)=>'<section data-office-screen="'+i+'" class="mo-card mo-ref-summary"><h1>'+s+'</h1></section>').join('')+'</main></body></html>';
   window.workspaceCalls = [];
-  window.OfficeConnection = {workspace:session, async ensure(){return session;}, async api(name,data) {
-    workspaceCalls.push({name,colors:data.design?.colors});
+  window.OfficeConnection = {workspace:session, async ensure(){return session;},
+    async figma(action,data={}){
+      const response=await fetch('/api/figma/'+action,{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({...data,expectedSubject:session.subject})});
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.reason);
+      return result;
+    }, async api(name,data) {
+    workspaceCalls.push({name,colors:data.design?.colors,figmaReference:data.figmaReference});
     if(name==='plan')return {spec, questions:[], recommendations:{wireLayout:0},usage:planUsage};
     if(name==='build')return {html, acceptanceTests:[]};
     throw Error('Unexpected fixture endpoint '+name);
@@ -40,10 +47,33 @@ async function run() {
   const browser = await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'msedge',headless:true});
   try {
     const context=await browser.newContext({viewport:{width:1440,height:960}});
+    let figmaConfigured=false,figmaConnected=false;
+    const oauth=new URL('https://www.figma.com/oauth?client_id=fixture&state=sample');
     await context.route('**/*',async route=>{
       const url=new URL(route.request().url());
+      if(url.href===oauth.href)return route.fulfill({status:302,headers:{Location:origin+'/api/figma/callback?code=fixture&state=sample'}});
       if(url.origin==='https://embed.figma.com')return route.fulfill({contentType:'text/html',body:'<title>Figma fixture</title>'});
       if(url.origin!==origin)return route.abort();
+      if(url.pathname.startsWith('/api/figma/')){
+        const action=url.pathname.split('/').pop();
+        if(action==='callback' && route.request().method()==='GET')return route.fulfill({contentType:'text/html',body:'<script src="/figma-callback.js"></script>'});
+        assert.equal(route.request().method(),'POST');
+        const payload=route.request().postDataJSON();
+        if(action==='callback'){
+          assert.deepEqual(payload,{code:'fixture',state:'sample'});
+          figmaConnected=true;
+        }else assert.equal(payload.expectedSubject,'A'.repeat(43));
+        if(action==='connect')return route.fulfill({json:{authorizationUrl:oauth.href}});
+        if(action==='disconnect')figmaConnected=false;
+        if(action==='frame'){
+          if(!figmaConnected)return route.fulfill({status:409,json:{reason:'먼저 Figma에 로그인하세요.'}});
+          assert.equal(payload.url,'https://www.figma.com/design/BookshopFixture?node-id=4-7');
+          return route.fulfill({json:{reference:{url:payload.url,nodeId:'4:7',fileName:'동네책방',name:'책방 첫 화면',
+            width:390,height:844,colors:['#111111','#AAEECD'],fonts:['Inter'],spacing:[8,16],
+            components:['Tab bar'],layoutGrids:[{pattern:'COLUMNS',count:4,gutter:16}]}}});
+        }
+        return route.fulfill({json:{configured:figmaConfigured,connected:figmaConnected,accountName:figmaConnected?'Fixture Designer':null}});
+      }
       if(url.pathname==='/')return route.fulfill({contentType:'text/html',body:html});
       if(url.pathname==='/workspace-fixture.js')return route.fulfill({contentType:'text/javascript',body:'('+fixture.toString()+')()'});
       if(url.pathname==='/connection.js')return route.fulfill({contentType:'text/javascript',body:''});
@@ -54,6 +84,58 @@ async function run() {
     page.setDefaultTimeout(7000);
     const errors=[];page.on('pageerror',error=>errors.push(error.message));
     await page.goto(origin);
+    const accountEntry=page.locator('[data-view="connections"]').first();
+    await accountEntry.click();
+    const account=page.locator('[data-figma-account]');
+    const signIn=account.locator('[data-figma-action="connect"]');
+    await account.getByText('운영자 설정 대기 중',{exact:true}).waitFor();
+    assert.ok(await account.locator('[data-figma-setup]').isVisible());
+    assert.equal(await signIn.count(),0);
+    figmaConfigured=true;
+    await account.locator('[data-figma-action="refresh"]').click();
+    await signIn.click();
+    await account.getByText(/Fixture Designer/).waitFor();
+    assert.ok(!new URL(page.url()).searchParams.has('figma'));
+    assert.equal(new URL(page.url()).hash,'#connections');
+    await page.reload();
+    await account.getByText(/Fixture Designer/).waitFor();
+    await account.locator('[data-figma-action="disconnect"]').click();
+    await signIn.waitFor();
+    assert.equal(figmaConnected,false);
+    await signIn.click();
+    await account.getByText(/Fixture Designer/).waitFor();
+    await page.goto(origin);
+    const mobileEvidence=await page.evaluate(()=>{
+      const make=(target)=>Object.assign(OfficeEngine.createProject('상품 검색', 'guided',target),{designKit:'ionic'});
+      const ios=make('ios'),android=make('android');
+      const refs=project=>OfficeWebReferences.select(project).map(row=>row.id);
+      const parse=(project,selected)=>{
+        const panel=document.createElement('template');
+        panel.innerHTML=OfficeDesignEvidence.render(project,selected,'en');
+        return {title:panel.content.querySelector('summary').textContent,result:panel.content.querySelector('[data-design-result]').textContent,
+          sources:[...panel.content.querySelectorAll('[data-design-pattern]')].map(node=>node.dataset.designPattern)};
+      };
+      const selected=OfficeEngine.chosenDesign(android);
+      const raw='<html><head></head><body><button class="mo-button">검색</button>'+
+        '<script>const sample=\'<button class="mo-button mo-ref-summary">fake</button>\'</script>'+
+        '<template><p class="mo-card mo-ref-summary"></p></template></body></html>';
+      const planned=parse(android,selected);
+      android.generatedHtml=OfficeEngine.applyProjectKit(android,raw);
+      const observed=parse(android,selected);
+      const otherKit={...selected,kitId:'material'};
+      return {ios:refs(ios),android:refs(android),edited:refs({...ios,stageRequests:[{stage:0,state:'applied',text:'결제 주문'}]}),
+        planned,observed,changed:parse(android,otherKit),installed:OfficeDesignLibrary.get('ionic').name};
+    });
+    assert.deepEqual(mobileEvidence.ios,['ios-tabs','ionic-search']);
+    assert.deepEqual(mobileEvidence.android,['android-nav','ionic-search']);
+    assert.deepEqual(mobileEvidence.edited,['ios-tabs','govuk']);
+    assert.match(mobileEvidence.planned.result,/after a screen is generated/);
+    assert.match(mobileEvidence.observed.result,/1 UI elements?/);
+    assert.match(mobileEvidence.observed.result,/0 elements with gallery styles/);
+    assert.match(mobileEvidence.observed.result,/48px/);
+    assert.equal(mobileEvidence.changed.result,mobileEvidence.observed.result);
+    assert.notEqual(mobileEvidence.changed.title,mobileEvidence.observed.title);
+    assert.deepEqual(mobileEvidence.observed.sources,mobileEvidence.android);
     await page.getByRole('button',{name:'질문하며 진행'}).click();
     const openColor=page.locator('[data-act="draft-colors"]');
     assert.match(await openColor.textContent(),/키컬러\s*·\s*흑백/);
@@ -167,8 +249,40 @@ async function run() {
       await page.setViewportSize({width,height:844});
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Horizontal overflow at '+width+'px');
     }
+    const designTab=page.getByRole('tab',{name:'Figma',exact:true});
+    await designTab.click();
+    const useFrame=page.locator('[data-use-frame]');
+    const removeFrame=page.locator('[data-remove-frame]');
+    const savedDesign='https://www.figma.com/design/BookshopFixture?node-id=4-7';
+    await page.getByRole('textbox',{name:'Figma 공유 링크'}).fill(savedDesign);
+    await page.getByRole('button',{name:'링크 연결'}).click();
+    await useFrame.click();
+    await page.waitForFunction(async id=>(await readWorkspace(id)).figmaReference?.nodeId==='4:7',id);
+    await page.locator('[data-reference-summary]').filter({hasText:/책방 첫 화면.*390 × 844.*Inter/}).waitFor();
+    await removeFrame.click();
+    await page.waitForFunction(async id=>!(await readWorkspace(id)).figmaReference,id);
+    assert.equal((await stored()).figmaUrl,savedDesign);
+    await useFrame.click();
+    await page.waitForFunction(async id=>(await readWorkspace(id)).figmaReference?.nodeId==='4:7',id);
+    await page.getByRole('tab',{name:'화면 보드',exact:true}).click();
     await page.getByRole('button',{name:'와이어프레임 승인',exact:true}).click();
     await page.getByRole('heading',{name:'기능·보안 검수',exact:true}).waitFor();
+    const sentFrame=await page.evaluate(()=>workspaceCalls.find(c=>c.name==='build').figmaReference);
+    assert.equal(sentFrame.nodeId,'4:7');
+    assert.deepEqual(sentFrame.spacing,[8,16]);
+    assert.deepEqual(sentFrame.layoutGrids,[{pattern:'COLUMNS',count:4,gutter:16}]);
+    const evidence=page.locator('[data-design-evidence]');
+    await evidence.waitFor();
+    assert.match(await evidence.locator('[data-design-result]').innerText(),/UI 요소 3개/);
+    await evidence.locator('summary').click();
+    assert.equal(await evidence.locator('[data-design-frame] a').getAttribute('href'),savedDesign);
+    assert.match(await evidence.locator('[data-design-frame]').innerText(),/Inter.*8 \/ 16px/);
+    assert.equal(await evidence.locator('[data-design-pattern] a').count(),2);
+    assert.ok(await evidence.locator('a[href^="https://hyunaeee.github.io/design-gallery/demos/"]').isVisible());
+    await page.evaluate(()=>OfficeLocale.setLang('en'));
+    await evidence.getByRole('heading',{name:'Design references'}).waitFor();
+    assert.match(await evidence.locator('[data-design-result]').innerText(),/3 UI elements/);
+    await page.evaluate(()=>OfficeLocale.setLang('ko'));
     assert.ok(await panel.isVisible());
     assert.ok(await panel.locator('iframe').count()>0);
     assert.equal((await stored()).keyColor,'#d55a35');
@@ -181,10 +295,11 @@ async function run() {
     await nativeTab.press('ArrowRight');
     assert.ok(await figmaTab.evaluate(el=>el===document.activeElement));
     assert.equal(await page.getByRole('link',{name:'동네책방 예시'}).getAttribute('href'),'/samples/bookshop/compare.html');
+    await page.getByRole('button',{name:'링크 변경'}).click();
     for(const invalid of ['http://figma.com/design/TestKey','https://figma.com.other.example/design/TestKey','https://x@www.figma.com/design/TestKey','https://www.figma.com/embed?url=example']){
       await urlField.fill(invalid);await connect.click();
       assert.equal(await urlField.getAttribute('aria-invalid'),'true');
-      assert.equal(await page.locator('.board-figma-screen iframe').count(),0);
+      assert.equal((await stored()).figmaUrl,savedDesign);
     }
     const original='https://www.figma.com/proto/TestBookshopKey?node-id=4-7&starting-point-node-id=4%3A7';
     const share=original+'&t=tracking&redirect=discard';
@@ -198,12 +313,14 @@ async function run() {
     assert.equal(await urlField.inputValue(),share);
     await page.evaluate(()=>window.blockLocalSave=true);await connect.click();
     await page.getByText('브라우저 저장 실패',{exact:true}).waitFor();
-    assert.equal(await urlField.inputValue(),share);assert.equal((await stored()).figmaUrl,undefined);
+    assert.equal(await urlField.inputValue(),share);assert.equal((await stored()).figmaUrl,savedDesign);
     await page.evaluate(()=>{window.blockLocalSave=false;window.blockBackup=true;});await connect.click();
     const originalLink=page.getByRole('link',{name:'Figma에서 열기'});
     await page.getByText('이 브라우저에 저장했습니다. 백업 동기화 대기 중입니다.').waitFor();
     assert.equal(await originalLink.getAttribute('href'),original);
     assert.equal((await stored()).figmaUrl,original);
+    assert.equal((await stored()).figmaReference,undefined);
+    assert.ok(!await useFrame.isVisible());
     const iframe=page.locator('.board-figma-screen iframe');
     assert.equal(await iframe.getAttribute('src'),original.replace('www.','embed.')+'&embed-host=me-owner');
     assert.ok(await page.getByRole('button',{name:'링크 변경'}).evaluate(el=>el===document.activeElement));
@@ -231,7 +348,7 @@ async function run() {
     await page.getByText('연결을 해제했습니다.',{exact:true}).waitFor();
     assert.equal((await stored()).figmaUrl,'');assert.equal(await iframe.count(),0);
     assert.deepEqual(errors,[]);
-    console.log('Passed responsive palette and usage UI, wireframe navigation, Figma link isolation, persistence, focus and backup handling.');
+    console.log('Passed Figma account and frame-to-build flows, reference evidence, wireframe navigation, palette, usage and project isolation.');
   }finally{await browser.close();}
 }
 run().catch(error=>{console.error(error);process.exitCode=1;});

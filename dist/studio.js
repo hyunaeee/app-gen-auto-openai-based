@@ -20,6 +20,7 @@
   let projects=[], view='home', currentId='', focused=null, runId='', busy='', mode='auto', target='infer', draft='', paused=false, navOpen=false, loading=true, toastTimer;
   let draftColors=null;
   let automaticImages=false;
+  let figmaCallback=window.OfficeFigmaAccount?.callbackResult();
   const imageWork=new Set();
   const project=()=>projects.find(p=>p.id===currentId);
   function say(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('on'),3600);}
@@ -112,9 +113,12 @@
   }
   function apiInput(p){
     const selected=design(p);
+    const frame=p.figmaUrl&&p.figmaReference?.url===p.figmaUrl?p.figmaReference:null;
+    if(frame&&C.workspace?.designReferenceVersion===0)throw new Error(t('선택한 Figma 프레임을 사용하려면 최신 나오너 실행기로 다시 연결해 주세요.','Reconnect with the latest MO launcher to use the selected Figma frame.'));
     return {projectId:p.id,brief:p.brief,target:p.target,mode:p.mode,team:T.staff(p,p.stage).map(m=>({role:m.title,assignment:m.assignment})),
       ...(p.specialistRuns?.length?{specialistAdvice:window.OfficeSpecialists.advice(p,p.stage)}:{}),
       answers:p.answers||{},spec:p.planned?getSpec(p):undefined,designKit:selected.kitId,galleryReference:selected.galleryId,design:{...selected,wireLayout:p.wireLayout},
+      ...(frame?{figmaReference:frame}:{}),
       stageRequests:window.OfficeStageEdits.applied(p.stageRequests).map(({stage,text})=>({stage,text})),
       wireLayout:p.wireLayout,html:p.generatedHtml||undefined};
   }
@@ -184,6 +188,7 @@
   const destinations=[
     ['home','스튜디오 홈','Studio home','home'],['library','내 프로젝트','My projects','folder'],
     ['team','제작 팀','Studio team','team'],['kits','디자인 라이브러리','Design library','grid'],
+    ['connections','Figma 계정 연결','Figma account','lock'],
     ['notifications','완료 알림','Notifications','clock'],['members','작업실 초대','Invite members','lock']
   ];
   const titles=Object.fromEntries(destinations.map(([,ko,en])=>[ko,en]));
@@ -385,6 +390,7 @@
             <button class="mo-submit" type="submit">${t('제작 시작','Start building')} <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4m-6 6 6-6 6 6"/></svg></button></div>
         </form>
         <small class="mo-mode-help" id="mo-mode-help">${mode==='auto'?t('첫 요청을 바탕으로 제작팀이 기획부터 출시 준비까지 진행합니다.','Your team takes your idea from planning through release preparation.'):t('기획 질문에 답하고 화면 구성과 디자인을 직접 고릅니다.','Answer planning questions and choose your layout and design.')}</small>
+        <a class="mo-figma-link" href="#connections">${t('내 Figma 계정 연결','Connect my Figma account')}</a>
         ${mode==='auto'?window.OfficeDesignImages.home(C.workspace?.imageGenerationAvailable===true,automaticImages):''}
         ${window.OfficeModelUsage.preflight(C.workspace?.modelPolicyVersion===1,draft,mode,projects)}
       </section>
@@ -422,6 +428,13 @@
       return;
     }
     if(view==='team')return crewPage();
+    if(view==='connections'){
+      shell('<section data-figma-account></section>','Figma 계정 연결');
+      window.OfficeFigmaAccount.mount(root.querySelector('[data-figma-account]'),{callback:figmaCallback,building:()=>Boolean(runId||imageWork.size),
+        beforeConnect:async()=>{if(draft.trim())await window.OfficeHome.saveDraft(draft,await C.ensure());}});
+      figmaCallback=null;
+      return;
+    }
     if(view==='kits') {shell('<section id="kit-catalog"></section>','디자인 라이브러리');window.OfficeKitCatalog.mount(root.querySelector('#kit-catalog'));return;}
     if(view==='notifications') {shell('<section id="work-notifications"></section>','완료 알림');window.OfficeNotifications.mount(root.querySelector('#work-notifications'),C.workspace.subject);return;}
     if(view==='members' && C.workspace?.isOwner){
@@ -432,12 +445,35 @@
     const p=project();if(!p){view='library';return render();}
     if(view==='board'){
       shell('<div class="board-workspace"></div>','디자인 보드');
-      releaseBoard=window.OfficeBoard.mount(root.querySelector('.board-workspace'),p,getSpec(p),design(designPreview(p)),{wireframe:p.stage===1,candidate:previewCandidate(p),saveFigmaUrl:p.stage>=1?url=>storage.saveFigmaUrl(p,url):undefined});
+      releaseBoard=window.OfficeBoard.mount(root.querySelector('.board-workspace'),p,getSpec(p),design(designPreview(p)),{wireframe:p.stage===1,candidate:previewCandidate(p),...figmaBoardActions(p)});
       return;
     }
     detail(p);
   }
   function previewCandidate(p){return (p.stage===3&&!hasFinalDesign(p))||Boolean(p.designDraft);}
+  function figmaBoardActions(p){
+    if(p.stage<1)return {};
+    const updated=async operation=>{
+      const result=await operation;
+      if(view==='project'&&project()===p)updateDesignEvidence(p);
+      return result;
+    };
+    return {saveFigmaUrl:url=>updated(storage.saveFigmaUrl(p,url)),saveFigmaReference:(url,ref)=>updated(storage.saveFigmaReference(p,url,ref))};
+  }
+  function designEvidence(p,step){
+    const source=step===2?{...p,generatedHtml:p.prototypeHtml||p.generatedHtml}:p;
+    const panel=window.OfficeDesignEvidence.render(source,design(step===2?p:designPreview(p)),locale.lang);
+    if(C.workspace?.designReferenceVersion!==0)return panel;
+    return panel.replace('</section>','<p class="figma-next">'+t('새 앱 디자인 지침과 Figma 프레임을 제작에 적용하려면 실행기를 업데이트하세요.','Update the launcher to build with the new mobile guidelines and Figma frames.')+' <a href="/assets/naoner-windows.zip" download>Windows</a> · <a href="/assets/naoner-macos.zip" download>macOS</a></p></section>');
+  }
+  function updateDesignEvidence(p){
+    const panel=root.querySelector('[data-design-evidence]');
+    if(!panel)return;
+    const open=panel.querySelector('details')?.open;
+    panel.outerHTML=designEvidence(p,focused??Math.min(p.stage,4));
+    const disclosure=root.querySelector('[data-design-evidence] details');
+    if(open&&disclosure)disclosure.open=true;
+  }
   function wire(p,editable){
     const spec=getSpec(p),screens=[...new Set(spec.screens)];
     const names=[t('상단 탐색','Top navigation'),t('사이드 탐색','Side navigation'),t('카드 중심','Card navigation')];
@@ -494,9 +530,10 @@
   function content(p,step,editable){
     const s=getSpec(p);
     if(step===0)return planningContent(p,editable);
-    if(step===1)return wire(p,editable);
+    const evidence=()=>designEvidence(p,step);
+    if(step===1)return wire(p,editable)+evidence();
     const recheck = btn('recheck','현재 소스로 다시 검수','quiet','data-review="'+(step===2?'prototype':'final')+'" '+(runId?'disabled':''));
-    if(step===2)return checks(p,p.poChecks||E.checks(p))+(p.prototypeHtml||p.generatedHtml?'<div class="actions">'+recheck+'</div><details class="disclosure"><summary>기능 초안 미리보기</summary><div class="frame-slot" data-version="prototype"></div></details>':'');
+    if(step===2)return checks(p,p.poChecks||E.checks(p))+evidence()+(p.prototypeHtml||p.generatedHtml?'<div class="actions">'+recheck+'</div><details class="disclosure"><summary>기능 초안 미리보기</summary><div class="frame-slot" data-version="prototype"></div></details>':'');
     if(step===3){
       const preview=designPreview(p),selected=design(preview),chosenPage=Math.floor(selected.id/5);
       const batch=designPages.get(p)??chosenPage,enabled=canChangeDesign(p);
@@ -513,9 +550,9 @@
       const paging='<div class="actions">'+(batch?btn('batch',t('이전 5개','Previous five'),'quiet','data-dir="-1"'):'')+btn('batch',t('다른 5개 보기','Show five more'),'quiet','data-dir="1"')+(batch!==chosenPage?btn('selected-design',t('선택한 후보 보기','Show selected design'),'quiet'):'')+'</div>';
       const apply=p.designDraft && enabled?'<div class="actions design-apply">'+btn('apply-design',t('선택 변경 반영하고 다시 제작','Apply changes and rebuild'),'primary')+btn('cancel-design',t('선택 변경 취소','Discard changes'),'quiet')+'</div>':'';
       const status=!enabled?t('현재 작업이 끝나면 디자인을 변경할 수 있습니다.','Design selection is available when the current job finishes.'):hasFinalDesign(p)?t('선택을 바꾼 뒤 다시 제작을 눌러 결과에 반영하세요.','Choose a design, then apply your changes to rebuild the project.'):'';
-      return '<div class="section-heading"><h3 id="design-candidates-title">'+t('디자인 후보','Design options')+'</h3><span class="mono">ROUND '+String(batch+1).padStart(2,'0')+'</span></div><div class="design-grid" role="radiogroup" aria-labelledby="design-candidates-title">'+cards+'</div>'+paging+(status?'<p class="muted">'+status+'</p>':'')+apply+'<div class="tokens"><b>선택한 디자인 시스템</b><span>'+h(selected.name)+' · '+h(selected.font)+'</span><span>색상 '+selected.colors.map(c=>'<i style="background:'+col(c)+'"></i>'+h(c)).join(' ')+'</span></div>';
+      return '<div class="section-heading"><h3 id="design-candidates-title">'+t('디자인 후보','Design options')+'</h3><span class="mono">ROUND '+String(batch+1).padStart(2,'0')+'</span></div><div class="design-grid" role="radiogroup" aria-labelledby="design-candidates-title">'+cards+'</div>'+paging+(status?'<p class="muted">'+status+'</p>':'')+apply+'<div class="tokens"><b>선택한 시안</b><span>'+h(selected.name)+' · '+h(selected.font)+'</span><span>색상 '+selected.colors.map(c=>'<i style="background:'+col(c)+'"></i>'+h(c)).join(' ')+'</span></div>'+evidence();
     }
-    return storeSubmission(p)+'<div class="section-heading"><h3>최종 미리보기</h3>'+badge(labels[p.target])+'</div><div class="frame-slot"></div>'+checks(p)+'<div class="actions">'+recheck+'</div>'+sources(p)+(p.stage===5?release(p):'');
+    return storeSubmission(p)+'<div class="section-heading"><h3>최종 미리보기</h3>'+badge(labels[p.target])+'</div><div class="frame-slot"></div>'+evidence()+checks(p)+'<div class="actions">'+recheck+'</div>'+sources(p)+(p.stage===5?release(p):'');
   }
   function storeSubmission(p){
     const guide=E.storeGuide(p.target,document.documentElement.lang);
@@ -569,7 +606,7 @@
     button.innerHTML=icon('screen',16)+' '+(open?t('디자인 보드 접기','Hide design board'):t('디자인 보드 보기','Show design board'));
     grid.classList.toggle('with-board',open); host.hidden=!open;
     if(open&&!host.childElementCount){
-      releaseBoard=window.OfficeBoard.mount(host,p,getSpec(p),design(designPreview(p)),{embedded:true,wireframe:step===1,candidate:step===3&&previewCandidate(p),saveFigmaUrl:url=>storage.saveFigmaUrl(p,url)});
+      releaseBoard=window.OfficeBoard.mount(host,p,getSpec(p),design(designPreview(p)),{embedded:true,wireframe:step===1,candidate:step===3&&previewCandidate(p),...figmaBoardActions(p)});
     }else if(!open&&host.childElementCount){
       releaseBoard?.();releaseBoard=undefined;host.replaceChildren();
     }
@@ -995,7 +1032,7 @@
     if(v==='board'&&projects.some(p=>p.id===id)){currentId=id;view='board';navOpen=false;render();}
     else if(v==='project'&&projects.some(p=>p.id===id)){if(view==='project'&&currentId===id)return;void openProject(projects.find(p=>p.id===id));}
     else{
-      view=['library','team','kits','notifications'].includes(v)||(v==='members'&&C.workspace?.isOwner)?v:'home';
+      view=['library','team','kits','connections','notifications'].includes(v)||(v==='members'&&C.workspace?.isOwner)?v:'home';
       if(view==='team')selectedMember=T.members.find(m=>m.id===id)?.i??0;
       navOpen=false;render();
       if(v==='home'&&id==='shelf')(root.querySelector('.mo-recent-projects')||root.querySelector('.mo-shelf'))?.scrollIntoView({block:'start'});
@@ -1239,12 +1276,13 @@
     }else if(view==='team'){
       const toolHelp=root.querySelector('.crew-tools')?.open,supervisorHelp=root.querySelector('.crew-supervisor')?.open;
       crewPage();root.querySelector('.crew-tools').open=Boolean(toolHelp);root.querySelector('.crew-supervisor').open=Boolean(supervisorHelp);
-    }else if(view==='board'||view==='library'){
+    }else if(['board','library','connections','kits'].includes(view)){
       render();
     }else{
       renderChrome();
       const flow=root.querySelector('.planning-view .plan-flow');
       if(view==='project'&&flow)flow.outerHTML=renderPlanningFlow(project());
+      if(view==='project')updateDesignEvidence(project());
       const supervisor=root.querySelector('.work-supervision'),submission=root.querySelector('.store-submission');
       const imagePanel=root.querySelector('.project-image-panel');
       if(view==='project'&&imagePanel){

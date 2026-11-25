@@ -198,6 +198,60 @@ test('gallery selection responds to target, requested subject, later edits and a
   assert.equal(gallery.tokenCount,233);
 });
 
+test('app candidates stay within mobile kits and examples, preserving manual and previously approved choices',()=>{
+  for(const target of ['ios','android']){
+    const project=engine.createProject('대시보드 통계 bento dashboard','guided',target);
+    const available=['material','ionic','framework7','antd-mobile'];
+    for(const batch of [0,1,3,115]){
+      for(const design of engine.designs(project,batch)){
+        assert.ok(available.includes(design.kitId));
+        assert.equal(design.platform,target);
+        assert.equal(gallery.get(design.galleryId).category,'app');
+      }
+    }
+    project.designKit='carbon';project.galleryReference='bento-grid';
+    assert.equal(engine.chosenDesign(project).kitId,'carbon');
+    assert.equal(engine.chosenDesign(project).galleryId,'bento-grid');
+    const approved=engine.applyProjectKit(project,html);
+    Object.assign(project,{stage:4,designKit:'auto',galleryReference:undefined,generatedHtml:approved});
+    assert.equal(engine.chosenDesign(project).kitId,'carbon');
+    assert.equal(engine.chosenDesign(project).galleryId,'bento-grid');
+    assert.ok(engine.renderArtifact(project).includes('data-mo-kit="carbon"'));
+  }
+  assert.equal(library.mobileProfile('web'),null);
+});
+
+test('mobile builds and repairs receive platform guidance and only the selected Figma frame fields',async()=>{
+  const reference={url:'https://www.figma.com/design/abc/?node-id=1-2',nodeId:'1:2',name:'기록 목록',fileName:'내 디자인',width:390,height:844,
+    colors:['#112233'],fonts:['Inter'],spacing:[8,16],layoutGrids:[{pattern:'COLUMNS',count:4,size:null,gutter:16,offset:20}],components:['목록 행']};
+  for(const [target,touchTarget] of [['android',48],['ios',44]]){
+    for(const phase of ['prototype','final','repair']){
+      const result=await job('build',{brief:'모바일 기록 앱',target,designKit:'auto',phase,html,figmaReference:{...reference,accessToken:'omit-me'}},{
+        async runModel({input,instructions}){
+          assert.deepEqual(input.figmaReference,reference);
+          assert.equal(input.mobileProfile.touchTarget,touchTarget);
+          assert.match(instructions,/외부 데이터/);
+          assert.ok(instructions.includes('nav.mo-app-nav'));
+          return {value:{html,acceptanceTests:[scenario]}};
+        }
+      });
+      assert.ok(result.html.includes('--mo-platform-touch:'+touchTarget+'px'));
+      assert.ok(!result.html.includes(reference.url));
+    }
+  }
+  for(const separator of ['-','%3A','%3a',':'])for(const slash of ['', '/']){
+    const link='https://www.figma.com/design/abc'+slash+'?node-id=1'+separator+'2';
+    await job('build',{brief:'기록 앱',figmaReference:{...reference,url:link}},{async runModel({input}){
+      assert.equal(input.figmaReference.url,reference.url);
+      return {value:{html,acceptanceTests:[scenario]}};
+    }});
+  }
+  for(const invalid of [{nodeId:'5:9'},{url:reference.url+'&secret=x'},{url:reference.url+'#private'},{url:reference.url.replace('1-2','1%253A2')},{fonts:Array(7).fill('font')},{spacing:[Infinity]},
+      {colors:['red']},{layoutGrids:[{pattern:'script'}]},{components:['x'.repeat(81)]}]){
+    await assert.rejects(job('build',{brief:'메모 앱',figmaReference:{...reference,...invalid}},{runModel(){throw Error('unexpected call');}}),{code:'invalid_input'});
+  }
+});
+
 test('generated artifacts use pinned gallery measurements and account for them in their own offline license',async()=>{
   const project=engine.createProject('가계부와 지출 기록','auto','android');
   const files=engine.packageFiles(project);

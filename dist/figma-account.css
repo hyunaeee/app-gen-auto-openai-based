@@ -1,0 +1,13 @@
+.figma-account-card{max-width:40rem;padding:clamp(1.15rem,3vw,1.8rem);border:1px solid var(--stroke);border-radius:1rem;background:var(--panel)}
+.figma-account-heading{display:flex;align-items:center;gap:1rem}.figma-account-heading h2{margin:0;font-size:1.15rem}
+.figma-account-card p,.figma-next{margin:.55rem 0;color:var(--dim);line-height:1.65;font-size:.9rem;overflow-wrap:anywhere}
+.figma-account-card [role=status]:empty{display:none}.figma-account-card .actions{margin-top:1.1rem}
+.figma-account-card details{margin-top:1.1rem;border-top:1px solid var(--stroke);padding-top:.85rem;font-size:.87rem}
+.figma-account-card summary{cursor:pointer}.figma-account-card code{overflow-wrap:anywhere;font-size:.8rem}
+.figma-account-card a,.mo-figma-link,.board-figma-help a{color:var(--key);text-underline-offset:.2em}
+.figma-next{max-width:40rem;margin-top:1rem}.mo-figma-link{font-size:.8rem;white-space:nowrap}
+.figma-glyph{flex:none;display:grid;grid-template-columns:repeat(2,10px);grid-template-rows:repeat(3,10px);align-content:center;justify-content:center;width:2.9rem;height:2.9rem;border-radius:.72rem;background:#242728}
+.figma-glyph i{background:#b2e6da;border-radius:7px 0 0 7px}.figma-glyph i:nth-child(2){border-radius:0 7px 7px 0;background:#d8e2e0}
+.figma-glyph i:nth-child(4),.figma-glyph i:nth-child(5){border-radius:50%;background:#8ea5a0}.figma-glyph i:nth-child(5){border-radius:7px 0 7px 7px;background:#b2e6da}
+.board-figma-reference{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin:.5rem 0;color:var(--dim);font-size:.82rem}
+.board-figma-reference[hidden],.figma-account-card [hidden]{display:none}

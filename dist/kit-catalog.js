@@ -40,12 +40,17 @@
     'component-gallery':['Component comparisons','Pick search, filters or tabs to suit the task, and use consistent states for selection, errors and empty results.'],
     layout:['Responsive layouts','Set breakpoints around the minimum useful content width. Preserve the reading order and key actions on smaller screens.'],
     govuk:['Sign-up, form and review flows','Ask for one decision at a time. Show field-level errors and let people review their answers before submission.'],
-    shadcn:['Dashboards and sidebars','Group frequent destinations together and keep list search, sorting and details close to the items they control.']
+    shadcn:['Dashboards and sidebars','Group frequent destinations together and keep list search, sorting and details close to the items they control.'],
+    'ios-tabs':['iOS tab navigation','Use a tab bar to switch between peer top-level screens. Give each tab a short label and indicate the current destination.'],
+    'android-nav':['Android navigation bars','Consider a navigation bar for three to five peer destinations. Mark the selected destination and label its icon.'],
+    'ionic-list':['Mobile lists','Arrange repeated items in rows. Group related rows in a list and give the list a descriptive name.'],
+    'ionic-search':['Mobile search','Place search near the results it filters. Let people clear their query and return to the full list.']
   };
-  function displayReference(ref){
+  function displayReference(ref,lang=locale.lang){
     const copy=references[ref.id];
-    return {...ref,name:ref.id==='design-gallery'?t(ref.name,'Design Gallery'):ref.name,
-      topic:t(ref.topic,copy?.[0]||ref.topic),pattern:t(ref.pattern,copy?.[1]||ref.pattern)};
+    if(lang!=='en')return ref;
+    return {...ref,name:ref.id==='design-gallery'?'Design Gallery':ref.name,
+      topic:copy?.[0]||ref.topic,pattern:copy?.[1]||ref.pattern};
   }
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function source(url, label) {
@@ -97,7 +102,7 @@
       '<div class="kit-metrics"><span>'+t('모서리','Corner radius')+' <b>'+esc(metrics.radius)+'</b></span><span>'+t('요소 간격','Spacing')+' <b>'+esc(metrics.space)+'</b></span><span>'+esc(L.icons(kit.id).name)+'</span></div></div>';
   }
   function mount(host) {
-    const systems=L.list(), icons=L.iconFamilies(), web=globalThis.OfficeWebReferences.list().map(displayReference);
+    const systems=L.list(), icons=L.iconFamilies(), web=globalThis.OfficeWebReferences.list().map(ref=>displayReference(ref));
     const tabs=[['systems',t('디자인 시스템','Design systems'),systems.length],['icons',t('아이콘','Icons'),icons.length],['web',t('웹 참고처','Web references'),web.length]];
     const state=choices.get(host)||{kit:systems[0].id,palette:'',keyColor:''};
     choices.set(host,state);
@@ -119,7 +124,7 @@
       }).join('')+'</div><a class="quiet kit-download" href="/assets/mo-icons-originals.zip" download>'+t('아이콘 원본 8종 ZIP 다운로드 · 31 MiB','Download all eight icon packs · ZIP, 31 MiB')+'</a>';
     }
     function webPanel(){
-      content.innerHTML='<p class="kit-intro">'+t('무료로 열람할 수 있는 웹 디자인 참고처입니다. 제작팀이 요청과 맞는 두 곳의 설계 패턴을 기획과 구현에 참고합니다.','Explore free web design references. Your team uses patterns from two relevant sources when planning and building.')+'</p><div class="kit-cards">'+web.map(r=>{
+      content.innerHTML='<p class="kit-intro">'+t('제작팀이 기획·구현에 사용하는 패턴을 원문과 함께 모았습니다. 웹 프로젝트는 요청에 맞는 두 가지를, 앱은 해당 OS의 탐색 지침과 작업에 맞는 패턴을 사용합니다.','These saved patterns guide planning and implementation. Web projects use two patterns matched to the brief. Apps use platform navigation guidance and one task-specific pattern.')+'</p><div class="kit-cards">'+web.map(r=>{
         const label=r.id==='design-gallery'?t('디자인 갤러리 열기','Open Design Gallery'):t('참고처 열기','Open reference');
         return '<article class="kit-tile"><div class="kit-meta">'+esc(r.topic)+'</div><h2>'+esc(r.name)+'</h2><p>'+esc(r.pattern)+'</p>'+source(r.url,label)+'</article>';
       }).join('')+'</div>';
@@ -169,13 +174,7 @@
       const frame=section.querySelector('iframe'),sample=preview(kit,design.colors||paletteFor(kit));
       if(window.OfficeProjectFonts)window.OfficeProjectFonts.frame(frame,sample,p.fontId);
       else frame.srcdoc=sample;
-      const gallery=globalThis.OfficeGalleryReferences.get(design.galleryId);
-      const web=globalThis.OfficeWebReferences.select(p).map(displayReference);
-      const details=document.createElement('details');details.className='project-references';
-      details.innerHTML='<summary>'+t('이 프로젝트의 디자인 참고 자료','Design references for this project')+'</summary>'+
-        (gallery?'<p><b>'+t('내 갤러리','My gallery')+' · '+esc(gallery.title)+'</b><br>'+esc(gallery.pattern)+' '+source(gallery.preview,t('예제 보기','View example'))+'</p>':'')+
-        web.map(ref=>'<p><b>'+esc(ref.name)+'</b><br>'+esc(ref.pattern)+' '+source(ref.url,t('참고처 보기','View reference'))+'</p>').join('');
-      section.append(details);
+      section.insertAdjacentHTML('beforeend',window.OfficeDesignEvidence.render(p,design,locale.lang));
     }
     host.before(section);
     projectViews.set(section,()=>{section.remove();projectControl(host,p,design,onSelect);});
@@ -183,5 +182,5 @@
   window.addEventListener('mo-languagechange',()=>{
     for(const section of document.querySelectorAll('.stage-kit'))projectViews.get(section)?.();
   });
-  window.OfficeKitCatalog=Object.freeze({mount,projectControl});
+  window.OfficeKitCatalog=Object.freeze({mount,projectControl,displayReference});
 })();

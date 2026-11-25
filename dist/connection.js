@@ -62,6 +62,7 @@
     const changed=current?.profileStatus!==profileStatus||current?.profile?.email!==profile?.email||current?.profile?.nickname!==profile?.nickname;
     current={token:data.token,vaultKey:data.vaultKey,subject,profile,profileStatus,modelPolicyVersion:data.modelPolicyVersion===1?1:0,agentWorkflowVersion:data.agentWorkflowVersion===1?1:0,imageGenerationAvailable:data.imageGenerationAvailable===true,resumableJobs:data.resumableJobs===true,role:identity.role||'owner',isOwner:identity.isOwner??(identity.role!=='guest'),cloudAvailable:identity.cloudAvailable===true,backupEnabled:identity.backupEnabled===true};
     current.specialistWorkflowVersion=data.specialistWorkflowVersion===1?1:0;
+    current.designReferenceVersion=data.designReferenceVersion===1?1:0;
     if(changed)accountChanged();
     sessions?.postMessage({type:'login',subject});
     return current;
@@ -140,10 +141,27 @@
     return data;
   }
   window.OfficeConnection={ensure,api,connectionMessage,
+    async figma(action,body={}){
+      if(!['status','connect','disconnect','frame'].includes(action))throw new Error('Unknown Figma action');
+      const session=await ensure();
+      const options={method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({...body,expectedSubject:session.subject}),signal:AbortSignal.timeout(35000)};
+      const send=()=>siteFetch('/api/figma/'+action,options);
+      let response=await send();
+      if(response.status===401){
+        const refreshed=await ensure(true);
+        if(refreshed.subject!==session.subject)throw switched();
+        response=await send();
+      }
+      if(current?.subject!==session.subject)throw switched();
+      const data=await response.json().catch(()=>null);
+      if(!response.ok||!data)throw Object.assign(new Error(data?.reason||t('Figma 연결 상태를 확인하지 못했습니다.','Could not reach the Figma connection service.')),{code:data?.code});
+      return data;
+    },
     get workspace(){
       if(!current)return null;
-      const {subject,role,isOwner,cloudAvailable,backupEnabled,profile,profileStatus,modelPolicyVersion,agentWorkflowVersion,specialistWorkflowVersion,imageGenerationAvailable}=current;
-      return Object.freeze({subject,role,isOwner,cloudAvailable,backupEnabled,profile,profileStatus,modelPolicyVersion,agentWorkflowVersion,specialistWorkflowVersion,imageGenerationAvailable});
+      const {subject,role,isOwner,cloudAvailable,backupEnabled,profile,profileStatus,modelPolicyVersion,agentWorkflowVersion,specialistWorkflowVersion,designReferenceVersion,imageGenerationAvailable}=current;
+      return Object.freeze({subject,role,isOwner,cloudAvailable,backupEnabled,profile,profileStatus,modelPolicyVersion,agentWorkflowVersion,specialistWorkflowVersion,designReferenceVersion,imageGenerationAvailable});
     },
     async setNickname(nickname){
       const epoch=sessionEpoch,session=await ensure();

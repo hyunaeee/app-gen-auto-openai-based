@@ -112,7 +112,17 @@
       return this.write(p,requestChange && (project=>{project.stageRequests=requestChange(project.stageRequests || []);}));
     }
     saveFigmaUrl(p, url) {
-      return this.write(p,project=>{project.figmaUrl=url;});
+      return this.write(p,project=>{
+        if(project.figmaUrl!==url)delete project.figmaReference;
+        project.figmaUrl=url;
+      });
+    }
+    saveFigmaReference(p, url, reference) {
+      return this.write(p,project=>{
+        if(project.figmaUrl!==url)throw new Error('Figma 링크가 변경되었습니다. 현재 프레임을 다시 선택해 주세요.');
+        if(reference)project.figmaReference={...reference,url};
+        else delete project.figmaReference;
+      });
     }
     remove(p){
       return this.sequence(async()=>{

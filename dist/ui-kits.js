@@ -3,10 +3,25 @@
   const {kits,families,notices}=globalThis.OfficeDesignData;
   const byId=new Map(kits.map(kit=>[kit.id,kit]));
   const defaults={
-    android:['material','ionic','framework7','fluent','antd-mobile'],
-    ios:['ionic','framework7','radix','spectrum','antd-mobile'],
+    android:['material','ionic','framework7','antd-mobile'],
+    ios:['ionic','framework7','antd-mobile'],
     web:['radix','primer','carbon','bootstrap','mantine']
   };
+  const mobileProfiles={
+    ios:Object.freeze({
+      name:'Apple Human Interface Guidelines',navigation:'tab-bar',touchTarget:44,
+      source:'https://developer.apple.com/design/human-interface-guidelines/tab-bars',
+      touchSource:'https://developer.apple.com/design/human-interface-guidelines/buttons',
+      guidance:'iPhone의 독립적인 최상위 섹션은 라벨이 있는 하단 탭 바로 연결하고, 상세 화면은 상위 화면으로 돌아갈 수 있게 구성하세요. 등록·저장 같은 동작은 화면 안에 둡니다.'
+    }),
+    android:Object.freeze({
+      name:'Android Material 3',navigation:'navigation-bar',touchTarget:48,
+      source:'https://developer.android.com/design/ui/mobile/guides/layout-and-content/layout-and-nav-patterns',
+      touchSource:'https://developer.android.com/guide/topics/ui/accessibility/apps',
+      guidance:'작은 화면에서 동등한 최상위 목적지가 3~5개면 아이콘과 라벨이 있는 하단 내비게이션 바를 사용하세요. 상세와 입력은 개별 목적지 안에서 이동하고 돌아갈 수 있게 구성하세요.'
+    })
+  };
+  const mobileProfile=target=>Object.hasOwn(mobileProfiles,target)?mobileProfiles[target]:null;
   const pairing={material:'material',ionic:'ionicons',framework7:'ionicons',fluent:'fluent',carbon:'tabler',spectrum:'phosphor',radix:'lucide','open-props':'tabler',bootstrap:'bootstrap',mantine:'tabler','antd-mobile':'heroicons',primer:'lucide'};
   const names=Object.fromEntries(Object.entries(families).map(([id,f])=>[id,f.name]));
   const layoutGrid=Object.freeze({
@@ -71,7 +86,7 @@
     if(byId.has(preference))return preference;
     const pool=defaults[target]||defaults.web;
     const slot=Number.isSafeInteger(index)&&index>=0?index:0;
-    const variants=[...pool,...kits.map(k=>k.id).filter(id=>!pool.includes(id))];
+    const variants=mobileProfile(target)?pool:[...pool,...kits.map(k=>k.id).filter(id=>!pool.includes(id))];
     return variants[slot%variants.length];
   }
   function guidance(id){
@@ -90,8 +105,9 @@
   function baseline(kit,design){
     const color=safeColor(design.colors?.[0],'#1d1d1d'),paper=safeColor(design.colors?.[1],'#fafafa'),accent=safeColor(design.colors?.[2],'#525252');
     const action=design.colorMode?accent:color;
+    const mobile=mobileProfile(design.platform);
     return kit.css+screenGridCSS+`
-:root{--mo-space:var(--mo-source-space);--mo-radius:var(--mo-source-radius);--mo-touch:max(44px,var(--mo-source-control-height));--mo-ink:${color};--mo-paper:${paper};--mo-accent:${accent};--mo-action:${action};--mo-on-action:${ink(action)}}
+:root{${mobile?'--mo-platform-touch:'+mobile.touchTarget+'px;':''}--mo-space:var(--mo-source-space);--mo-radius:var(--mo-source-radius);--mo-touch:max(var(--mo-platform-touch,44px),var(--mo-source-control-height));--mo-ink:${color};--mo-paper:${paper};--mo-accent:${accent};--mo-action:${action};--mo-on-action:${ink(action)}}
 ${design.colorMode?':where(body){color:var(--mo-ink);background-color:var(--mo-paper);accent-color:var(--mo-action)}:where(a:any-link){color:var(--mo-ink)}':''}
 :where(*, *:before, *:after){box-sizing:border-box}
 :where(button,input,select,textarea){font:inherit}
@@ -106,6 +122,13 @@ ${design.colorMode?':where(body){color:var(--mo-ink);background-color:var(--mo-p
 :where(.mo-chip){display:inline-flex;gap:.35em;align-items:center;padding:.2em .6em;border-radius:var(--mo-radius);background:var(--mo-accent);color:${ink(accent)}}
 :where(.mo-switch){accent-color:var(--mo-action);width:1.3rem;height:1.3rem}
 :where([data-mo-icon]){display:inline-flex;align-items:center;vertical-align:-.13em}
+${mobile?`
+:where(button,.mo-button,nav a[href]){min-inline-size:var(--mo-platform-touch);min-block-size:var(--mo-platform-touch)}
+:where(nav a[href]){display:inline-flex;align-items:center;justify-content:center}
+:where(.mo-app-nav){display:flex;align-items:stretch;padding-bottom:env(safe-area-inset-bottom,0px)}
+:where(.mo-app-nav)>:where(a,button,span){display:flex;align-items:center;justify-content:center;flex:1 1 0;min-width:0;min-height:var(--mo-platform-touch);text-align:center}
+:where(.mo-app-nav) [aria-current=page]{font-weight:700;text-decoration:underline;text-underline-offset:.25em}
+`:''}
 @media(prefers-reduced-motion:reduce){:where(.mo-button,.mo-field,.mo-tabs *){transition:none;animation:none}}
 `;
   }
@@ -148,6 +171,7 @@ ${design.colorMode?':where(body){color:var(--mo-ink);background-color:var(--mo-p
     const inject='<style data-mo-kit="'+id+'">'+baseline(kit,design)+'</style><script type="application/json" id="mo-kit-notices">'+legal+'</script>';
     return content.replace(/<head(?:\s[^>]*)?>(?:\s*<meta\b[^>]*>)*/i, head=>head+inject);
   }
-  globalThis.OfficeDesignLibrary=Object.freeze({select,get:id=>byId.get(id),list:()=>[...kits],guidance,apply,licenses,layoutGrid,screenGridCSS,compositionCSS,compositionBrief,compositionFor,
+  globalThis.OfficeDesignLibrary=Object.freeze({select,get:id=>byId.get(id),list:()=>[...kits],guidance,apply,licenses,mobileProfile,
+    previewCSS:(id,design)=>byId.has(id)?baseline(byId.get(id),design):'',layoutGrid,screenGridCSS,compositionCSS,compositionBrief,compositionFor,
     icons:id=>families[pairing[id]],iconFamilies:()=>Object.entries(families).map(([id,entry])=>({id,name:names[id],license:entry.license,source:entry.source,version:entry.version,count:entry.count}))});
 })();

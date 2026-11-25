@@ -11,9 +11,9 @@ createServer(async (req,res)=>{
     const url=new URL(req.url,'http://127.0.0.1:4318');
     if (req.headers.host!=='127.0.0.1:4318') {res.writeHead(403);return res.end();}
     if(url.pathname==='/home-options.html'){res.writeHead(308,{Location:'/'});return res.end();}
-    const cloudRoute=/^\/api\/(project-vault|account)\/(list|get|put|status|invite|remove|backup)$/.exec(url.pathname);
+    const cloudRoute=/^\/api\/(project-vault|account|figma)\/([a-z]+)$/.exec(url.pathname);
     if (url.pathname==='/'||url.pathname==='/api/session'||cloudRoute) {
-      req.query=cloudRoute?{view:cloudRoute[1]==='project-vault'?'vault':'account',action:cloudRoute[2]}:{view:url.pathname==='/'?'home':'session'};
+      req.query=cloudRoute?{view:cloudRoute[1]==='project-vault'?'vault':cloudRoute[1],action:cloudRoute[2]}:{view:url.pathname==='/'?'home':'session'};
       if(req.method==='POST') {
         const limit=cloudRoute?.[2]==='put'?4196352:8192;
         let body=''; for await(const chunk of req){body+=chunk; if(Buffer.byteLength(body)>limit){res.writeHead(413);return res.end();}}

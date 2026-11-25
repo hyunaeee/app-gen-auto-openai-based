@@ -8,9 +8,9 @@
   const fields=new Set(('name brief target mode stage createdAt planned generatedSpec generatedQuestions recommendations answers '+
     'wireLayout designIndex designBatch designKit keyColor colorPalette colorMode fontId designDraft composition '+
     'generatedHtml prototypeHtml previousArtifact acceptanceTests prototypeAcceptanceTests browserReview poChecks research releaseReview '+
-    'stageRequests agentReviews specialistRuns log figmaUrl destination modelUsage designImages imageAttempts automaticImages error errorCode').split(' '));
+    'stageRequests agentReviews specialistRuns log figmaUrl figmaReference destination modelUsage designImages imageAttempts automaticImages error errorCode').split(' '));
   const lists=['generatedQuestions','acceptanceTests','prototypeAcceptanceTests','poChecks','stageRequests','specialistRuns','log','modelUsage'];
-  const dictionaries=['generatedSpec','recommendations','answers','designDraft','composition','browserReview','research','releaseReview','agentReviews','previousArtifact','designImages','imageAttempts'];
+  const dictionaries=['generatedSpec','recommendations','answers','designDraft','composition','browserReview','research','releaseReview','agentReviews','previousArtifact','designImages','imageAttempts','figmaReference'];
   const stringFields=['name','generatedHtml','prototypeHtml','figmaUrl','destination','colorPalette','colorMode','fontId','error','errorCode'];
   const isObject=value=>Boolean(value&&typeof value==='object'&&!Array.isArray(value));
   const secret=/^(?:token|accessToken|refreshToken|idToken|authToken|session|sessionToken|sessionCookie|bearerToken|apiKey|vaultKey|privateKey|privatePem|privateJwk|signingKey|installationKey|installationId|password|secret|secretKey|clientSecret|authorization|cookie|credentials|prototype|constructor)$/i;

@@ -345,6 +345,13 @@ async function exercise(page,{newest,older,latestId,secondGuest}) {
           return json({profile:identity.profile});
         }
         if(url.pathname==='/api/vault/list')return json({records:identity.records.map(({id,revision,tag})=>({id,revision,tag}))});
+        if(url.pathname==='/api/vault/usage'){
+          assert.equal(req.method(),'POST');
+          assert.equal(req.headers().authorization,'Bearer fixture');
+          assert.deepEqual(req.postDataJSON(),{});
+          const records=identity.records.map(row=>({id:row.id,versions:1,bytes:Buffer.byteLength(JSON.stringify(row))}));
+          return json({directory:'/fixture/'+identity.subject+'/.private/project-vault',records,bytes:records.reduce((sum,row)=>sum+row.bytes,0)});
+        }
         if(url.pathname==='/api/vault/get')return json({record:identity.records.find(r=>r.id===req.postDataJSON().id)});
         if(url.pathname==='/api/vault/put'){writes.push(req.postDataJSON());return json({available:false,reason:'예상하지 않은 저장'});}
         if(['/api/plan','/api/build','/api/review'].includes(url.pathname)){jobs.push(req.postDataJSON());return json({available:false,reason:'예상하지 않은 제작 요청'});}

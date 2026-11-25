@@ -197,7 +197,16 @@
       home:'<article class="hero"><small>'+text(spec.audience)+'</small><h2>'+featureLabel+'</h2></article><article>'+rows(items.slice(1))+'</article>'
     };
     const screens=[...new Set(spec.screens||[])];
-    const nav=(wire||candidate)&&screens.length>1?'<nav aria-label="'+ui('화면','Screens')+'">'+screens.map(screen=>'<span'+(screen===title?' aria-current="page"':'')+'>'+text(screen)+'</span>').join('')+'</nav>':'';
+    const library=window.OfficeDesignLibrary;
+    const mobile=library?.mobileProfile?.(design.platform);
+    const icons=library?.icons(design.kitId||'radix')?.icons||{};
+    const screenIcon={account:'lock',result:'check',settings:'settings',form:'edit',calendar:'calendar',metrics:'grid',list:'list',detail:'info'};
+    const destinations=mobile?screens.filter(name=>!['account','form','detail','result'].includes(detect(name))):[];
+    const appNav=(wire||candidate)&&mobile&&destinations.length>=(design.platform==='android'?3:2)&&destinations.length<=5;
+    const navPages=mobile?destinations:screens;
+    const priorSteps=(spec.userFlow||[]).slice(0,Math.max(0,(spec.userFlow||[]).findIndex(step=>step.screen===title)));
+    const navCurrent=appNav&&!destinations.includes(title)?priorSteps.reverse().find(step=>destinations.includes(step.screen))?.screen:title;
+    const nav=(wire||candidate)&&navPages.length>1?'<nav'+(appNav?' class="mo-app-nav"':'')+' aria-label="'+ui('화면','Screens')+'">'+navPages.map((screen,i)=>'<span'+(screen===navCurrent?' aria-current="page"':'')+'>'+(appNav?'<i aria-hidden="true">'+(icons[screenIcon[detect(screen)]||(i===0?'home':'list')]||'')+'</i>':'')+text(screen)+'</span>').join('')+'</nav>':'';
     const layout=['top','side','cards'][Number(wireLayout)]||'top';
     const colors=wire?wirePalette:design.colors||wirePalette;
     const [brand,paper,accent]=wirePalette.map((fallback,i)=>cleanColor(colors[i],fallback));
@@ -214,21 +223,27 @@
     ].join('')+(grid?wireGridCSS(grid):'');
     const note=actions.length?actions.join(' '):feature;
     const paragraph=context&&type!=='result'?'<p>'+text(context)+'</p>':'';
+    const mobileCSS=appNav?`@media(max-width:639px){
+      body{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+      body .candidate-frame>nav.mo-app-nav,body .frame-body>nav.mo-app-nav{position:fixed;z-index:2;inset:auto 0 0;display:flex;flex-flow:row nowrap;align-items:stretch;gap:0;padding:3px 8px calc(3px + env(safe-area-inset-bottom,0px));border:0;border-top:1px solid color-mix(in srgb,var(--ink) 20%,var(--paper));background:var(--paper)}
+      body nav.mo-app-nav>span{display:flex;flex:1 1 0;min-width:0;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:${mobile.touchTarget}px;padding:2px;color:var(--ink);background:transparent;border:0;box-shadow:none;font-size:11px;text-align:center;line-height:1.2}
+      body nav.mo-app-nav i{display:grid;place-items:center;width:40px;height:22px;border-radius:20px}
+      body nav.mo-app-nav svg{width:18px;height:18px}
+      body nav.mo-app-nav [aria-current] i{background:${design.platform==='android'?'color-mix(in srgb,var(--accent) 25%,var(--paper))':'transparent'};color:var(--ink)}
+      body nav.mo-app-nav [aria-current]{text-decoration:underline;text-underline-offset:2px;font-weight:700}
+    }`:'';
     if(candidate){
       const direction=design.layout;
       const mainScreens=screens.filter(screen=>screen!==title);
       const records=mainScreens.map(screen=>({title:screen,action:(spec.userFlow||[]).find(step=>step.screen===screen)?.action||features[screens.indexOf(screen)]}));
       if(!records.length)records.push(...items.map(title=>({title})));
-      const library=window.OfficeDesignLibrary;
-      const icons=library.icons(design.kitId||'radix')?.icons||{};
-      const screenIcon={account:'lock',result:'check',settings:'settings',form:'edit',calendar:'calendar',metrics:'grid',list:'list',detail:'info'};
-      const itemsHTML=records.map(({title,action})=>`<article class="candidate-item">
+      const itemsHTML=records.map(({title,action})=>`<article class="candidate-item mo-card mo-ref-row">
         <span class="candidate-item-icon" aria-hidden="true">${icons[screenIcon[detect(title)]||'bookmark']||''}</span>
         <div><h2>${text(title)}</h2>${action&&action!==title?'<p>'+text(action)+'</p>':''}</div>
         <span class="candidate-item-open" aria-hidden="true">${icons.chevron||''}</span></article>`).join('');
       const special=['account','settings','form','calendar','metrics','result'].includes(type);
       const search=type==='list'?'<div class="search">'+(icons.search||'')+text(title)+' · '+ui('검색','Search')+'</div>':'';
-      const lead=`<header class="candidate-lead" data-mo-region="lead"><h1>${titleLabel}</h1>${paragraph}${search}</header>`;
+      const lead=`<header class="candidate-lead mo-ref-summary" data-mo-region="lead"><h1 class="mo-ref-heading">${titleLabel}</h1>${paragraph.replace('<p>','<p class="mo-ref-measure">')}${search}</header>`;
       const collection=`<section data-mo-region="collection">${special?views[type]:''}${itemsHTML}</section>`;
       const composition=library.compositionCSS(direction,design.tokens?.gap);
       const font=/^["'\w\s,-]+$/.test(design.font||'')?design.font:'system-ui,sans-serif';
@@ -236,7 +251,7 @@
       const styles=`
         :root{--line:color-mix(in srgb,var(--ink) 24%, var(--paper));--subtle:color-mix(in srgb,var(--ink) 74%,var(--paper));color:var(--ink);font-family:${font}}
         body{background:var(--paper);color:var(--ink)}
-        .candidate-mast{display:flex;align-items:center;gap:9px;min-height:42px;padding:8px clamp(16px,3vw,32px);border-bottom:1px solid var(--line);background:var(--paper);color:var(--ink)}
+        .candidate-mast{display:flex;align-items:center;gap:var(--mo-space,9px);min-height:42px;padding:8px clamp(16px,3vw,32px);border-bottom:1px solid var(--line);background:var(--paper);color:var(--ink)}
         .candidate-mast b{font-size:15px;letter-spacing:-.025em}.candidate-mast i{width:12px;height:12px;box-shadow:3px 3px var(--accent);background:var(--ink);border:0}
         .candidate-frame>nav{background:var(--paper);border-color:var(--line);padding:6px clamp(16px,3vw,32px);gap:6px}
         .candidate-frame>nav span{color:var(--subtle);font-size:12px}.candidate-frame>nav [aria-current]{background:var(--ink);color:${onBrand}}
@@ -248,7 +263,7 @@
         .candidate-item h2{font-weight:680;line-height:1.25;letter-spacing:-.04em;font-size:clamp(17px,2.8vw,29px);margin:0}
         .candidate-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px}
         .candidate-item-icon,.candidate-item-open{display:inline-grid;place-items:center}
-        .candidate-item-icon{width:34px;height:34px;border-radius:9px;background:color-mix(in srgb,var(--accent) 13%,var(--paper));color:var(--ink)}
+        .candidate-item-icon{width:34px;height:34px;border-radius:var(--mo-radius,9px);background:color-mix(in srgb,var(--accent) 13%,var(--paper));color:var(--ink)}
         .candidate-item-icon svg,.candidate-item-open svg,.candidate-lead .search svg{width:18px;height:18px}
         .candidate-item-open{color:var(--subtle)}.candidate-lead .search{display:flex;align-items:center;gap:8px;color:var(--subtle);background:var(--paper);margin-bottom:0}
         [data-mo-composition=grid] .candidate-lead{padding:clamp(20px,3.7vw,48px);background:var(--ink);color:${onBrand};border-radius:var(--radius)}
@@ -281,9 +296,11 @@
           [data-mo-composition=index] .candidate-item>div{display:block}}
       `;
       const body=`<header class="candidate-mast"><i aria-hidden="true"></i><b>${text(spec.name)}</b></header><div class="candidate-frame">${nav}<main class="candidate-shell"><div data-mo-composition="${text(direction)}">${lead}${collection}</div></main></div>`;
-      return {kind:'디자인 후보',note,html:pageHead+'<style>'+css+composition+styles+'</style></head><body class="'+layout+'">'+body+'</body></html>'};
+      const kitCSS=library.previewCSS(design.kitId,design);
+      const galleryCSS=window.OfficeGalleryReferences?.previewCSS(design.galleryId)||'';
+      return {kind:'디자인 후보',note,html:pageHead+'<style>'+kitCSS+css+composition+styles+galleryCSS+mobileCSS+'</style></head><body class="'+layout+'">'+body+'</body></html>'};
     }
-    return {kind:wire?'흑백 설계안':'기획 시안',note,html:pageHead+'<style>'+css+'</style></head><body class="'+(nav?layout:'')+'"><header><i aria-hidden="true"></i><b>'+text(spec.name)+'</b></header><div class="frame-body'+(grid?' mo-screen-grid':'')+'">'+nav+'<main data-view="'+type+'"><h1>'+titleLabel+'</h1>'+paragraph+views[type]+'</main></div></body></html>'};
+    return {kind:wire?'흑백 설계안':'기획 시안',note,html:pageHead+'<style>'+css+mobileCSS+'</style></head><body class="'+(nav?layout:'')+'"><header><i aria-hidden="true"></i><b>'+text(spec.name)+'</b></header><div class="frame-body'+(grid?' mo-screen-grid':'')+'">'+nav+'<main data-view="'+type+'"><h1>'+titleLabel+'</h1>'+paragraph+views[type]+'</main></div></body></html>'};
   }
 
   function showInitialRoute(content, raw) {
@@ -459,7 +476,7 @@
     }
     return ()=>resize.disconnect();
   }
-  function mount(host, project, spec, design, {embedded=false,wireframe=false,candidate=false,saveFigmaUrl}={}) {
+  function mount(host, project, spec, design, {embedded=false,wireframe=false,candidate=false,saveFigmaUrl,saveFigmaReference}={}) {
     const frames = framesFor(project,spec,design,wireframe,candidate);
     const grid=wireframe&&window.OfficeDesignLibrary?.layoutGrid;
     const stateKey=(embedded?'embedded:':'standalone:')+project.id;
@@ -598,7 +615,7 @@
     viewport.onlostpointercapture = () => {drag = null; viewport.classList.remove('dragging');};
     viewport.onscroll = () => {state.left=viewport.scrollLeft; state.top=viewport.scrollTop;};
     layout(); select(state.index,false); viewport.scrollTo(state.left,state.top);
-    const releaseFigma=saveFigmaUrl&&window.OfficeFigmaBoard.mount(host.querySelector('.design-board'),project,saveFigmaUrl);
+    const releaseFigma=saveFigmaUrl&&window.OfficeFigmaBoard.mount(host.querySelector('.design-board'),project,saveFigmaUrl,saveFigmaReference);
     let lastWidth=viewport.clientWidth;
     const resize = new ResizeObserver(() => {
       if (!host.isConnected) {resize.disconnect(); return;}

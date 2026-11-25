@@ -11,12 +11,32 @@
     {id:'govuk',name:'GOV.UK Design System',url:'https://design-system.service.gov.uk/patterns/',topic:'가입·입력·확인 흐름',pattern:'한 번에 한 가지 결정을 묻고 필드별 오류와 제출 전 답변 확인 화면을 배치한다.',keywords:['가입','온보딩','신청','예약','결제','입력','주문','form','booking','checkout','onboarding','signup']},
     {id:'shadcn',name:'shadcn/ui Blocks',url:'https://ui.shadcn.com/blocks',topic:'대시보드와 사이드바',pattern:'자주 쓰는 탐색을 한곳에 모으고 목록의 검색·정렬·상세 열기 조작을 같은 영역에서 제공한다.',keywords:['관리','대시보드','테이블','작업실','업무','통계','admin','dashboard','table','workspace']}
   ];
+  const platformNavigation={
+    ios:{id:'ios-tabs',name:'Apple Human Interface Guidelines',url:'https://developer.apple.com/design/human-interface-guidelines/tab-bars',topic:'iOS 탭 탐색',pattern:'동등한 상위 화면을 오갈 때 탭 막대를 사용한다. 각 탭에 짧은 이름을 붙이고 현재 위치를 표시한다.'},
+    android:{id:'android-nav',name:'Android Developers',url:'https://developer.android.com/develop/ui/compose/components/navigation-bar',topic:'Android 탐색 막대',pattern:'동등한 주요 목적지가 3~5개일 때 탐색 막대를 고려한다. 선택한 목적지를 구분하고 아이콘에 이름을 제공한다.'}
+  };
+  const appSources=[
+    {id:'ionic-search',name:'Ionic Searchbar',url:'https://ionicframework.com/docs/api/searchbar',topic:'모바일 검색',pattern:'목록을 좁히는 검색창을 결과 가까이에 배치한다. 입력한 검색어를 지워 전체 목록으로 돌아가게 한다.',keywords:['검색','탐색','필터','찾기','search','filter','find']},
+    {id:'ionic-list',name:'Ionic List',url:'https://ionicframework.com/docs/api/list',topic:'모바일 목록',pattern:'반복되는 항목을 한 줄씩 정렬한다. 관련 항목은 같은 목록에 모으고 목록의 용도를 이름으로 표시한다.',keywords:['목록','피드','메시지','채팅','list','feed','message','chat','catalog']}
+  ];
   function entry({id,name,url,topic,pattern}) { return {id,name,url,topic,pattern}; }
-  function select({brief='',target='web'}={}) {
-    const words=String(brief).toLowerCase();
-    const fallback=target==='web'?['layout','component-gallery']:['component-gallery','govuk'];
-    return sources.map(s=>({s,score:s.keywords.reduce((n,k)=>n+(words.includes(k)?4:0),0)+(s.id===fallback[0]?2:s.id===fallback[1]?1:0)}))
-      .sort((a,b)=>b.score-a.score).slice(0,2).map(({s})=>entry(s));
+  function select({brief='',target='web',answers={},stageRequests=[]}={}) {
+    const words=[brief,...Object.values(answers||{})].join(' ').toLowerCase();
+    const edits=(stageRequests||[]).filter(r=>r&&(!r.state||r.state==='applied')).map(r=>String(r.text).toLowerCase());
+    const mobile=Object.hasOwn(platformNavigation,target);
+    const options=mobile?[...appSources,...sources.filter(r=>r.id==='govuk')]:sources;
+    const fallback=mobile?'ionic-list':'layout';
+    function relevance(ref,text) { return ref.keywords.filter(term=>text.includes(term)).length; }
+    function score(ref) {
+      const base=relevance(ref,words)*4||(ref.id===fallback?2:ref.id==='component-gallery'?1:0);
+      for(let i=edits.length-1;i>=0;i--){
+        const matches=relevance(ref,edits[i]);
+        if(matches)return base+1000*(i+1)+4*matches;
+      }
+      return base;
+    }
+    const ranked=options.map(ref=>({ref,score:score(ref)})).sort((a,b)=>b.score-a.score).map(r=>r.ref);
+    return (mobile?[platformNavigation[target],ranked[0]]:ranked.slice(0,2)).map(entry);
   }
-  globalThis.OfficeWebReferences=Object.freeze({list:()=>[entry(designGallery),...sources.map(entry)],select});
+  globalThis.OfficeWebReferences=Object.freeze({list:()=>[entry(designGallery),...sources.map(entry),...Object.values(platformNavigation).map(entry),...appSources.map(entry)],select});
 })();

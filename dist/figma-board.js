@@ -11,9 +11,9 @@
     let source;
     try {source=new URL(value.trim());}catch{return null;}
     if(source.protocol!=='https:'||!['figma.com','www.figma.com'].includes(source.hostname)||source.port||source.username||source.password)return null;
-    const path=/^\/(design|file|proto)\/([a-zA-Z0-9]{1,128})(?:\/[^/]+)?\/?$/.exec(source.pathname);
+    const path=/^\/(design|file|proto)\/([a-zA-Z0-9]{1,128})(?:\/branch\/([a-zA-Z0-9]{1,128}))?(?:\/[^/]+)?\/?$/.exec(source.pathname);
     if(!path)return null;
-    const url=new URL('https://www.figma.com/'+(path[1]==='file'?'design':path[1])+'/'+path[2]);
+    const url=new URL('https://www.figma.com/'+(path[1]==='file'?'design':path[1])+'/'+(path[3]||path[2]));
     // File names and sharing/tracking parameters aren't needed to locate the frame.
     const nodeParams=path[1]==='proto'?['node-id','starting-point-node-id']:['node-id'];
     for(const name of nodeParams){
@@ -30,7 +30,7 @@
     return {url:url.href,embed:embed.href};
   }
 
-  function mount(canvas,project,save) {
+  function mount(canvas,project,save,saveReference) {
     const account=window.OfficeConnection?.workspace?.subject;
     if(owner!==account){sessions.clear();owner=account;}
     const initial=figmaLink(project.figmaUrl);
@@ -62,14 +62,20 @@
         <button type="button" data-cancel>${t('취소','Cancel')}</button>
         <button type="button" data-clear>${t('연결 해제','Disconnect')}</button></div>
       </form>
+      <div class="board-figma-reference" data-figma-reference hidden>
+        <span data-reference-summary></span>
+        <button type="button" data-use-frame>${t('제작에 사용','Use in build')}</button>
+        <button type="button" data-remove-frame>${t('제작 참고에서 제외','Remove from build')}</button>
+      </div>
       <p class="board-figma-status" role="status" aria-live="polite"></p>
       <div class="board-figma-screen"></div>
       <div class="board-figma-help"><p>${t('Figma의 공유 권한이 적용됩니다. 비공개 파일은 권한이 있는 Figma 계정으로 로그인해 주세요.','Figma sharing permissions apply. For a private file, sign in to a Figma account that has access.')}</p>
-      <a href="/samples/bookshop/compare.html" target="_blank" rel="noopener noreferrer">${t('동네책방 예시','Bookshop example')} ↗</a></div>`;
+      <a href="#connections">${t('내 Figma 계정 연결','Connect my Figma account')}</a> · <a href="/samples/bookshop/compare.html" target="_blank" rel="noopener noreferrer">${t('동네책방 예시','Bookshop example')} ↗</a></div>`;
     const form=figma.querySelector('form'), input=form.querySelector('input'), tools=figma.querySelector('.board-figma-tools');
     const original=figma.querySelector('[data-original]'),edit=figma.querySelector('[data-edit]');
     const cancel=form.querySelector('[data-cancel]'),clear=form.querySelector('[data-clear]');
     const status=figma.querySelector('[role=status]'),screen=figma.querySelector('.board-figma-screen');
+    const refGroup=figma.querySelector('[data-figma-reference]'),use=refGroup.querySelector('[data-use-frame]'),remove=refGroup.querySelector('[data-remove-frame]');
     status.id=prefix+'-figma-status';input.setAttribute('aria-describedby',status.id);
     let frame;
     function draw(){
@@ -81,11 +87,19 @@
       tools.hidden=!link;edit.hidden=state.editing;form.hidden=!!link&&!state.editing;
       if(link)original.href=link.url;else original.removeAttribute('href');
       cancel.hidden=clear.hidden=!link;
+      const ref=project.figmaReference?.url===project.figmaUrl?project.figmaReference:null;
+      const isFrame=link&&new URL(link.url).pathname.startsWith('/design/')&&new URL(link.url).searchParams.has('node-id');
+      refGroup.hidden=!link||!saveReference||state.editing;use.hidden=!isFrame;remove.hidden=!ref;
+      edit.disabled=use.disabled=remove.disabled=Boolean(state.reading||state.saving);
+      use.textContent=ref?t('프레임 새로 가져오기','Refresh frame'):t('제작에 사용','Use in build');
+      refGroup.querySelector('[data-reference-summary]').textContent=ref
+        ?[t('제작 참고','Build reference'),ref.name,ref.width&&ref.height?ref.width+' × '+ref.height:null,...(ref.fonts||[]).slice(0,2)].filter(Boolean).join(' · ')
+        :isFrame?t('프레임의 색상·폰트·간격·그리드를 다음 제작에 전달합니다.','Pass this frame’s colors, fonts, spacing and grids to the next build.'):t('제작에 사용하려면 Figma에서 프레임을 선택하고 선택 항목 링크를 복사하세요.','To use a frame in a build, select it in Figma and copy the link to the selection.');
       const value=state.draft??link?.url??'';
       if(input.value!==value)input.value=value;
       for(const control of form.elements)control.disabled=state.saving;
       input.setAttribute('aria-invalid',String(Boolean(state.invalid)));
-      const message=state.saving?t('저장 중…','Saving…'):state.error||state.status;
+      const message=state.reading?t('제작 참고 자료를 갱신하고 있습니다…','Updating the build reference…'):state.saving?t('저장 중…','Saving…'):state.error||state.status;
       if(status.textContent!==message)status.textContent=message;
       if(!link){screen.replaceChildren();frame=null;}
       else if(state.view==='figma'&&frame?.src!==link.embed){
@@ -131,6 +145,21 @@
       void persist(link.url);
     };
     clear.onclick=()=>{void persist('');};
+    async function updateReference(read){
+      if(state.saving||state.reading||!saveReference)return;
+      const url=project.figmaUrl;
+      state.reading=true;state.error=state.status='';draw();
+      try{
+        const ref=read?(await window.OfficeConnection.figma('frame',{url})).reference:null;
+        if(read&&(!ref||typeof ref.nodeId!=='string'))throw new Error(t('프레임 정보를 읽지 못했습니다.','Could not read the selected frame.'));
+        const result=await saveReference(url,ref);
+        state.status=result?.backupPending?t('이 브라우저에 저장했습니다. 백업 동기화 대기 중입니다.','Saved in this browser. Backup sync is pending.'):
+          read?t('다음 제작에 이 프레임을 참고합니다.','This frame will be used in the next build.'):t('제작 참고 자료에서 제외했습니다.','Removed from the build references.');
+      }catch(error){state.error=error.message;}
+      finally{state.reading=false;state.refresh?.();}
+    }
+    use.onclick=()=>{void updateReference(true);};
+    remove.onclick=()=>{void updateReference(false);};
     draw();
     const restore=state.restoreFocus;
     delete state.restoreFocus;

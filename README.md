@@ -112,4 +112,4 @@ Vercel은 공개키로 서명·대상 원점·만료·로그인 챌린지를 검
 
 **내 프로젝트**에서 이름 왼쪽의 체크박스를 선택하고 **선택한 N개 삭제**를 누릅니다. 확인창에서 프로젝트 이름을 모두 확인한 뒤 **프로젝트 삭제**를 누르세요. 하나만 지울 때는 이름 오른쪽 **삭제** 버튼도 사용할 수 있습니다. 제작 중이라 삭제되지 않은 프로젝트는 선택된 채 목록에 남습니다. 삭제는 되돌릴 수 없으며 온라인으로 연결하면 PC와 클라우드 백업에도 반영됩니다. 사용자가 이전에 내려받은 ZIP, 내보낸 복구 파일 및 배포한 외부 서비스는 해당 기기나 배포 계정에서 별도로 관리합니다.
 
-[제품 흐름과 아키텍처](docs/architecture.md) · [유사 서비스 조사](docs/market-research.md) · [Vercel CLI 배포](https://vercel.com/docs/cli/deploying-from-cli)
+[제품 흐름과 아키텍처](docs/architecture.md) · [유사 서비스 조사](docs/market-research.md) · [Figma 계정 연결 설정](docs/figma-oauth.md) · [Vercel CLI 배포](https://vercel.com/docs/cli/deploying-from-cli)

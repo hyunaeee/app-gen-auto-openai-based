@@ -7,7 +7,8 @@ const {chromium} = require('playwright');
   const browser = await chromium.launch({channel:'msedge',headless:true});
   try {
     const page = await browser.newPage();
-    await page.setContent('<main id="board"></main>');
+    await page.route('https://board.test/',route=>route.fulfill({contentType:'text/html',body:'<main id="board"></main>'}));
+    await page.goto('https://board.test/');
     await page.addScriptTag({path:path.join(__dirname,'../dist/design-board.js')});
     const rows = await page.evaluate(() => {
       const html = `<!doctype html><html><head><style>.grid{display:grid}</style></head>
@@ -38,6 +39,7 @@ const {chromium} = require('playwright');
     assert.equal(rows[1].display,'');
     await page.addScriptTag({path:path.join(__dirname,'../dist/ui-kit-data.js')});
     await page.addScriptTag({path:path.join(__dirname,'../dist/ui-kits.js')});
+    await page.addScriptTag({path:path.join(__dirname,'../dist/gallery-references.js')});
     await page.addStyleTag({path:path.join(__dirname,'../dist/design-board.css')});
     const canvases=await page.evaluate(()=>{
       const host=document.querySelector('#board');
@@ -87,6 +89,27 @@ const {chromium} = require('playwright');
     assert.equal(canvases.restored,'감상 작성');assert.equal(canvases.card,'cards');
     assert.equal(canvases.zoom,canvases.restoredZoom);
     assert.ok(canvases.actual);assert.equal(canvases.kind,'저장된 화면');
+    const appCandidate=await page.evaluate(()=>{
+      const spec={name:'소비 기록',audience:'생활비를 기록하는 사람',screens:['홈','거래 내역','통계','기록 추가'],features:['생활비 확인','거래 필터링','지출 분석','지출 입력'],
+        userFlow:[{screen:'홈',action:'최근 지출을 본다'},{screen:'기록 추가',action:'지출을 입력한다'}]};
+      const design={id:0,name:'흐름',layout:'grid',colors:['#171717','#ffffff','#ababab'],kitId:'material',galleryId:'app-payment',platform:'android'};
+      const host=document.querySelector('#board');
+      host.innerHTML='<div data-candidate-thumb="0"></div>';
+      const dispose=OfficeBoard.mountCandidates(host,{target:'android'},spec,[design]);
+      const html=host.querySelector('iframe').srcdoc;
+      dispose();return html;
+    });
+    await page.setViewportSize({width:390,height:844});
+    await page.setContent(appCandidate);
+    const mobile=await page.evaluate(()=>{
+      const nav=document.querySelector('nav.mo-app-nav');
+      return {labels:[...nav.children].map(el=>el.textContent),active:nav.querySelector('[aria-current]').textContent,
+        bottom:nav.getBoundingClientRect().bottom,height:nav.firstElementChild.getBoundingClientRect().height,
+        gap:getComputedStyle(document.querySelector('.candidate-item')).gap};
+    });
+    assert.deepEqual(mobile.labels,['홈','거래 내역','통계']);
+    assert.equal(mobile.active,'홈');assert.equal(mobile.bottom,844);assert.ok(mobile.height>=48);
+    assert.equal(mobile.gap,'9px'); // Gap measured from the saved payment reference.
     for(const width of [320,390,640,1280]){
       await page.setViewportSize({width,height:800});
       await page.setContent(canvases.gridDocument);
@@ -102,6 +125,18 @@ const {chromium} = require('playwright');
       assert.ok(Math.abs(metrics.left-(mobile?margin:margin+3*(track+gutter)))<.1);
       assert.ok(Math.abs(metrics.right-(width-margin))<.1);
     }
-    console.log('Passed saved routes, safe sandbox, wireframe navigation, embedded layout, frame selection, zoom persistence and modal disposal.');
+    await page.goto('https://board.test/');
+    for(const script of ['ui-kit-data','ui-kits','gallery-references','engine'])await page.addScriptTag({path:path.join(__dirname,'../dist/'+script+'.js')});
+    const buttons=await page.evaluate(async()=>{
+      const project=OfficeEngine.createProject('지출 내역을 기록하는 앱','guided','android');
+      const measured=async()=> (await OfficeEngine.verifyArtifact(project)).checks.find(c=>c.label==='앱 터치 영역');
+      const good=await measured();
+      const tiny='<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>기록</title><style>.tiny{width:12px;height:12px;min-width:12px;min-height:12px;padding:0;border:0}</style></head><body><main><h1>기록</h1><button class="tiny" aria-label="새 기록">+</button></main></body></html>';
+      project.generatedHtml=OfficeEngine.applyProjectKit(project,tiny);
+      return {good,bad:await measured()};
+    });
+    assert.ok(buttons.good?.ok,buttons.good?.detail);
+    assert.equal(buttons.bad?.ok,false);assert.match(buttons.bad.detail,/새 기록 12×12/);
+    console.log('Passed saved routes, sandbox, responsive frames, mobile destinations, gallery metrics and touch-target review.');
   } finally { await browser.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});

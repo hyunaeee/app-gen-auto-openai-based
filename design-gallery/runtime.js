@@ -33,7 +33,10 @@ function installGallery(data){
       return s;
     }
     let best=entries[0], high=-1;
-    for(const entry of entries){const value=score(entry);if(value>high){best=entry;high=value;}}
+    for(const entry of entries){
+      if(preferred==='app' && entry.category!=='app')continue;
+      const value=score(entry);if(value>high){best=entry;high=value;}
+    }
     return get(best.id);
   }
   const px=(key,value)=>key.endsWith('duration')?value+'ms':key.startsWith('color-')||key.endsWith('fontWeight')||key.endsWith('category-grid')||value.endsWith('%')?value:value+'px';
@@ -88,5 +91,6 @@ function installGallery(data){
     return source.replace(/<head(?:\s[^>]*)?>(?:\s*<meta\b[^>]*>)*/i,head=>head+block);
   }
   globalThis.OfficeGalleryReferences=Object.freeze({get,list,select,guidance,apply,licenses,repository,revision,
+    previewCSS:id=>byId.has(id)?styles(byId.get(id)):'',
     tokenCount:Object.values(tokens).reduce((sum,group)=>sum+Object.keys(group).length,0)});
 }

@@ -2,6 +2,7 @@ import { randomBytes, verify } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { newWorkspaces, privateBlobs, publicIdentity, requestLimit, WorkspaceError } from '../server/workspaces.js';
+import { figmaConnections } from '../server/figma.js';
 
 const cookieValue = (request, name) => (request.headers.cookie || '').split(/;\s*/).find(c => c.startsWith(name+'='))?.slice(name.length + 1);
 const json = (response, status, data) => {
@@ -101,6 +102,26 @@ export function createHandler(options={}) {
     const sessionValue=(isOwner?'':'g'+Buffer.from(pemBody,'base64').toString('base64url')+'.')+body.assertion;
     res.setHeader('Set-Cookie',[prefix+'session='+sessionValue+'; Max-Age='+Math.max(1,claims.exp-Math.floor(Date.now()/1000))+suffix,prefix+'nonce=; Max-Age=0'+suffix]);
     return json(res,200,details);
+  }
+  if(view==='figma'){
+    const action=req.query?.action || url.searchParams.get('action');
+    if(action==='callback' && req.method==='GET'){
+      // A new same-origin document restores the Strict session cookie on its POST.
+      res.setHeader('Content-Type','text/html; charset=utf-8');
+      return res.end('<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Figma 연결 · 나오너</title><body><p>Figma 계정을 연결하고 있습니다.</p><noscript>브라우저에서 자바스크립트를 켜고 연결을 다시 시작해 주세요.</noscript><script src="/figma-callback.js"></script></body></html>');
+    }
+    if(!['status','connect','callback','disconnect','frame'].includes(action))return json(res,404,{reason:'페이지를 찾을 수 없습니다.'});
+    if(req.method!=='POST')return json(res,405,{code:'method_not_allowed',reason:'지원하지 않는 요청입니다.'});
+    if(req.headers.origin!==origin)return json(res,403,{code:'origin_mismatch',reason:'허용된 스튜디오에서 다시 시도해 주세요.'});
+    if(!active)return json(res,401,{code:'login_required',reason:'나오너에 로그인한 뒤 연결해 주세요.'});
+    const body=readBody(8192);
+    const figma=figmaConnections({origin,env:options.figmaEnv,fetchImpl:options.figmaFetch,now:options.now,
+      blobs:service?(options.blobs||privateBlobs):null});
+    const proof=action==='connect'?randomBytes(32).toString('base64url'):cookieValue(req,prefix+'figma');
+    const data=await figma(principal,action,body,proof);
+    if(action==='connect')res.setHeader('Set-Cookie',prefix+'figma='+proof+'; Max-Age=600'+suffix);
+    if(action==='callback'||action==='disconnect')res.setHeader('Set-Cookie',prefix+'figma=; Max-Age=0'+suffix);
+    return json(res,200,data);
   }
   if(view==='vault'||view==='account'){
     if(req.method!=='POST')return json(res,405,{code:'method_not_allowed',reason:'지원하지 않는 요청입니다.'});
