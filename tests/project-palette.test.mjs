@@ -29,11 +29,17 @@ test('guided projects use the same achromatic palette across layouts and in the 
   assert.doesNotMatch(source,/#85dbc0|#202523|#7a847e/i);
 });
 
-test('each batch offers five distinct compositions for one color palette',()=>{
+test('each batch presents Flow first and keeps saved IDs and planner slots stable',()=>{
   const project=engine.createProject('책방','guided','web');
+  assert.equal(engine.chosenDesign(project).layout,'focus');
+  assert.equal(engine.chosenDesign({...project,designIndex:0}).layout,'grid');
   for(const batch of [0,1,19,20,23,499,10000000]){
     const designs=Array.from(engine.designs(project,batch));
     assert.equal(new Set(designs.map(design=>design.layout)).size,5);
+    const choices=Array.from(engine.designCandidates(project,batch));
+    assert.equal(choices[0].layout,'focus');
+    assert.deepEqual(choices.slice(1).map(d=>d.id),designs.filter(d=>d.layout!=='focus').map(d=>d.id));
+    for(const choice of choices)assert.equal(engine.chosenDesign({...project,designIndex:choice.id}).layout,choice.layout);
   }
 });
 

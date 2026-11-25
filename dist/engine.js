@@ -29,7 +29,7 @@
     const request = text(brief, 16000);
     const kind = profile({ brief: request });
     const id = globalThis.crypto?.randomUUID?.() || ('p-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,10));
-    return { id, name: titleFor(request, kind), brief: request, mode: mode === 'guided' ? 'guided' : 'auto', colorMode: mode === 'guided' ? 'neutral' : 'topic', target: Object.hasOwn(platforms, target) ? target : 'web', stage: 0, answers: {}, designKit: 'auto', designIndex: 0, designBatch: 0, createdAt: new Date().toISOString() };
+    return { id, name: titleFor(request, kind), brief: request, mode: mode === 'guided' ? 'guided' : 'auto', colorMode: mode === 'guided' ? 'neutral' : 'topic', target: Object.hasOwn(platforms, target) ? target : 'web', stage: 0, answers: {}, designKit: 'auto', designIndex: mode === 'guided' ? flowDesignId : 0, designBatch: 0, createdAt: new Date().toISOString() };
   }
   function questions(project) {
     const kind = profile(project);
@@ -77,6 +77,7 @@
     ['로즈', '#763654', '#fbf1f4', '#f1c0d1', 'Georgia, "Batang", serif', '촘촘한 목록', 'index', 0, 16]
   ];
   const layoutNames=['스튜디오','에디토리얼','인덱스','모노','플로우','칼럼','목차','갤러리','도면','목록'];
+  const flowDesignId=art.findIndex(row=>row[6]==='focus');
   const palettes=[
     {id:'mint',ko:'차콜 · 민트',en:'Charcoal & mint',colors:['#202b2a','#f3f7f5','#85dbc0']},
     {id:'cobalt',ko:'네이비 · 스카이',en:'Navy & sky',colors:['#21395d','#f2f6fc','#91b9f1']},
@@ -196,7 +197,15 @@
     const start = Math.max(0, Math.min(10000000, Math.floor(Number(batch)) || 0)) * 5;
     return Array.from({ length: 5 }, (_, i) => designAt(project, start + i));
   }
-  function chosenDesign(project) { return designAt(project,Math.max(0, Math.min(50000004, Math.floor(Number(project.designIndex)) || 0))); }
+  // Presentation order is separate from stored IDs and the planner's five numbered slots.
+  function designCandidates(project,batch) {
+    return designs(project,batch).sort((a,b)=>Number(b.layout==='focus')-Number(a.layout==='focus'));
+  }
+  function chosenDesign(project) {
+    const fallback=project.mode==='guided' && project.stage<=3 ? flowDesignId : 0;
+    const id=Math.floor(Number(project.designIndex??fallback))||0;
+    return designAt(project,Math.max(0,Math.min(50000004,id)));
+  }
   function applyProjectKit(project, html) {
     if (!project.designKit || !html) return html;
     const design = chosenDesign(project);
@@ -820,5 +829,5 @@
     link.href=href; link.download=filename; document.body.append(link); link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(href),30000);
     return {filename,blob};
   }
-  window.OfficeEngine = Object.freeze({createProject,questions,spec,designs,palettes,neutralColors,topicPalette,resolvePalette,contrastInk:accentInk,applyProjectKit,checks,renderArtifact,verifyArtifact,exportProject,packageFiles,archive,storeGuide});
+  window.OfficeEngine = Object.freeze({createProject,questions,spec,designs,designCandidates,chosenDesign,palettes,neutralColors,topicPalette,resolvePalette,contrastInk:accentInk,applyProjectKit,checks,renderArtifact,verifyArtifact,exportProject,packageFiles,archive,storeGuide});
 })();

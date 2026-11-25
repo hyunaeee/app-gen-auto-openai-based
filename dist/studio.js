@@ -130,8 +130,7 @@
     if(prototype){p.prototypeHtml=p.generatedHtml;p.prototypeAcceptanceTests=p.acceptanceTests;}
   }
   function design(p){
-    const id=Math.max(0,Math.min(50000004,Math.floor(Number(p.designIndex))||0));
-    return E.designs(p,Math.floor(id/5))[id%5];
+    return E.chosenDesign(p);
   }
   function draftProject(){
     return {brief:draft,mode,colorMode:mode==='auto'?'topic':'neutral',...draftColors};
@@ -501,11 +500,12 @@
     if(step===3){
       const preview=designPreview(p),selected=design(preview),chosenPage=Math.floor(selected.id/5);
       const batch=designPages.get(p)??chosenPage,enabled=canChangeDesign(p);
-      const cards=E.designs(preview,batch).map((d,i)=>{
+      const cards=E.designCandidates(preview,batch).map((d,i)=>{
         const picked=selected.id===d.id,tabbable=picked || (batch!==chosenPage && i===0);
+        const label=d.layout==='focus'&&!d.name.startsWith('플로우')?t('플로우','Flow')+' · '+d.name:d.name;
         return `<div class="design-option">
           <button type="button" role="radio" aria-checked="${picked}" tabindex="${tabbable?0:-1}" class="design ${picked?'picked':''}" data-act="design" data-index="${d.id}" ${enabled?'':'disabled'}>
-            <span class="design-thumb-space" aria-hidden="true"></span><span class="design-foot"><span><b>${h(d.name)}</b><small>${h(d.style)}</small></span><i aria-hidden="true">${picked?icon('check',13):''}</i></span>
+            <span class="design-thumb-space" aria-hidden="true"></span><span class="design-foot"><span><b>${h(label)}</b><small>${h(d.style)}</small></span><i aria-hidden="true">${picked?icon('check',13):''}</i></span>
           </button>
           <span class="design-thumb" inert aria-hidden="true" data-candidate-thumb="${d.id}"></span>
         </div>`;
@@ -895,7 +895,7 @@
             await storage.save(p);
             continue;
           }
-          if(stage===2){
+          if(stage===2&&!guided){
             const hint=/어두운|다크|개발|테크/.test(p.brief)?3:/차분|일기|기록|책/.test(p.brief)?1:/강렬|스포츠|운동/.test(p.brief)?2:0;
             p.designIndex=(E.designs(p,0)[p.recommendations?.designSlot]||E.designs(p,0)[hint]).id;
           }

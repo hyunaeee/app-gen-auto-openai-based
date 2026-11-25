@@ -12,7 +12,7 @@ function fixtures() {
   const spec = {name:'독서실',audience:'학생',description:'독서 기록',features:['도서 추가'],screens:['목록']};
   const html = text => '<!doctype html><html lang="ko"><head><title>독서실</title><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><p>'+text+'</p></body></html>';
   const seed = createProject('독서실 기록 앱',fixtureMode==='auto'?'auto':'guided','web');
-  Object.assign(seed,{id,name:spec.name,planned:true,stage:['auto','select'].includes(fixtureMode)?3:5,generatedSpec:spec,generatedQuestions:[],
+  Object.assign(seed,{id,name:spec.name,planned:true,designIndex:0,stage:['auto','select'].includes(fixtureMode)?3:5,generatedSpec:spec,generatedQuestions:[],
     answers:{},log:[],wireLayout:0,generatedHtml:html('기존 최종본'),prototypeHtml:html('기존 초안')});
   if(fixtureMode==='select'){
     delete seed.designIndex;
@@ -152,7 +152,16 @@ function fixtures() {
     }
     const active=await setup('select'), activePage=active.page;
     const checked=page=>page.locator('.design-grid [role=radio][aria-checked=true]');
-    assert.equal(await checked(activePage).getAttribute('data-index'),'0');
+    const firstChoice=activePage.getByRole('radiogroup',{name:'디자인 후보'}).getByRole('radio').first();
+    assert.equal(await firstChoice.getAttribute('aria-checked'),'true');
+    assert.match(await firstChoice.innerText(),/플로우/);
+    assert.equal(await checked(activePage).getAttribute('data-index'),'4');
+    await activePage.locator('#project-board .board-frame:visible iframe').contentFrame().locator('[data-mo-composition="focus"]').waitFor();
+    await activePage.getByRole('button',{name:'다른 5개 보기'}).click();
+    assert.match(await firstChoice.innerText(),/플로우/);
+    assert.equal(await firstChoice.getAttribute('data-index'),'8');
+    assert.equal(await checked(activePage).count(),0);
+    await activePage.getByRole('button',{name:'선택한 후보 보기'}).click();
     await activePage.setViewportSize({width:1440,height:960});
     const layouts=['grid','editorial','index','sidebar','focus'];
     const selectedPreview=activePage.locator('#project-board .board-frame:visible iframe').contentFrame();
