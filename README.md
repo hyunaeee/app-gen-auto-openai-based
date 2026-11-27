@@ -20,7 +20,7 @@
 | --- | --- | --- |
 | ![동네책방 플로우 후보. 가운데 정렬한 제목 아래에 첫 메뉴가 강조되어 있다.](docs/images/bookshop-design-first.png) | ![동네책방 스튜디오 후보. 짙은 제목 영역 아래로 메뉴 카드가 이어진다.](docs/images/bookshop-design-second.png) | ![동네책방 완성 앱. 휴대폰 미리보기 안에서 서점 사진과 목록을 누를 수 있다.](docs/images/bookshop-app-emulator.png) |
 
-기능 초안이나 완성본이 저장돼 있으면 **화면 보드 → 앱 실행**에서 실제 앱을 조작할 수 있습니다. **크게 보기**를 눌러도 보던 화면이 이어집니다. iOS·Android 프로젝트는 와이어프레임부터 최종 미리보기까지 휴대폰 모양의 에뮬레이터 안에서 눌러 보고 스크롤합니다. 웹 프로젝트는 브라우저 너비에 맞춰 열립니다. [동네책방 완성 앱 실행하기](https://me-owner.vercel.app/samples/design-methods/demo.html?app=f)
+기능 초안이나 완성본이 저장돼 있으면 **화면 보드 → 앱 실행**에서 실제 앱을 조작할 수 있습니다. **크게 보기**를 눌러도 보던 화면이 이어집니다. iOS·Android 프로젝트는 와이어프레임부터 최종 미리보기까지 휴대폰 모양의 에뮬레이터 안에서 눌러 보고 스크롤합니다. iOS는 iPhone 14 Pro, Android는 Pixel 6 Pro 프레임으로 열리며 창 크기에 맞춰 기기 전체가 보이도록 줄어듭니다. 프레임은 Devices.css(MIT)를 사용합니다. 웹 프로젝트는 브라우저 너비에 맞춰 열립니다. [동네책방 완성 앱 실행하기](https://me-owner.vercel.app/samples/design-methods/demo.html?app=f)
 
 <details>
 <summary>아이디어에서 앱이 만들어지기까지</summary>
@@ -143,7 +143,7 @@ Nano Banana Pro를 쓰려면 Windows 또는 Mac에 Higgsfield CLI를 설치한 �
 
 ### 개발 테스트
 
-저장소 루트에서 `npm test`를 실행합니다. Node 테스트는 임시 설치 및 모의 모델·이미지 응답으로 인증, 브리지 작업, 생성·수정, 감독 판정, 지도, 저장·삭제를 검사합니다. 일반 테스트에는 OpenAI API 키나 유료 생성 호출이 필요 없습니다. 실제 브라우저 흐름은 Playwright와 테스트에 지정한 브라우저를 준비하고 로컬 화면과 실행기를 켠 뒤 `node tests/browser-flow.cjs`로 확인합니다. 툴별 실행 조건은 해당 테스트 파일 상단에 있습니다.
+저장소 루트에서 `npm test`를 실행합니다. Node 테스트는 임시 설치 및 모의 모델·이미지 응답으로 인증, 브리지 작업, 생성·수정, 감독 판정, 지도, 저장·삭제를 검사합니다. 일반 테스트에는 OpenAI API 키나 유료 생성 호출이 필요 없습니다. 브라우저 시나리오는 `npm ci`로 Playwright를 설치한 뒤 `npm run test:browser`로 실행합니다. Microsoft Edge가 설치된 컴퓨터에서 `tests/*.cjs` 18종을 차례로 열어 결과를 한 줄씩 보여 줍니다. `npm run test:browser -- board`처럼 파일 이름 일부를 붙이면 해당 시나리오만 실행합니다. 로컬 화면과 실행기를 켜야 하는 `node tests/browser-flow.cjs`는 따로 실행합니다. 실행 조건은 해당 테스트 파일 상단에 있습니다.
 
 ## 소유자 경계와 저장
 

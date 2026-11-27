@@ -554,17 +554,45 @@
     return frames.map(frame=>frameWithImage(frame,asset,titles[0]));
   }
 
+  // Devices.css frames have fixed pixel sizes. The app keeps the phone's real viewport and the whole device is scaled to fit.
+  const deviceModels={ios:['device-iphone-14-pro',428,868,390,782],android:['device-google-pixel-6-pro',404,862,376,780]};
+  function deviceModel(target){
+    const [name,width,height,screenWidth,screenHeight]=deviceModels[target==='android'?'android':'ios'];
+    return {name,width,height,screenWidth,screenHeight};
+  }
+  function deviceShell(target,fit=true){
+    const model=deviceModel(target),shell=document.createElement('div');
+    shell.className='board-runtime-device';
+    shell.innerHTML='<div class="device '+model.name+'"><div class="device-frame"><div class="device-screen board-runtime-screen"></div></div>'+
+      ['stripe','header','sensors','btns','power','home'].map(part=>'<div class="device-'+part+'" aria-hidden="true"></div>').join('')+'</div>';
+    const device=shell.firstElementChild,screen=shell.querySelector('.device-screen');
+    if(fit){
+      const apply=()=>{
+        if(!shell.isConnected){if(shell.dataset.mounted){removeEventListener('resize',apply);observer.disconnect();}return;}
+        shell.dataset.mounted='1';
+        if(!shell.clientWidth)return;
+        const room=shell.closest('dialog:modal')?innerHeight*.94-120:Math.max(320,innerHeight*.74);
+        const factor=Math.min(1,shell.clientWidth/model.width,room/model.height);
+        // A transform keeps pointer coordinates exact. The shell reserves the scaled size.
+        Object.assign(device.style,{transformOrigin:'top left',transform:'scale('+factor.toFixed(3)+')',marginLeft:Math.max(0,(shell.clientWidth-model.width*factor)/2)+'px'});
+        shell.style.height=Math.ceil(model.height*factor)+'px';
+      };
+      const observer=new ResizeObserver(apply);
+      observer.observe(shell);addEventListener('resize',apply);
+    }
+    return {shell,screen,model};
+  }
+
   function createFullPreview(host, titleId, render=(preview,frame)=>showFrame(preview,frame.html,frame.fontId),device=false) {
     const dialog=document.createElement('dialog');
     dialog.className='board-full mo-preview-dialog';
     dialog.setAttribute('aria-labelledby',titleId);
     dialog.innerHTML='<div class="board-full-bar"><div><strong></strong><small></small></div><button type="button" class="quiet" data-close>닫기</button></div><div class="board-full-view"><div><iframe referrerpolicy="no-referrer" sandbox></iframe></div></div>';
-    const title=dialog.querySelector('strong'), preview=dialog.querySelector('iframe'), wrap=preview.parentElement;
+    const title=dialog.querySelector('strong'), preview=dialog.querySelector('iframe'), wrap=preview.parentElement, view=wrap.parentElement;
     if(device){
       dialog.classList.add('board-device-dialog');
-      wrap.className='board-runtime-device';
-      const screen=document.createElement('div');screen.className='board-runtime-screen';
-      wrap.append(screen);screen.append(preview);
+      const {shell,screen}=deviceShell(device);
+      wrap.replaceWith(shell);screen.append(preview);
     }
     title.id=titleId;
     dialog.querySelector('[data-close]').onclick=()=>dialog.close();
@@ -582,7 +610,7 @@
       if(device)return;
       resize?.disconnect();
       function sizeFull(){
-        const rect=wrap.parentElement.getBoundingClientRect();
+        const rect=view.getBoundingClientRect();
         if(!rect.width)return;
         const factor=Math.min(1,rect.width/width);
         Object.assign(preview.style,{width:width+'px',height:Math.max(height,Math.floor(rect.height/factor))+'px',transform:'scale('+factor+')'});
@@ -592,7 +620,7 @@
       resize=new ResizeObserver(()=>{
         if(dialog.isConnected)sizeFull();else resize.disconnect();
       });
-      resize.observe(wrap.parentElement);
+      resize.observe(view);
     };
     open.isOpen=()=>dialog.open;
     open.dispose=()=>{if(dialog.open)dialog.close();cleanup();dialog.remove();};
@@ -978,8 +1006,9 @@
       showWire(preview,{...frame,html:previewSource(frame)},index);
       const surface=element.querySelector('.board-surface');
       if(phone){
-        const device=document.createElement('div');device.className='board-runtime-device';
-        surface.before(device);device.append(surface);surface.classList.add('board-runtime-screen');
+        // The board scales its whole sheet, so this frame keeps its natural size.
+        const {shell,screen}=deviceShell(project.target,false);
+        surface.before(shell);surface.classList.add('device-screen','board-runtime-screen');screen.replaceWith(surface);
       }
       surface.append(preview);
       sheet.append(element);
@@ -998,22 +1027,25 @@
       if(single && !state.sizeChosen && project.target==='web' && available)state.size=available<490?'mobile':'desktop';
       if(phone)state.size='mobile';
       const mobile = state.size === 'mobile';
-      width = phone?Math.max(180,Math.min(390,available-48)):mobile?390:single&&wireframe?Math.min(960,Math.max(640,available-32)):1280;
-      height = phone?Math.max(230,Math.min(Math.round(width*2),viewport.clientHeight-100)):mobile?844:single&&wireframe?610:800;
+      const model=phone&&deviceModel(project.target);
+      width = phone?model.screenWidth:mobile?390:single&&wireframe?Math.min(960,Math.max(640,available-32)):1280;
+      height = phone?model.screenHeight:mobile?844:single&&wireframe?610:800;
       const preferredCols = mobile ? (available >= 640 ? 3 : available >= 300 ? 2 : 1) : (available >= 560 ? 2 : 1);
       const defaultCols = Math.min(preferredCols,frames.length || 1);
-      thumb = single?Math.max(90,Math.min(width,available-32)):Math.min(mobile ? 180 : 352, Math.max(90, Math.floor((available - 16)/defaultCols) - 32));
+      thumb = phone?width:single?Math.max(90,Math.min(width,available-32)):Math.min(mobile ? 180 : 352, Math.max(90, Math.floor((available - 16)/defaultCols) - 32));
       cols = single?1:columnOverride || defaultCols;
       gapX = thumb + 32; gapY = Math.ceil(height * thumb / width) + 72;
-      sheetW = single?thumb+(phone?48:32):16+cols*gapX; sheetH = single?gapY+(phone?28:8):16 + Math.ceil(frames.length / cols) * gapY;
+      sheetW = phone?model.width+32:single?thumb+32:16+cols*gapX; sheetH = phone?model.height+72:single?gapY+8:16 + Math.ceil(frames.length / cols) * gapY;
       slots.forEach(({element, preview}, i) => {
         element.style.left = (single?16:24+i%cols*gapX)+'px'; element.style.top = (single?12:20+Math.floor(i/cols)*gapY)+'px';
-        element.style.width = thumb+(phone?16:0) + 'px';
-        element.querySelector('.board-surface').style.height = (height * thumb / width) + 'px';
+        element.style.width = (phone?model.width:thumb) + 'px';
+        if(!phone)element.querySelector('.board-surface').style.height = (height * thumb / width) + 'px';
         Object.assign(preview.style,{width:width+'px',height:height+'px', transform:'scale(' + thumb / width + ')'});
       });
       sheet.style.width = sheetW + 'px'; sheet.style.height = sheetH + 'px';
       for (const b of host.querySelectorAll('[data-size]')) b.setAttribute('aria-pressed',String(b.dataset.size === state.size));
+      // A full-size phone rarely fits the board. Start with the whole device visible until the user zooms.
+      if(phone&&!state.zoomChosen&&available)state.zoom=Math.min(1,(available-2)/sheetW,Math.max(.62,(viewport.clientHeight-2)/sheetH));
       zoom(state.zoom);
     }
     function select(index, center, routeStep) {
@@ -1066,7 +1098,7 @@
     openFull=createFullPreview(host,'board-full-title',(preview,frame)=>{
       showWire(preview,frame,state.index);
       if(paint&&steps[state.routeStep]?.screen===frame.title)preview.tabIndex=0;
-    },phone);
+    },phone&&project.target);
     function showSelectedFull(){
       const frame=frames[state.index];
       openFull({...frame,html:previewSource(frame)},width,height);
@@ -1095,6 +1127,7 @@
       if (b.dataset.frame !== undefined) select(Number(b.dataset.frame),false);
       if (b.dataset.zoom === 'fit') fit();
       if (['in','out'].includes(b.dataset.zoom)) {
+        state.zoomChosen=true;
         const before = state.zoom, x = viewport.scrollLeft + viewport.clientWidth/2, y = viewport.scrollTop + viewport.clientHeight/2;
         zoom(before * (b.dataset.zoom === 'in' ? 1.25 : .8));
         viewport.scrollTo(x*state.zoom/before - viewport.clientWidth/2,y*state.zoom/before - viewport.clientHeight/2);
@@ -1145,8 +1178,10 @@
       if(panel.childElementCount)return;
       if(key==='app'){
         const phone=['ios','android'].includes(project.target);
-        panel.innerHTML='<dialog open class="board-runtime-player" aria-label="'+ui('앱 실행','Run app')+'"><div class="board-run-tools"><span></span><button type="button" data-expand-app></button></div><div class="board-run-canvas"><div class="'+(phone?'board-runtime-device':'board-runtime-web')+'"><div class="board-runtime-screen"></div></div></div></dialog>';
-        const player=panel.querySelector('dialog'),expand=player.querySelector('[data-expand-app]');
+        panel.innerHTML='<dialog open class="board-runtime-player" aria-label="'+ui('앱 실행','Run app')+'"><div class="board-run-tools"><span></span><button type="button" data-expand-app></button></div><div class="board-run-canvas"></div></dialog>';
+        const player=panel.querySelector('dialog'),expand=player.querySelector('[data-expand-app]'),stage=player.querySelector('.board-run-canvas');
+        if(phone)stage.append(deviceShell(project.target).shell);
+        else stage.innerHTML='<div class="board-runtime-web"><div class="board-runtime-screen"></div></div>';
         player.querySelector('.board-run-tools span').textContent=phone?(project.target==='ios'?'iOS':'Android')+' · '+ui('앱 미리보기','App preview'):ui('웹 미리보기','Web preview');
         const expandText=()=>{const large=player.matches(':modal');expand.setAttribute('aria-expanded',String(large));expand.textContent=large?ui('닫기','Close'):ui('크게 보기','Expand');};
         const collapse=()=>{player.close();player.setAttribute('open','');expandText();expand.focus({preventScroll:true});};
@@ -1162,5 +1197,5 @@
     return ()=>{releaseFigma?.();for(const release of releases)release();host.replaceChildren();};
   }
 
-  window.OfficeBoard = Object.freeze({mount,coverFor,mountCovers,mountCandidates});
+  window.OfficeBoard = Object.freeze({mount,coverFor,mountCovers,mountCandidates,deviceShell});
 })();

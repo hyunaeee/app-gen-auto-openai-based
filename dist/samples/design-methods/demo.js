@@ -11,6 +11,16 @@
   const id=new URLSearchParams(location.search).get('app');
   const frame=document.getElementById('app'),notice=document.getElementById('notice');
   if(!Object.hasOwn(variants,id)){frame.closest('.board-runtime-device').remove();notice.textContent='비교 페이지에서 실행할 앱을 선택해 주세요.';return;}
+  // The iPhone frame is 428 × 868px. Keep the app's 390px viewport and scale the whole device to the page.
+  const shell=frame.closest('.board-runtime-device'),device=shell.firstElementChild;
+  const fitDevice=()=>{
+    // Leave the whole phone on screen below the page heading whenever the window allows it.
+    const room=innerHeight-(shell.getBoundingClientRect().top+scrollY)-16;
+    const factor=Math.min(1,shell.clientWidth/428,Math.max(480,room)/868);
+    Object.assign(device.style,{transformOrigin:'top left',transform:'scale('+factor.toFixed(3)+')',marginLeft:Math.max(0,(shell.clientWidth-428*factor)/2)+'px'});
+    shell.style.height=Math.ceil(868*factor)+'px';
+  };
+  fitDevice();addEventListener('resize',fitDevice);
   const [name,shelfKey]=variants[id],source='app-'+id+'.txt';
   const title='동네책방 '+id.toUpperCase()+' · '+name;
   document.getElementById('title').textContent=frame.title=title;

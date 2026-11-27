@@ -88,7 +88,8 @@ async function selectCandidate(page,host){
   await host.locator('[data-board-panel="screens"] .board-frame.wire-live:visible .board-caption').filter({hasText:'공연 상세'}).waitFor();
 }
 async function run(){
-  const browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'msedge',headless:true});
+  // The scaled phone frame holds a sandboxed app. Keep that frame in-process so Playwright's click coordinates stay exact.
+  const browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL||'msedge',headless:true,args:['--disable-features=IsolateSandboxedIframes']});
   try{
     const page=await browser.newPage(),errors=[];page.setDefaultTimeout(6000);page.on('pageerror',e=>errors.push(e.message));
     const html=(await fs.readFile(path.join(root,'views/studio.html'),'utf8')).replace('<script defer src="/studio.js">','<script defer src="/qa-account.js"></script><script defer src="/studio.js">');

@@ -53,6 +53,7 @@ async function run(){
     for(const width of [360,1280]){
       await page.setViewportSize({width,height:820});
       await openGuide.focus();await page.keyboard.press('Enter');
+      await guide.locator('img').scrollIntoViewIfNeeded();
       await guide.locator('img').evaluate(img=>img.decode());
       const poster=lang=>'/assets/workflow-crew-'+lang+(width<=700?'-mobile':'')+'.webp';
       assert.equal(await guide.locator('img').evaluate(img=>new URL(img.currentSrc).pathname),poster('ko'));
@@ -64,6 +65,7 @@ async function run(){
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
       await canvas.focus();await canvas.evaluate(el=>{el.scrollTop=130;el.scrollLeft=50;});
       await page.evaluate(()=>window.drawWorkflow('','en'));
+      await guide.locator('img').scrollIntoViewIfNeeded();
       await guide.locator('img').evaluate(img=>img.decode());
       assert.equal(await guide.locator('img').evaluate(img=>new URL(img.currentSrc).pathname),poster('en'));
       assert.equal(await guide.locator('a[target="_blank"]:visible').getAttribute('href'),poster('en'));

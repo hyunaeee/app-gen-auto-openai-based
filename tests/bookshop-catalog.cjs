@@ -102,7 +102,9 @@ async function checkCatalog(page, snap) {
 }
 
 (async()=>{
-  const browser=await chromium.launch({channel:'msedge'});
+  // Playwright cannot place clicks inside an out-of-process frame that sits in a scaled phone frame.
+  // Keep the sandboxed app in the page's process so each click lands where a person would click.
+  const browser=await chromium.launch({channel:'msedge',args:['--disable-features=IsolateSandboxedIframes']});
   try {
     const ctx=await browser.newContext({viewport:{width:390,height:844},locale:'ko-KR',reducedMotion:'reduce',deviceScaleFactor:1});
     const errors=[];ctx.on('page',page=>page.on('pageerror',e=>errors.push(e.message)));

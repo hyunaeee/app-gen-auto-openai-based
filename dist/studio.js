@@ -693,9 +693,15 @@
       slot.textContent=t('제작을 마치면 여기에서 앱을 열어볼 수 있습니다.','Your app will appear here after the build.');
       return;
     }
+    if(p.target!=='web'){
+      const {shell,screen}=window.OfficeBoard.deviceShell(p.target);
+      slot.replaceChildren(shell);
+      mountArtifactFrame(screen,preview);
+      return;
+    }
     const screen=document.createElement('div');
     screen.className='board-runtime-screen';
-    slot.classList.add(p.target==='web'?'board-runtime-web':'board-runtime-device');
+    slot.classList.add('board-runtime-web');
     slot.replaceChildren(screen);
     mountArtifactFrame(screen,preview);
   }
