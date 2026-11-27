@@ -12,7 +12,7 @@ async function main() {
     const source = await readFile(path.join(__dirname,'../dist/personal-image-connect.js'),'utf8');
     const authorize = new URL('https://clerk.higgsfield.ai/oauth/authorize');
     authorize.search = new URLSearchParams({client_id:'fixture-client',response_type:'code',state:'fixture-state',
-      code_challenge:'fixture-public-challenge',code_challenge_method:'S256',redirect_uri:'http://localhost:49201/callback'});
+      code_challenge:'fixture-public-challenge',code_challenge_method:'S256',redirect_uri:'http://localhost:8766/callback'});
     const opened = [], errors = [];
     await context.route('**/*',async route=>{
       const url=route.request().url();
@@ -27,7 +27,7 @@ async function main() {
     await page.addInitScript(()=>{
       window.fixture={calls:0};
       window.OfficeConnection={
-        workspace:{subject:'fixture-owner',personalImageLoginVersion:1,personalOAuthLinkVersion:1,higgsfieldImageAvailable:false},
+        workspace:{subject:'fixture-owner',personalImageLoginVersion:1,personalOAuthLinkVersion:2,higgsfieldImageAvailable:false},
         connectPersonalImage(update,id){
           fixture.calls++;fixture.update=update;fixture.confirmedId=id;
           return new Promise((resolve,reject)=>{fixture.finish=resolve;fixture.fail=code=>reject(Object.assign(Error('Fixture connection interrupted'),{code}));});
@@ -43,6 +43,9 @@ async function main() {
     await page.evaluate(url=>fixture.update(url),bad.href);
     assert.equal(await authorizeLink.isVisible(),false,'Invalid callback must not show a clickable link');
     assert.equal(await authorizeLink.count(),0);
+    bad.searchParams.set('redirect_uri','http://localhost:49201/callback');
+    await page.evaluate(url=>fixture.update(url),bad.href);
+    assert.equal(await authorizeLink.count(),0,'The provider rejects arbitrary callback ports');
     await page.evaluate(url=>fixture.update(url),authorize.href);
     await authorizeLink.waitFor();
     assert.equal(await authorizeLink.getAttribute('href'),authorize.href);
@@ -70,6 +73,9 @@ async function main() {
     assert.equal(await page.evaluate(()=>fixture.confirmedId),personalId);
     await page.evaluate(()=>fixture.finish());await dialog.getByText('개인 공간이 연결됐습니다.',{exact:false}).waitFor();
     await dismiss.click();await dialog.waitFor({state:'detached'});
+    await start.click();await dialog.waitFor();
+    await page.evaluate(()=>fixture.fail('higgsfield_launcher_update'));
+    await dialog.getByRole('link',{name:/실행기 받기/}).waitFor();
     assert.deepEqual(errors,[]);
     console.log('Verified local sign-in fixture, guarded link, popup isolation, reopen, failure and retry.');
   } finally { await browser.close(); }

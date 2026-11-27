@@ -134,20 +134,30 @@ async function checkCatalog(page, snap) {
     assert.deepEqual(await visibleBooks(standalone.locator('#shelf-list')),[first]);
     assert.deepEqual(external,[]);
     // The public site hosts an opaque sandbox; its persisted value lives in the parent origin.
+    await demo.bringToFront();
+    const app=demo.frameLocator('#app');
+    async function reopenShelf(){
+      await demo.reload();
+      await demo.locator('#download:not([hidden])').waitFor();
+      await app.locator('[data-open-store]').first().waitFor();
+      const tab=app.locator('#tab-shelf');
+      await tab.scrollIntoViewIfNeeded();
+      await tab.click();
+    }
     await demo.evaluate(key=>localStorage.setItem(key,'saved'),parentKey);
-    await demo.reload();const app=demo.frameLocator('#app');
+    await reopenShelf();
     assert.equal(await demo.locator('#app').getAttribute('sandbox'),'allow-scripts');
-    await app.locator('#tab-shelf').click();assert.deepEqual(await visibleBooks(app.locator('#shelf-list')),[first]);
+    assert.deepEqual(await visibleBooks(app.locator('#shelf-list')),[first]);
     await app.locator('#tab-home').click();await app.locator('[data-open-store]').nth(1).click();
     await app.locator('[data-save-book="'+next.id+'"]').click();
     await demo.waitForFunction(([key,id])=>localStorage.getItem(key+'/'+id)==='saved',[parentKey,next.id]);
-    await demo.reload();await app.locator('#tab-shelf').click();
+    await reopenShelf();
     assert.equal((await visibleBooks(app.locator('#shelf-list'))).length,2);
     await app.locator('[data-remove-book="'+first.id+'"]').click();
     assert.deepEqual(await visibleBooks(app.locator('#shelf-list')),[next]);
     await app.locator('[data-remove-book="'+next.id+'"]').click();
     await checkEmpty(app);
-    await demo.reload();await app.locator('#tab-shelf').click();await checkEmpty(app);
+    await reopenShelf();await checkEmpty(app);
     await demo.goto(base+'index.html');
     for(const state of ['release','home','shelf','empty']){
       await demo.locator('label[for="asset-'+state+'"]').click();

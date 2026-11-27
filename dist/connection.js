@@ -8,6 +8,7 @@
     if(code==='launcher_unreachable')return t('실행기와 연결이 끊겼습니다. 이 컴퓨터에서 최신 나오너 실행기를 켜고 브라우저의 로컬 네트워크 접근을 허용한 뒤 다시 시도하세요.','The launcher is unreachable. Open the latest MO launcher on this computer, allow local network access in the browser, then retry.');
     if(code==='launcher_timeout')return t('실행기 응답을 기다리는 시간이 지났습니다. 실행기 창을 켜 둔 채 다시 시도하세요.','The launcher did not respond in time. Keep its window open and retry.');
     if(code==='job_missing')return t('실행기가 다시 시작되었거나 작업 보관 시간이 지났습니다. 현재 단계에서 다시 시도하세요.','The launcher restarted or the saved job expired. Retry the current stage.');
+    if(code==='higgsfield_callback_unavailable')return t('이 컴퓨터에서 Higgsfield 로그인 주소(8765, 8766)를 열 수 없습니다. 두 포트를 다른 프로그램이 쓰고 있다면 하나를 비우고 다시 연결해 주세요.','The launcher could not open a Higgsfield sign-in port (8765 or 8766). If other programs are using both ports, free either one and try again.');
   }
   function networkError(error,local){
     const code=local?(error.name==='TimeoutError'?'launcher_timeout':'launcher_unreachable'):'studio_unreachable';
@@ -70,7 +71,7 @@
     current.visualAssetsVersion=data.visualAssetsVersion===1?1:0;
     current.sampleDataVersion=data.sampleDataVersion===1?1:0;
     current.personalImageLoginVersion=data.personalImageLoginVersion===1?1:0;
-    current.personalOAuthLinkVersion=data.personalOAuthLinkVersion===1?1:0;
+    current.personalOAuthLinkVersion=Number.isSafeInteger(data.personalOAuthLinkVersion)?data.personalOAuthLinkVersion:0;
     current.higgsfieldImageAvailable=current.uiMockProviderVersion===1&&data.higgsfieldImageAvailable===true;
     if(changed)accountChanged();
     sessions?.postMessage({type:'login',subject});
@@ -152,8 +153,14 @@
   }
   window.OfficeConnection={ensure,api,connectionMessage,
     async connectPersonalImage(showProgress,workspaceId){
-      const session=await ensure(),subject=session.subject;
-      if(!session.personalImageLoginVersion)throw Error(t('최신 실행기로 다시 연결해 주세요.','Reconnect with the latest launcher.'));
+      let session=await ensure();
+      const subject=session.subject;
+      if(session.personalOAuthLinkVersion<2)session=await ensure(true);
+      if(session.subject!==subject)throw switched();
+      if(!session.personalImageLoginVersion||session.personalOAuthLinkVersion<2){
+        const message=t('최신 나오너 실행기를 받아 압축을 풀고, 기존 실행기를 닫은 뒤 새 실행기를 열어 주세요.','Download and unzip the latest MO launcher, close the previous launcher, then open the new one.');
+        throw Object.assign(new Error(message),{code:'higgsfield_launcher_update'});
+      }
       let result=await post('personal-image-login',workspaceId?{action:'confirm',workspaceId}:{action:'start'},35000,false,subject);
       while(result.state==='pending'){
         showProgress?.(result.authorizeUrl);

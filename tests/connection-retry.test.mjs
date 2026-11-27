@@ -12,7 +12,7 @@ test('personal image sign-in polls one authorization then refreshes provider ava
   const url='https://higgsfield.ai/oauth/authorize?code_challenge=fixture';
   const fetch=async(target,options={})=>{
     if(target==='/api/session')return Response.json(options.method==='POST'?{subject:'owner'}:{nonce:'nonce'});
-    if(new URL(target).pathname==='/connect')return Response.json({token:'t',assertion:'s',personalImageLoginVersion:1,uiMockProviderVersion:1,higgsfieldImageAvailable:connected});
+    if(new URL(target).pathname==='/connect')return Response.json({token:'t',assertion:'s',personalImageLoginVersion:1,personalOAuthLinkVersion:2,uiMockProviderVersion:1,higgsfieldImageAvailable:connected});
     assert.equal(new URL(target).pathname,'/api/personal-image-login');
     const {action}=JSON.parse(options.body);actions.push(action);
     if(action==='start')return Response.json({state:'pending',authorizeUrl:url});
@@ -25,6 +25,24 @@ test('personal image sign-in polls one authorization then refreshes provider ava
   await connection.connectPersonalImage(value=>links.push(value));
   assert.deepEqual(actions,['start','status']);assert.deepEqual(links,[url]);
   assert.ok(events.includes('mo-image-account-connected'));assert.equal(connection.workspace.higgsfieldImageAvailable,true);
+});
+
+test('old launchers cannot start a conflicting login and a retry detects the updated launcher',async()=>{
+  let version=1,attempts=0;
+  const fetch=async(target,options={})=>{
+    if(target==='/api/session')return Response.json(options.method==='POST'?{subject:'owner'}:{nonce:'nonce'});
+    if(new URL(target).pathname==='/connect')return Response.json({token:'t',assertion:'s',personalImageLoginVersion:1,personalOAuthLinkVersion:version,uiMockProviderVersion:1,higgsfieldImageAvailable:attempts>0});
+    assert.equal(new URL(target).pathname,'/api/personal-image-login');
+    attempts++;
+    return Response.json({state:'connected'});
+  };
+  const window={dispatchEvent(){}};
+  vm.runInNewContext(script,{window,fetch,URL,Event,AbortSignal});
+  await assert.rejects(window.OfficeConnection.connectPersonalImage(),{code:'higgsfield_launcher_update'});
+  assert.equal(attempts,0);
+  version=2;
+  await window.OfficeConnection.connectPersonalImage();
+  assert.equal(attempts,1);
 });
 
 test('launcher capabilities reach the workspace and a specialist attaches to its persisted operation',async()=>{

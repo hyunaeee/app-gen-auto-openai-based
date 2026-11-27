@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {generatePersonalMock,higgsfieldImageAvailable,loginUrlFromCli} from '../bridge/higgsfield-image.mjs';
+import {availableLoginPort,generatePersonalMock,higgsfieldImageAvailable,loginUrlFromCli,loopbackHasListener} from '../bridge/higgsfield-image.mjs';
 import {mkdtemp,mkdir,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {createServer} from 'node:net';
 import {pathToFileURL} from 'node:url';
 import {designImage} from '../bridge/design-image.mjs';
 
@@ -17,7 +18,7 @@ function publicLoginUrl(){
   const url=new URL('https://clerk.higgsfield.ai/oauth/authorize');
   url.search=new URLSearchParams({
     response_type:'code',client_id:'fixture-client',code_challenge_method:'S256',
-    code_challenge:'fixture-public-challenge',state:'fixture-state',redirect_uri:'http://127.0.0.1:49152/callback'
+    code_challenge:'fixture-public-challenge',state:'fixture-state',redirect_uri:'http://localhost:8765/callback'
   });
   return url;
 }
@@ -31,6 +32,8 @@ test('the CLI reader extracts only the public authorization URL from output or i
   const output='Opening the browser to sign in.\r\n'+pathToFileURL(page).href+'\r\nWaiting for authorization.';
   await writeFile(page,'<!doctype html><a href="'+expected.replaceAll('&','&amp;')+'">Sign in</a>');
   assert.equal(await loginUrlFromCli(output,temp),expected);
+  assert.equal(await loginUrlFromCli(output,temp,8765),expected);
+  assert.equal(await loginUrlFromCli(output,temp,8766),undefined);
   assert.equal(await loginUrlFromCli('Official authorization URL:\n'+expected+'\nWaiting for callback.',temp),expected);
   assert.equal(await loginUrlFromCli(output,join(temp,'another-directory')),undefined);
   await mkdir(join(temp,'unrelated'));
@@ -52,18 +55,100 @@ test('authorization links require the Clerk endpoint, a public PKCE challenge an
     u=>u.searchParams.set('access_token','fixture'),
     u=>u.searchParams.set('code_verifier','fixture'),
     u=>u.searchParams.set('redirect_uri','https://example.invalid/callback'),
-    u=>u.searchParams.set('redirect_uri','http://localhost:49152/other-path'),
-    u=>u.searchParams.set('redirect_uri','http://localhost:49152/callback?scope=other'),
+    u=>u.searchParams.set('redirect_uri','http://localhost:8765/other-path'),
+    u=>u.searchParams.set('redirect_uri','http://localhost:8765/other/../callback'),
+    u=>u.searchParams.set('redirect_uri','http://localhost:8765/callback?scope=other'),
+    u=>u.searchParams.set('redirect_uri','http://localhost:49152/callback'),
+    u=>u.searchParams.set('redirect_uri','http://127.0.0.1:8765/callback'),
+    u=>u.searchParams.set('redirect_uri','http://[::1]:8765/callback'),
     u=>u.searchParams.set('redirect_uri','http://localhost/callback')
   ];
   for(const change of invalid){
     const url=publicLoginUrl();change(url);
     assert.equal(await loginUrlFromCli(url.href),undefined);
   }
-  for(const host of ['localhost','[::1]']){
-    const url=publicLoginUrl();url.searchParams.set('redirect_uri','http://'+host+':49152/callback');
-    assert.equal(await loginUrlFromCli(url.href),url.href);
+  for(const port of [8765,8766]){
+    const url=publicLoginUrl();url.searchParams.set('redirect_uri','http://localhost:'+port+'/callback');
+    assert.equal(await loginUrlFromCli(url.href,undefined,port),url.href);
   }
+});
+
+function listenForTest(host,port){
+  const server=createServer();
+  return new Promise((resolve,reject)=>{
+    server.once('error',reject);
+    server.listen({host,port,exclusive:true,ipv6Only:host.includes(':')},()=>resolve(server));
+  });
+}
+const closeProbe=server=>new Promise(done=>server.close(done));
+const noIpv6=['EAFNOSUPPORT','EPROTONOSUPPORT','EADDRNOTAVAIL'];
+
+test('the two registered ports are considered in order; both families must be checked',async()=>{
+  for(const occupied of [[],['127.0.0.1'],['::1']]){
+    const connected=[],bound=[],closed=[];
+    const port=await availableLoginPort({
+      hasListener:async(host,port)=>{connected.push([host,port]);return port===8765&&occupied.includes(host);},
+      bind:async(host,port)=>{bound.push([host,port]);return {close(done){closed.push([host,port]);done();}};}
+    });
+    const expected=occupied.length?8766:8765;
+    assert.equal(port,expected);
+    assert.deepEqual(connected,(expected===8765?[8765]:[8765,8766]).flatMap(p=>[['127.0.0.1',p],['::1',p]]));
+    assert.deepEqual(bound,[['127.0.0.1',expected],['::1',expected]]);
+    assert.deepEqual(closed,bound);
+  }
+});
+
+test('actual TCP probes detect a wildcard listener and send it zero bytes',async t=>{
+  for(const [wildcard,local] of [['0.0.0.0','127.0.0.1'],['::','::1']]){
+    await t.test(wildcard,async t=>{
+      let occupied;
+      try{occupied=await listenForTest(wildcard,0);}
+      catch(error){if(local==='::1'&&noIpv6.includes(error.code)){t.skip('IPv6 loopback is unavailable');return;}throw error;}
+      const port=occupied.address().port;
+      t.after(()=>occupied.listening&&closeProbe(occupied));
+      let bytes=0;
+      const disconnected=new Promise(resolve=>occupied.once('connection',socket=>{
+        socket.on('data',data=>{bytes+=data.length;});
+        socket.once('close',resolve);
+      }));
+      assert.equal(await loopbackHasListener(local,port),true);
+      await disconnected;
+      assert.equal(bytes,0);
+      await closeProbe(occupied);
+      assert.equal(await loopbackHasListener(local,port),false);
+    });
+  }
+});
+
+test('two busy registered callbacks report the ports without trying any other port',async()=>{
+  const attempted=[];
+  await assert.rejects(availableLoginPort({
+    hasListener:async(host,port)=>{attempted.push([host,port]);return true;},
+    bind:()=>assert.fail('must not bind over an active listener')
+  }),error=>error.code==='higgsfield_callback_unavailable'&&/8765.*8766/.test(error.message));
+  assert.deepEqual(attempted,[['127.0.0.1',8765],['::1',8765],['127.0.0.1',8766],['::1',8766]]);
+});
+
+test('bind probes are released on conflicts and only a disabled IPv6 family may be skipped',async()=>{
+  for(const code of ['EADDRINUSE',...noIpv6]){
+    const probes=[],binds=[];
+    const port=await availableLoginPort({
+      hasListener:async()=>false,
+      bind:async(host,requested)=>{
+        binds.push([host,requested]);
+        if(host==='::1'&&requested===8765)throw Object.assign(Error('fixture'),{code});
+        // Exercise real socket cleanup without taking a real CLI login port.
+        const probe=await listenForTest('127.0.0.1',0);probes.push(probe);return probe;
+      }
+    });
+    assert.equal(port,code==='EADDRINUSE'?8766:8765);
+    assert.ok(probes.every(probe=>!probe.listening));
+    assert.deepEqual(binds.slice(0,2),[['127.0.0.1',8765],['::1',8765]]);
+  }
+  await assert.rejects(availableLoginPort({
+    hasListener:async()=>{throw Error('TCP connect failed');},
+    bind:()=>assert.fail('inconclusive connections cannot be selected')
+  }),{code:'higgsfield_callback_unavailable'});
 });
 
 function fixture(status='No workspace selected.',result={status:'completed',result_url:cdn}){

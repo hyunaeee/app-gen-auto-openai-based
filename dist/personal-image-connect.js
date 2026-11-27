@@ -3,11 +3,11 @@
   let current;
   function official(raw){
     try{
-      const url=new URL(raw),p=url.searchParams,callback=new URL(p.get('redirect_uri'));
+      const url=new URL(raw),p=url.searchParams,callbacks=p.getAll('redirect_uri');
       if(url.origin==='https://clerk.higgsfield.ai'&&url.pathname==='/oauth/authorize'&&!url.username&&!url.password&&!url.hash&&
         p.get('response_type')==='code'&&p.get('code_challenge_method')==='S256'&&p.get('code_challenge')&&p.get('state')&&p.get('client_id')&&
         ![...p.keys()].some(k=>/^(?:token|code|access_token|refresh_token|id_token|client_secret|code_verifier)$/i.test(k))&&
-        callback.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(callback.hostname)&&callback.port&&callback.pathname==='/callback'&&!callback.search&&!callback.hash&&!callback.username&&!callback.password)return url.href;
+        callbacks.length===1&&['http://localhost:8765/callback','http://localhost:8766/callback'].includes(callbacks[0]))return url.href;
     }catch{}
   }
   function open(button){
@@ -33,10 +33,6 @@
       const help=setTimeout(()=>{
         if(actions.childElementCount||current!==item)return;
         status.textContent=t('Higgsfield 로그인 창이 열렸다면 이 컴퓨터에서 승인을 마쳐 주세요.','If the Higgsfield window opened, finish signing in on this computer.');
-        if(!connection.workspace?.personalOAuthLinkVersion){
-          const mac=/Mac/i.test(navigator.platform);
-          link(t('로그인 창이 안 열리면 실행기 업데이트','Update launcher if the sign-in window is missing'),'/assets/naoner-'+(mac?'macos':'windows')+'.zip');
-        }
       },9000);
       try{
         await connection.connectPersonalImage(raw=>{
@@ -55,6 +51,10 @@
           form.append(label,submit);form.onsubmit=ev=>{ev.preventDefault();start(input.value.trim().toLowerCase());};actions.append(form);
         }else{
           if(e.code==='higgsfield_cli_missing')link(t('공식 CLI 설치 안내','Install the official CLI'),'https://github.com/higgsfield-ai/cli#quickstart');
+          if(e.code==='higgsfield_launcher_update'){
+            const mac=/Mac/i.test(navigator.platform);
+            link(mac?t('Mac 실행기 받기','Download Mac launcher'):t('Windows 실행기 받기','Download Windows launcher'),'/assets/naoner-'+(mac?'macos':'windows')+'.zip');
+          }
           const retry=document.createElement('button');retry.type='button';retry.textContent=t('다시 연결','Try again');retry.onclick=()=>start();actions.append(retry);
         }
       }finally{clearTimeout(help);item.pending=false;if(!dialog.open)dispose();}

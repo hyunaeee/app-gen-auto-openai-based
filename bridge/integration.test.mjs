@@ -57,6 +57,7 @@ test('owner enrollment, gate, signed challenge, origin-bound credentials and pri
   assert.equal(auth.stageSkillsVersion,1);
   assert.equal(auth.uiMockReferenceVersion,1);
   assert.equal(auth.personalImageLoginVersion,1);
+  assert.equal(auth.personalOAuthLinkVersion,2);
   assert.equal(auth.visualAssetsVersion,1);
   assert.equal((await post('/api/personal-image-login',{action:'start'})).status,401);
   assert.equal((await post('/api/specialist',{})).status,401);

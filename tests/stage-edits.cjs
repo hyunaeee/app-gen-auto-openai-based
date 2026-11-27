@@ -84,8 +84,9 @@ function fixtures() {
         const canvas=document.createElement('canvas');canvas.width=128;canvas.height=96;
         if(window.captureArtwork){
           const source=await (await fetch('/samples/design-methods/app-f.txt')).text();
-          const urls=[...new Set([...new DOMParser().parseFromString(source,'text/html').querySelectorAll('img[data-mo-asset]')].map(img=>img.src))];
-          const image=new Image();image.src=mock?'/samples/design-methods/pro-system.webp':urls[[0,1,2,0,0,1,2][Number(asset.slice(4))]];
+          const art=JSON.parse(new DOMParser().parseFromString(source,'text/html').getElementById('bookshop-art').textContent);
+          const keys=['corner','alley','empty','green','postcards','fern','wave'];
+          const image=new Image();image.src=mock?'/samples/design-methods/pro-system.webp':art[keys[Number(asset.slice(4))]];
           await image.decode();canvas.width=420;canvas.height=Math.round(420*image.height/image.width);canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
         }else canvas.getContext('2d').fillRect(1,1,48,48);
         return {stage:data.stage,assetId:asset,model:'nano_banana_pro',provider:'higgsfield',workspaceType:'private',dataUrl:canvas.toDataURL('image/png'),alt:data.asset?.alt||'첫 화면 시안'};

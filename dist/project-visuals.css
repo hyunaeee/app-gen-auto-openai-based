@@ -6,11 +6,15 @@
 .asset-studio li>div{flex:1;min-width:0;overflow-wrap:anywhere}
 .asset-studio li img{width:48px;height:48px;object-fit:contain;border-radius:5px}
 .asset-studio button{justify-self:start}.asset-studio li button{flex:none}
-.asset-studio label{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.asset-studio label{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:.875rem;line-height:1.5}
+.asset-studio label:has(select){display:grid;grid-template-columns:minmax(6rem,auto) minmax(0,1fr)}
+.asset-studio label:has(input[type=checkbox]){display:grid;grid-template-columns:1rem minmax(0,1fr);align-items:start}
+.asset-studio input[type=checkbox]{width:1rem;height:1rem;margin:.15em 0 0;accent-color:var(--key,#85dbc0)}
+.asset-studio [data-image-price]{margin-top:-6px}
 .asset-studio [data-visual-items]{border-top:1px solid var(--line,#3a3c3b);padding-top:8px}
 .asset-studio [data-visual-items] summary{cursor:pointer;padding:5px 0;font-size:.875rem}
 .asset-studio [data-visual-items]>button{margin:8px 6px 8px 0}
-.asset-studio select{max-width:100%}
+.asset-studio select{width:100%;max-width:100%}
 .hf-login{box-sizing:border-box;width:min(26rem,calc(100vw - 2rem));padding:1.4rem;color:#f1f3f2;background:#202222;border:1px solid #474b49;border-radius:14px}
 .hf-login::backdrop{background:#101212bd}.hf-login h2{margin:0 0 .65rem;font-size:1.1rem}.hf-login p{margin:.5rem 0 1rem;color:#ced3d1;line-height:1.55}
 .hf-login-actions{display:grid;gap:.55rem}.hf-login-actions a,.hf-login-actions button{width:fit-content;color:#9ce5cf;font-weight:600}

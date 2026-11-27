@@ -2,6 +2,7 @@ import {execFile} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import {existsSync} from 'node:fs';
 import {mkdir,readFile,realpath,stat,unlink,writeFile} from 'node:fs/promises';
+import {createConnection,createServer} from 'node:net';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {basename,delimiter,dirname,isAbsolute,join} from 'node:path';
@@ -17,6 +18,8 @@ const setup=()=>new StudioError(409,'higgsfield_login_needed','개인 실행기�
 const wrongScope=()=>new StudioError(409,'higgsfield_workspace_denied','개인 기본 워크스페이스를 확인할 수 없어 이미지 생성을 중지했습니다. 개인 실행기에서 Higgsfield를 다시 연결해 주세요.');
 const incomplete=()=>new StudioError(502,'higgsfield_image_failed','시안을 확인하지 못했습니다. 재생성하기 전에 Higgsfield 개인 작업 기록을 확인해 주세요.');
 const mediaLimit=8*1024*1024;
+const loginPorts=[8765,8766];
+const noIpv6=['EAFNOSUPPORT','EPROTONOSUPPORT','EADDRNOTAVAIL'];
 
 function executable(){
   const windows=process.platform==='win32';
@@ -29,24 +32,70 @@ function executable(){
   throw new StudioError(409,'higgsfield_cli_missing','이 컴퓨터에 공식 Higgsfield CLI를 설치한 뒤 개인 계정 연결을 다시 눌러 주세요.');
 }
 
-function authorizationUrl(raw){
+function bindLoopback(host,port){
+  const probe=createServer(socket=>socket.destroy());
+  return new Promise((resolve,reject)=>{
+    probe.once('error',reject);
+    probe.listen({host,port,exclusive:true,...(host==='::1'?{ipv6Only:true}:{})},()=>resolve(probe));
+  });
+}
+
+export function loopbackHasListener(host,port){
+  return new Promise((resolve,reject)=>{
+    const socket=createConnection({host,port});
+    // On Windows a wildcard listener may coexist with an address-specific
+    // bind. Check who actually receives connections without sending any data.
+    socket.once('connect',()=>{socket.destroy();resolve(true);});
+    socket.once('error',error=>{
+      socket.destroy();
+      if(error.code==='ECONNREFUSED'||(host==='::1'&&noIpv6.includes(error.code)))resolve(false);
+      else reject(error);
+    });
+    // An inconclusive connection must never be treated as a free port.
+    socket.setTimeout(4500,()=>{socket.destroy();resolve(true);});
+  });
+}
+
+export async function availableLoginPort({bind=bindLoopback,hasListener=loopbackHasListener}={}){
+  // Clerk accepts these localhost callbacks for the official CLI client.
+  for(const port of loginPorts){
+    let ipv4,ipv6;
+    try{
+      const listeners=await Promise.all(['127.0.0.1','::1'].map(host=>hasListener(host,port)));
+      if(listeners.some(Boolean))continue;
+      ipv4=await bind('127.0.0.1',port);
+      try{ipv6=await bind('::1',port);}
+      catch(error){if(!noIpv6.includes(error.code))throw error;}
+      return port;
+    }catch{
+      // If either loopback cannot be checked, try the next registered port.
+    }finally{
+      // Release both probes before starting the CLI. It owns the OAuth callback.
+      await Promise.all([ipv4,ipv6].filter(Boolean).map(server=>new Promise(done=>server.close(done))));
+    }
+  }
+  throw new StudioError(409,'higgsfield_callback_unavailable','Higgsfield 로그인에 필요한 포트(8765, 8766)를 열 수 없습니다. 해당 포트를 사용하는 프로그램을 닫고 다시 연결해 주세요.');
+}
+
+function authorizationUrl(raw,expectedPort){
   try{
     const u=new URL(raw.replaceAll('&amp;','&'));
     if(u.origin!=='https://clerk.higgsfield.ai'||u.pathname!=='/oauth/authorize'||u.username||u.password||u.hash)return;
     const p=u.searchParams;
     if(p.get('response_type')!=='code'||p.get('code_challenge_method')!=='S256'||!p.get('state')||!p.get('code_challenge')||!p.get('client_id'))return;
     if([...p.keys()].some(k=>/^(?:code|token|access_token|refresh_token|id_token|client_secret|code_verifier)$/i.test(k)))return;
-    const callback=new URL(p.get('redirect_uri'));
-    if(callback.protocol!=='http:'||!['localhost','127.0.0.1','[::1]'].includes(callback.hostname)||!callback.port||callback.pathname!=='/callback'||callback.username||callback.password||callback.search||callback.hash)return;
+    if(p.getAll('redirect_uri').length!==1)return;
+    const redirect=p.get('redirect_uri');
+    if(!loginPorts.some(port=>(expectedPort===undefined||port===expectedPort)&&redirect==='http://localhost:'+port+'/callback'))return;
     return u.href;
   }catch{}
 }
 
 // CLI v1.2.2 prints a link to a temporary local HTML redirect. The studio
 // needs its public PKCE authorization URL. Never send the file or its path.
-export async function loginUrlFromCli(output,temp=tmpdir()){
+export async function loginUrlFromCli(output,temp=tmpdir(),expectedPort){
   for(const match of output.matchAll(/https:\/\/[^\s"'<>]+/g)){
-    const direct=authorizationUrl(match[0]);if(direct)return direct;
+    const direct=authorizationUrl(match[0],expectedPort);if(direct)return direct;
   }
   const wrapper=output.match(/file:\/\/[^\r\n"'<>]*?\/sign-in\.html/);
   if(!wrapper)return;
@@ -57,13 +106,13 @@ export async function loginUrlFromCli(output,temp=tmpdir()){
     const info=await stat(file);if(!info.isFile()||info.size>32768)return;
     const html=await readFile(file,'utf8');
     const link=/<a\b[^>]*?\bhref\s*=\s*(["'])([^"']+)\1/i.exec(html);
-    return link&&authorizationUrl(link[2]);
+    return link&&authorizationUrl(link[2],expectedPort);
   }catch{}
 }
 
 // The CLI's credentials and workspace preferences live in an installation-specific
 // profile. Other shells can change their own workspace while an MO job is running.
-async function cli(folder,args,{signal,timeout=15000,workspaceId,configPath,onAuthorize}={}){
+async function cli(folder,args,{signal,timeout=15000,workspaceId,configPath,onAuthorize,callbackPort}={}){
   const dir=privateProfile(folder);
   // Keep the user's normal browser profile for the OAuth UI. Only the CLI's
   // profile paths are isolated and no ambient billing workspace is inherited.
@@ -84,7 +133,7 @@ async function cli(folder,args,{signal,timeout=15000,workspaceId,configPath,onAu
       stream.on('data',async chunk=>{
         if(shown)return;
         lines=(lines+String(chunk)).slice(-32768);
-        const url=await loginUrlFromCli(lines);
+        const url=await loginUrlFromCli(lines,tmpdir(),callbackPort);
         if(url&&!shown){shown=true;onAuthorize(url);}
       });
     }
@@ -136,7 +185,8 @@ export async function loginPersonalHiggsfield(folder,onAuthorize=url=>console.lo
       try{return await confirmPersonalHiggsfield(folder,explicitId);}
       catch(e){if(e instanceof StudioError)throw e;}
     }
-    try{await cli(folder,['auth','login'],{timeout:5*60*1000,onAuthorize});}
+    const callbackPort=await availableLoginPort();
+    try{await cli(folder,['auth','login','--port',String(callbackPort)],{timeout:5*60*1000,onAuthorize,callbackPort});}
     catch(e){if(e instanceof StudioError)throw e;throw new StudioError(408,'higgsfield_login_incomplete','승인을 확인하지 못했습니다. 로그인 주소를 다시 받아 이 컴퓨터에서 열어 주세요.');}
     await confirmPersonalHiggsfield(folder,explicitId);
   }catch(e){throw e instanceof StudioError?e:setup();}

@@ -71,9 +71,9 @@
     const disabled=locked?'disabled':'';
     const buttonDisabled=locked||!available(w,provider)?'disabled':'';
     const controls='<label>'+t('이미지 모델','Image model')+' <select data-visual-provider '+disabled+'>'+options(w,provider)+'</select></label>'+
+      '<small data-image-price>'+price(provider)+'</small>'+connect(w)+
       '<label>'+t('그림 생성 한도','Artwork allowance')+' <select data-visual-limit '+disabled+'><option value="6" '+(selectedLimit===limit?'selected':'')+'>'+t('최대 6장','Up to 6 images')+'</option><option value="48" '+(selectedLimit===planLimit?'selected':'')+'>'+t('기획한 그림 전체 · 최대 48장','All planned artwork · up to 48 images')+'</option></select></label>'+
       '<label><input type="checkbox" data-visual-mock '+(generatingMock?'checked ':'')+disabled+'> '+t('첨부 시안이 없으면 첫 화면 시안 1장도 생성','Also generate one first-screen mockup if none is attached')+'</label>'+
-      '<small data-image-price>'+price(provider)+'</small>'+connect(w)+
       '<label><input type="checkbox" data-remember-design '+(pref?'checked ':'')+disabled+'> '+t('이 브라우저에서 내 다음 자동 프로젝트에도 사용','Use for my future automatic projects in this browser')+'</label>'+
       (pref?'<button type="button" class="quiet" data-act="forget-design-defaults" '+disabled+'>'+t('저장한 기본값 해제','Forget saved defaults')+'</button>':'')+
       '<button type="button" class="primary" data-act="authorize-artwork" data-needs-provider '+buttonDisabled+'>'+
