@@ -348,6 +348,7 @@
   const selectedProjects=new Set();
   let deletingProjects=false;
   const deleteLabel=count=>t('선택한 '+count+'개 삭제','Delete selected ('+count+')');
+  const hasWirePlan=p=>Array.isArray(p.generatedSpec?.screens)&&p.generatedSpec.screens.length>0;
   function list(){
     const available=new Set(projects.map(p=>p.id));
     for(const id of selectedProjects)if(!available.has(id))selectedProjects.delete(id);
@@ -356,7 +357,8 @@
     return toolbar+'<div class="projects">'+[...projects].sort((a,b)=>b.updated-a.updated).map(p=>{
       const title=h(p.name||p.brief),id=h(p.id);
       const choice='<label class="project-select"><input type="checkbox" data-select-project="'+id+'" aria-label="'+t(title+' 선택','Select '+title)+'" '+(selectedProjects.has(p.id)?'checked ':'')+(deletingProjects?'disabled':'')+'></label>';
-      return '<div class="project-list-item">'+choice+'<button class="project-row" data-act="open" data-id="'+id+'"><i>'+icon(p.target==='web'?'screen':'box',22)+'</i><span><strong translate="no">'+title+'</strong><small>'+h(labels[p.target]||p.target)+' · '+(p.mode==='auto'?'자율 진행':'질문하며 진행')+' · '+date(p.updated)+'</small></span>'+badge(p.stage===5?'준비 완료':short[p.stage],p.stage===5?'green':'purple')+'</button>'+btn('delete-project',t('삭제','Delete'),'project-delete','data-id="'+id+'" aria-label="'+t(title+' 삭제','Delete '+title)+'" aria-haspopup="dialog" '+(deletingProjects?'disabled':''))+'</div>';
+      const wire=hasWirePlan(p)?'<a class="project-wire-link" href="#wireframe/'+encodeURIComponent(p.id)+'" aria-label="'+h(t((p.name||p.brief)+' 와이어프레임 체험','Try wireframe for '+(p.name||p.brief)))+'">'+t('와이어프레임 체험','Try wireframe')+'</a>':'';
+      return '<div class="project-list-item">'+choice+'<button class="project-row" data-act="open" data-id="'+id+'"><i>'+icon(p.target==='web'?'screen':'box',22)+'</i><span><strong translate="no">'+title+'</strong><small>'+h(labels[p.target]||p.target)+' · '+(p.mode==='auto'?'자율 진행':'질문하며 진행')+' · '+date(p.updated)+'</small></span>'+badge(p.stage===5?'준비 완료':short[p.stage],p.stage===5?'green':'purple')+'</button>'+wire+btn('delete-project',t('삭제','Delete'),'project-delete','data-id="'+id+'" aria-label="'+t(title+' 삭제','Delete '+title)+'" aria-haspopup="dialog" '+(deletingProjects?'disabled':''))+'</div>';
     }).join('')+'</div>';
   }
   async function deleteProjects(items){
@@ -500,6 +502,11 @@
       return;
     }
     const p=project();if(!p){view='library';return render();}
+    if(view==='wireframe'&&hasWirePlan(p)){
+      shell('<section class="project-wire-preview"><a class="project-wire-back" href="#library">‹ '+t('내 프로젝트','My projects')+'</a><h1 translate="no">'+h(p.name||p.generatedSpec.name||p.brief)+'</h1><div data-project-wire-preview></div></section>',t('와이어프레임 체험','Try wireframe'));
+      releaseBoard=window.OfficeBoard.mount(root.querySelector('[data-project-wire-preview]'),p,getSpec(p),design(designPreview(p)),{embedded:true,wireframe:true});
+      return;
+    }
     if(view==='board'){
       shell('<div class="board-workspace"></div>','디자인 보드');
       releaseBoard=window.OfficeBoard.mount(root.querySelector('.board-workspace'),p,getSpec(p),design(designPreview(p)),{wireframe:p.stage===1,candidate:previewCandidate(p),...figmaBoardActions(p)});
@@ -890,7 +897,7 @@
     if(action){await storage.save(original);render();}
     let result;
     try{
-      result=await withLiveAssignment(p,role,task,()=>C.api(kind,input,undefined,Boolean(resume),action?.id));
+      result=await withLiveAssignment(p,role,task,()=>window.OfficeVisualAssets.modelRequest(C.api,kind,input,undefined,Boolean(resume),action?.id));
     }catch(error){
       // A disconnected call can still finish on the launcher. Keep its durable ID for a retry.
       history?.finish(action,error.transport?'waiting':'failed',error.message);
@@ -1032,7 +1039,7 @@
   }
   const stageWorkers=[planHandoff,makePrototype,verifyPrototype,implementDesign,reviewForRelease];
   function askSpecialist(p,role,purpose,mode,row){
-    const invoke=(...args)=>withLiveAssignment(p,window.OfficeCast.localized(role.i).role,args[1].purpose,()=>C.api(...args));
+    const invoke=(...args)=>withLiveAssignment(p,window.OfficeCast.localized(role.i).role,args[1].purpose,()=>window.OfficeVisualAssets.modelRequest(C.api,...args));
     const callbacks={api:invoke,input:project=>({...apiInput(project),...(project.generatedHtml?{checks:E.checks(project)}:{})}),save:project=>storage.save(project),record:window.OfficeModelUsage.record,
       show:(member,task)=>{busy=member.title+' · '+task;render();}};
     return window.OfficeSpecialists.run(p,p.stage,role,purpose,mode,callbacks,row);
@@ -1379,8 +1386,8 @@
   function route(){
     const [v,id]=location.hash.slice(1).split('/');
     if(v==='team'&&view==='team'&&selectedMember===(T.members.find(m=>m.id===id)?.i??0))return;
-    if((v==='board'||v==='project')&&id&&!projects.some(p=>p.id===id)){currentId=id;view='missing';navOpen=false;render();return;}
-    if(v==='board'&&projects.some(p=>p.id===id)){currentId=id;view='board';navOpen=false;render();}
+    if(['board','project','wireframe'].includes(v)&&id&&!projects.some(p=>p.id===id)){currentId=id;view='missing';navOpen=false;render();return;}
+    if((v==='board'||v==='wireframe')&&projects.some(p=>p.id===id)){currentId=id;view=v;navOpen=false;render();}
     else if(v==='project'&&projects.some(p=>p.id===id)){if(view==='project'&&currentId===id)return;void openProject(projects.find(p=>p.id===id));}
     else{
       view=['library','team','kits','connections','notifications'].includes(v)||(v==='members'&&C.workspace?.isOwner)?v:'home';
@@ -1686,7 +1693,7 @@
     }else if(view==='team'){
       const toolHelp=root.querySelector('.crew-tools')?.open,supervisorHelp=root.querySelector('.crew-supervisor')?.open;
       crewPage();root.querySelector('.crew-tools').open=Boolean(toolHelp);root.querySelector('.crew-supervisor').open=Boolean(supervisorHelp);
-    }else if(['board','library','connections','kits'].includes(view)){
+    }else if(['board','wireframe','library','connections','kits'].includes(view)){
       render();
     }else{
       renderChrome();

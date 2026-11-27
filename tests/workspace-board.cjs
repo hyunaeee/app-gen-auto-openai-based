@@ -378,6 +378,19 @@ async function run() {
     await page.getByRole('button',{name:'연결 해제'}).click();
     await page.getByText('연결을 해제했습니다.',{exact:true}).waitFor();
     assert.equal((await stored()).figmaUrl,'');assert.equal(await iframe.count(),0);
+    const generationCount=()=>page.evaluate(()=>workspaceCalls.filter(({name})=>['plan','build','review','specialist','supervise','design-image'].includes(name)).length);
+    const beforeWalk=await stored(),callsBeforeWalk=await generationCount();
+    await page.getByRole('button',{name:'내 프로젝트',exact:true}).click();
+    const savedWalk=page.locator('a[href="#wireframe/'+id+'"]');
+    await savedWalk.click();
+    const archivedBoard=page.locator('[data-project-wire-preview]');
+    await archivedBoard.locator('[data-layer="0"]').click();
+    const archivedFrame=archivedBoard.locator('.board-frame:not([hidden]) iframe').contentFrame();
+    await archivedFrame.getByRole('button',{name:'서점 이름',exact:true}).click();
+    await archivedFrame.getByRole('heading',{name:'서점의 신간',level:1,exact:true}).waitFor();
+    await page.locator('a.project-wire-back').click();await savedWalk.waitFor();
+    assert.deepEqual(await stored(),beforeWalk,'Trying an existing project must not change the saved draft, stage or timeline');
+    assert.equal(await generationCount(),callsBeforeWalk,'Trying a saved wireframe needs no generator call');
     assert.deepEqual(errors,[]);
     console.log('Passed Figma account and frame-to-build flows, reference evidence, wireframe navigation, palette, usage and project isolation.');
   }finally{await browser.close();}

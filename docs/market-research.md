@@ -33,3 +33,9 @@ AI 소프트웨어 회사, 자연어 앱 빌더, 화면 설계 도구, 모바일
 4. **계정 소유권을 유지한다.** 스튜디오 운영 배포, 생성한 프로젝트 배포, 앱스토어 제출을 각각 추적한다. 로그인 비밀번호나 스토어 서명 키를 기획 질문에 수집하지 않는다.
 
 이 네 항목의 조합이 개인 제작자에게 가치가 있다는 것은 검증할 제품 가설이다. 첫 사용 시험에서는 같은 요청을 두 모드로 수행해 승인 누락, 첫 실행 성공 여부, 후보 간 배치 차이, 중단 후 복구, 제출 준비 상태의 오해를 관찰한다.
+
+## 와이어프레임에서 앱을 써 보는 방법
+
+Figma와 Penpot은 화면 안의 버튼이나 목록 항목을 목적지 화면에 연결한다. Penpot은 화면을 순서대로 넘기는 탐색도 함께 제공한다. [Figma의 프로토타입 연결](https://help.figma.com/hc/en-us/articles/360040315773-Connect-your-prototype) · [Penpot의 프로토타입 연결](https://help.penpot.app/user-guide/prototyping-testing/prototyping/) · [Penpot의 미리보기](https://help.penpot.app/user-guide/prototyping-testing/testing-view-mode/)
+
+나오너에서는 **사용 흐름**으로 동선 전체를 읽고, **화면별 보기**에서는 그 동선을 직접 따라간다. 동네책방에서 초록문서점을 누르면 그 서점의 신간이 열리고, 책 옆의 **책장에 담기**를 누르면 다음 화면에 방금 고른 책 제목이 나온다. 새 프로젝트에서는 기획 단계에서 각 동작에 사용할 항목·버튼·입력란을 정한다. [동네책방에서 눌러 보기](https://me-owner.vercel.app/samples/design-methods/wireframe.html)

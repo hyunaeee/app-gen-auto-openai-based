@@ -30,6 +30,8 @@
 .board-caption { display: block; font-size: 13px; font-weight: 650; color: #d3d2da; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 23px; }
 .board-surface { position: relative; display: block; width: 100%; overflow: hidden; pointer-events: none; background: white; box-shadow: 0 1px 8px #0005; }
 .board-surface iframe { display: block; border: 0; height: auto; max-width: none; max-height: none; transform-origin: top left; pointer-events: none; }
+.board-wireframe .wire-live>.board-surface,.board-wireframe .wire-live>.board-surface iframe {pointer-events:auto}
+.board-wireframe .wire-live>button[data-frame] {inset:0 0 auto;height:23px}
 .board-frame:has(button[aria-pressed=true]) .board-surface { outline: 2px solid var(--mint); }
 .board-frame:has(button[aria-pressed=true]) .board-caption { color: var(--mint); }
 .board-source { display: block; padding-top: 6px; font-size: 11px; line-height: 1.3; color: #b6b6bd; }

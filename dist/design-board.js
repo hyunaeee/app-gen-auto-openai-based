@@ -291,6 +291,15 @@
   }
 
   const wireCSS=`
+    button[data-wire-hotspot]{appearance:none;font:inherit;cursor:pointer;color:inherit}
+    button.wf-item[data-wire-hotspot]{width:100%;background:transparent;border:0;border-bottom:1px solid #ccc;text-align:start}
+    button.action[data-wire-hotspot]{color:white;border:1px solid var(--ink);font-size:14px;min-height:44px}
+    button.wf-row-action[data-wire-hotspot]{flex:none;padding:5px 9px}
+    button.wf-nav-action[data-wire-hotspot]{background:transparent;border:0;padding:5px 8px;font-size:13px}
+    [data-wire-hotspot]:focus-visible,.field:focus-visible{outline:3px solid #555;outline-offset:2px}
+    [data-wire-hotspot]:hover{box-shadow:inset 0 0 0 2px #818181}
+    .wf-context{display:block;margin-bottom:4px;color:#575757}
+    input.field{font:inherit;padding:8px;width:100%}
     header{background:white;color:#262626;border-bottom:1px solid #bcbcbc}header i{border-radius:2px;box-shadow:none}
     main h1{font-size:clamp(24px,3.8vw,38px)}.wf-main{color:#252525}
     .wf-item{display:flex;align-items:center;gap:14px;min-height:62px;border-bottom:1px solid #dadada;padding:9px 0}
@@ -539,7 +548,7 @@
     return frames.map(frame=>frameWithImage(frame,asset,titles[0]));
   }
 
-  function createFullPreview(host, titleId) {
+  function createFullPreview(host, titleId, render=(preview,frame)=>showFrame(preview,frame.html,frame.fontId)) {
     const dialog=document.createElement('dialog');
     dialog.className='board-full mo-preview-dialog';
     dialog.setAttribute('aria-labelledby',titleId);
@@ -556,8 +565,9 @@
       dialog.querySelector('small').textContent=kindLabel(frame.kind)+' · '+width+' × '+height;
       dialog.querySelector('[data-close]').textContent=en()?'Close':'닫기';
       preview.title=en()?label+' preview':label+' 확대 보기';
-      showFrame(preview,frame.html,frame.fontId);
-      dialog.showModal();
+      render(preview,frame);
+      if(!dialog.open)dialog.showModal();
+      resize?.disconnect();
       function sizeFull(){
         const rect=wrap.parentElement.getBoundingClientRect();
         if(!rect.width)return;
@@ -571,6 +581,7 @@
       });
       resize.observe(wrap.parentElement);
     };
+    open.isOpen=()=>dialog.open;
     open.dispose=()=>{if(dialog.open)dialog.close();cleanup();dialog.remove();};
     return open;
   }
@@ -716,16 +727,187 @@
       if(b.disabled)walk.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
     };
     showOverview(Boolean(state.flowOverview));
-    return {update,showOverview,dispose:()=>previewSize.disconnect()};
+    return {update,go,showOverview,dispose:()=>previewSize.disconnect()};
+  }
+
+  // Only our own script-free wire templates reach this controller. Saved HTML,
+  // design candidates and thumbnail frames keep their opaque sandbox origin.
+  function wirePlayer(spec,steps,state,advance){
+    const originals=new WeakMap(),choices=new Map(),saved=new Map();
+    const collections=spec.sampleData?.collections||[];
+    const lookup=new Map(collections.flatMap(group=>(group.records||[]).map(record=>[record.name,record])));
+    function currentRecords(main,step,prior){
+      const group=collections.find(entry=>entry.screen===step.screen);
+      const records=group?.records||[];
+      if(saved.has(step.screen))return [...saved.get(step.screen).values()];
+      if(prior?.kind==='item'&&prior.record?.children?.length&&main.dataset.view!=='detail')
+        return prior.record.children.map(name=>lookup.get(name)||{name});
+      return records;
+    }
+    function paint(preview,index,focus=false){
+      const doc=preview.contentDocument,stepIndex=state.routeStep;
+      if(!doc||doc.URL!=='about:srcdoc'||!steps[stepIndex]||index!==state.index)return;
+      const original=originals.get(doc)||doc.body.cloneNode(true);
+      originals.set(doc,original);
+      const body=original.cloneNode(true);doc.body.replaceWith(body);
+      const main=body.querySelector('main[data-view]');if(!main)return;
+      const step=steps[stepIndex],next=steps[stepIndex+1],prior=choices.get(stepIndex-1);
+      const summary=main.querySelector(':scope > p');
+      if(summary)summary.textContent=step.action;
+      const records=currentRecords(main,step,prior);
+      const rowGroup=main.querySelector('.wf-rows');
+      if(records.length&&rowGroup){
+        const template=rowGroup.querySelector('.wf-item');
+        if(template){
+          rowGroup.querySelectorAll('.wf-item').forEach(row=>row.remove());
+          for(const record of records){
+            const row=template.cloneNode(true),copy=row.querySelector('div');
+            const name=doc.createElement('strong');name.textContent=record.name;
+            copy.replaceChildren(name);
+            if(record.detail){const detail=doc.createElement('small');detail.textContent=record.detail;copy.append(detail);}
+            rowGroup.append(row);
+          }
+        }
+      }
+      if(prior?.record&&main.dataset.view==='detail'){
+        const detail=main.querySelector('.wf-detail'),name=detail?.querySelector('h2'),description=detail?.querySelector('.wf-description');
+        if(name)name.textContent=prior.record.name;
+        if(description&&prior.record.detail)description.textContent=prior.record.detail;
+        if(detail&&Array.isArray(prior.record.children)){
+          detail.querySelectorAll(':scope > .wf-item').forEach(el=>el.remove());
+          const action=detail.querySelector('.action');
+          for(const child of prior.record.children){
+            const row=doc.createElement('div'),copy=doc.createElement('div'),name=doc.createElement('strong'),arrow=doc.createElement('b');
+            row.className='wf-item';name.textContent=child;arrow.textContent='›';arrow.setAttribute('aria-hidden','true');
+            copy.append(name);row.append(copy,arrow);detail.insertBefore(row,action);
+          }
+        }
+      }else if(prior?.record?.name&&(!rowGroup||prior.kind==='item')){
+        const context=doc.createElement('small');context.className='wf-context';context.textContent=prior.record.name;
+        main.querySelector('h1')?.before(context);
+      }
+      if(prior?.value){
+        const echo=doc.createElement('p');echo.className='wf-context';echo.dataset.wireInputResult='';
+        echo.textContent=prior.label+' · '+prior.value;main.querySelector('h1')?.after(echo);
+      }
+      // The last (or unspecified) destination stays a read-only wireframe.
+      if(!next||step.trigger?.kind==='none'){
+        if(focus){const title=main.querySelector('h1');title.tabIndex=-1;title.focus({preventScroll:true});}
+        return;
+      }
+      const rows=[...main.querySelectorAll('.wf-rows .wf-item,.wf-detail > .wf-item')];
+      const childRows=main.dataset.view==='detail'&&rows.length>0;
+      const rowRecords=childRows?rows.map(row=>{
+        const name=row.querySelector('strong')?.textContent;return lookup.get(name)||{name};
+      }):records;
+      const action=step.action,modelLabel=step.trigger?.label?.trim(),originalCTA=main.querySelector('.action');
+      const saveAction=/담기|담[는고습아]|저장|에 추가|즐겨찾기|bookmark|\bsave\b|\badd\b.*\b(?:to|cart|shelf)/i;
+      const picking=/선택|고[르른릅]|골[라랐]|누[르른릅]|열어|열고|상세|둘러|탐색|찾[고는아]|검색|\b(?:choose|select|pick|open|browse|find|view)\b/i;
+      const hasField=main.querySelector('.field-label,.wf-search');
+      const inputAction=hasField&&/입력|기입|작성|타이핑|\b(?:type|enter|write|fill)\b/i.test(action);
+      const kind=step.trigger?.kind||(inputAction?'field':rows.length&&!saveAction.test(action)&&picking.test(action)?'item':'button');
+      const label=modelLabel||wireAction([action])||originalCTA?.textContent?.trim()||action.replace(/[.!。]$/,'');
+      const saves=kind==='button'&&saveAction.test(label+' '+action);
+      // A related collection is usually declared on the list that led to this detail screen.
+      const saveChildren=childRows&&collections.some(group=>group.saved==='children'&&
+        (group.records.includes(prior?.record)||group.screen===step.screen));
+      const itemsForSave=saves&&rows.length&&rowRecords.length&&(!childRows||saveChildren);
+      let field;
+      const navigate=(record)=>{
+        if(state.index!==index||state.routeStep!==stepIndex||!preview.isConnected||preview.contentDocument!==doc)return;
+        for(const key of choices.keys())if(key>=stepIndex)choices.delete(key);
+        const value=field&&field.type!=='password'?field.value.trim():'';
+        choices.set(stepIndex,{kind,record,value,label:field?.getAttribute('aria-label')});
+        if(saves&&record){
+          if(!saved.has(next.screen))saved.set(next.screen,new Map());
+          saved.get(next.screen).set(record.name,record);
+        }
+        advance(stepIndex+1);
+      };
+      function control(text,record,cls){
+        const b=doc.createElement('button');
+        b.type='button';b.className=cls;b.dataset.wireHotspot=kind;
+        b.textContent=text;b.addEventListener('click',()=>navigate(record));
+        return b;
+      }
+      if(kind==='item'&&rows.length){
+        originalCTA?.remove();
+        for(const [i,row] of rows.entries()){
+          const name=row.querySelector('strong')?.textContent||'';
+          if(!name)continue;
+          const button=control('',rowRecords[i]||{name},'wf-item wf-pick');
+          button.setAttribute('aria-label',name);button.replaceChildren(...row.childNodes);row.replaceWith(button);
+        }
+      }else if(itemsForSave){
+        originalCTA?.remove();
+        rows.forEach((row,i)=>{
+          const record=rowRecords[i];if(!record)return;
+          row.setAttribute('role','group');row.setAttribute('aria-label',record.name);
+          row.lastElementChild?.remove();
+          row.append(control(label,record,'action wf-row-action'));
+        });
+      }else if(kind==='field'){
+        const holder=[...main.querySelectorAll('.field-label,.wf-search')].find(el=>modelLabel&&normalized(el.textContent)===normalized(modelLabel))||hasField||doc.createElement('label');
+        if(!holder.isConnected)main.append(holder);
+        field=doc.createElement('input');field.type=/비밀번호|암호|password|passcode/i.test(modelLabel||action)?'password':'text';field.className='field';
+        field.maxLength=200;field.value=choices.get(stepIndex)?.value||'';
+        field.autocomplete='off';field.setAttribute('aria-label',modelLabel||holder.textContent.trim()||ui('입력란','Input'));
+        holder.replaceChildren(doc.createTextNode(field.getAttribute('aria-label')),field);
+        const proceed=control(ui('확인','Continue'),undefined,'action');
+        if(originalCTA)originalCTA.replaceWith(proceed);else holder.after(proceed);
+        field.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing){event.preventDefault();proceed.click();}});
+      }
+      if(!main.querySelector('[data-wire-hotspot]')){
+        const b=control(label,prior?.record||(saves?records[0]:undefined),'action');
+        if(originalCTA?.isConnected)originalCTA.replaceWith(b);else main.append(b);
+      }
+      if(kind==='button'&&!saves&&/이동|열기|엽니다|열어|go to|open|navigate/i.test(label+' '+action)){
+        const nav=[...body.querySelectorAll('nav span')].find(item=>item.textContent.trim()===next.screen);
+        if(nav){
+          const b=control('',undefined,'wf-nav-action');b.setAttribute('aria-label',next.screen);
+          b.replaceChildren(...nav.childNodes);nav.replaceWith(b);
+        }
+      }
+      if(focus)(main.querySelector('input,[data-wire-hotspot]'))?.focus({preventScroll:true});
+    }
+    return paint;
   }
 
   function mount(host, project, spec, design, {embedded=false,wireframe=false,candidate=false,saveFigmaUrl,saveFigmaReference}={}) {
     const frames = framesFor(project,spec,design,wireframe,candidate);
+    const steps=spec.userFlow;
+    const liveWire=wireframe&&!candidate&&Array.isArray(steps)&&steps.length>=2&&
+      steps.every(step=>step&&typeof step.action==='string'&&step.action.trim()&&frames.some(frame=>frame.title===step.screen&&frame.kind==='흑백 설계안'));
     const grid=wireframe&&window.OfficeDesignLibrary?.layoutGrid;
     const stateKey=(embedded?'embedded:':'standalone:')+project.id;
     const startIndex=wireframe?frames.findIndex(frame=>frame.title===spec.userFlow?.[0]?.screen):0;
     const state = session.get(stateKey) || {size:project.target==='web'?'desktop':'mobile',zoom:1,index:Math.max(0,startIndex),left:0,top:0};
     session.set(stateKey,state);
+    let wireFlow,openFull,focusNext=false;
+    const paint=liveWire&&wirePlayer(spec,steps,state,step=>{
+      focusNext=true;
+      wireFlow.go(step,false);
+      focusNext=false;
+    });
+    function showWire(preview,frame,index){
+      if(!paint||!steps.some(step=>step.screen===frame.title)){
+        preview.onload=null;preview.setAttribute('sandbox','');preview.tabIndex=-1;
+      }else{
+        // The parent supplies the listeners. The wire document cannot run scripts,
+        // submit forms, navigate the studio or open another browsing context.
+        preview.setAttribute('sandbox','allow-same-origin');
+        preview.onload=()=>{
+          const dialog=preview.closest('dialog');
+          if(dialog?.open){
+            preview.contentDocument?.addEventListener('keydown',e=>{
+              if(e.key==='Escape'){e.preventDefault();dialog.close();}
+            });
+          }
+          paint(preview,index,dialog?.open===true);
+        };
+      }
+      showFrame(preview,frame.html,frame.fontId);
+    }
     function previewSource(frame){
       if(!grid||!state.guides)return frame.html;
       const guideCSS='<style>.wire-guides{pointer-events:none;position:fixed;inset:0;z-index:20}.wire-guides>i{grid-column:auto;background:#41414114;border-inline:1px solid #41414142}'+
@@ -754,7 +936,7 @@
       preview.setAttribute('sandbox','');
       preview.referrerPolicy = 'no-referrer';
       frame.fontId=wireframe?undefined:project.fontId;
-      showFrame(preview,previewSource(frame),frame.fontId);
+      showWire(preview,{...frame,html:previewSource(frame)},index);
       element.querySelector('.board-surface').append(preview);
       sheet.append(element);
       return {element, preview};
@@ -789,13 +971,20 @@
       for (const b of host.querySelectorAll('[data-size]')) b.setAttribute('aria-pressed',String(b.dataset.size === state.size));
       zoom(state.zoom);
     }
-    let wireFlow;
     function select(index, center, routeStep) {
       const frame = frames[index]; if (!frame) return;
       state.index = index;
       wireFlow?.update(index,routeStep);
       if(embedded)slots.forEach(({element},i)=>{element.hidden=i!==index;});
       for (const b of host.querySelectorAll('[data-layer],[data-frame]')) b.setAttribute('aria-pressed', String(Number(b.dataset.frame ?? b.dataset.layer) === index));
+      if(paint){
+        slots.forEach(({element,preview},i)=>{
+          const live=i===index&&steps[state.routeStep]?.screen===frame.title;
+          element.classList.toggle('wire-live',live);preview.tabIndex=live?0:-1;
+        });
+        if(state.routeStep>=0)paint(slots[index].preview,index,focusNext&&!openFull?.isOpen());
+        if(openFull?.isOpen())showSelectedFull();
+      }
       if(embedded){
         inspector.innerHTML='<strong>'+escape(frame.title)+'</strong><span class="board-kind">'+kindLabel(frame.kind)+'</span><p>'+escape(frame.note)+'</p>';
         if(center)viewport.scrollTo(0,0);
@@ -825,7 +1014,14 @@
       select(index,true,step);
       host.dispatchEvent(new Event('mo-wire-selection',{bubbles:true}));
     });
-    const openFull=createFullPreview(host,'board-full-title');
+    openFull=createFullPreview(host,'board-full-title',(preview,frame)=>{
+      showWire(preview,frame,state.index);
+      if(paint&&steps[state.routeStep]?.screen===frame.title)preview.tabIndex=0;
+    });
+    function showSelectedFull(){
+      const frame=frames[state.index];
+      openFull({...frame,html:previewSource(frame)},width,height);
+    }
     if(grid){
       const guideButton=document.createElement('button');
       guideButton.type='button';guideButton.dataset.guides='';
@@ -839,12 +1035,11 @@
     host.onclick = event => {
       const b = event.target.closest('button'); if (!b || !host.contains(b)) return;
       if (b.dataset.full !== undefined && frames[state.index]){
-        const frame=frames[state.index];
-        openFull({...frame,html:previewSource(frame)},width,height);
+        showSelectedFull();
       }
       if(grid&&b.hasAttribute('data-guides')){
         state.guides=!state.guides;b.setAttribute('aria-pressed',String(state.guides));
-        slots.forEach(({preview},i)=>showFrame(preview,previewSource(frames[i]),frames[i].fontId));
+        slots.forEach(({preview},i)=>showWire(preview,{...frames[i],html:previewSource(frames[i])},i));
       }
       if (b.dataset.size) {state.sizeChosen=true;state.size = b.dataset.size; layout(); select(state.index,true);}
       if (b.dataset.layer !== undefined){wireFlow?.showOverview(false);select(Number(b.dataset.layer),true);}

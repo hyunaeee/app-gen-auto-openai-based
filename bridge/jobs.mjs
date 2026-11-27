@@ -21,7 +21,8 @@ import '../dist/team.js';
 const string={type:'string'};
 const list=(items)=>({type:'array',items});
 const object=(properties)=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false});
-const flowStep=object({screen:string,action:string});
+const triggerKinds=['item','button','field','none'];
+const flowStep=object({screen:string,action:string,trigger:object({kind:{type:'string',enum:triggerKinds},label:string})});
 const spec=object({name:string,audience:string,features:list(string),screens:list(string),description:string,userFlow:list(flowStep),...detailSchema});
 const assetSlot=object({id:string,screen:string,kind:{type:'string',enum:['photo','illustration','icon']},subject:string,aspect:{type:'string',enum:['landscape','portrait','square']},alt:string});
 const question=object({id:string,label:string,options:list(string)});
@@ -87,10 +88,14 @@ function cleanSpec(value,required=false,requireVisuals=false,requireSamples=fals
   }
   if(value.userFlow===undefined)return result;
   if(!Array.isArray(value.userFlow)||value.userFlow.length<2||value.userFlow.length>6)throw fail();
-  result.userFlow=value.userFlow.map(step=>{
+  result.userFlow=value.userFlow.map((step,index)=>{
     const screen=cleanString(step?.screen,500),action=cleanString(step?.action,200);
     if(!result.screens.includes(screen)||!screen||!action)throw fail();
-    return {screen,action};
+    if(step.trigger===undefined)return {screen,action};
+    const kind=step.trigger?.kind,label=cleanString(step.trigger?.label,90);
+    const last=index===value.userFlow.length-1;
+    if(!triggerKinds.includes(kind)||(kind==='none')!==last||(last?label!=='':!label))throw fail();
+    return {screen,action,trigger:{kind,label}};
   });
   return result;
 }
@@ -306,6 +311,7 @@ export async function job(kind,data,{runModel=generate,...options}={}) {
   }
   if(kind==='plan')directions+=' 첫 기획의 spec 및 design은 임시 표본일 수 있습니다. 사용자가 작성한 brief와 answers를 정확히 반영하고, 어긋나는 표본의 특성은 버리세요. 사용자 원문과 목표를 근거로 recommendations도 작성하세요. answers는 만든 각 질문의 id와 추천 선택지 문구(value), wireLayout은 상단 탐색(0)·사이드 탐색(1)·카드 중심(2), designSlot은 유연한 카드(0)·세리프 활자(1)·정렬 목록(2)·고대비 사이드바(3)·중앙 집중(4) 중 하나입니다. topicKeyColor는 원문의 주제, 대상 사용자, 핵심 과업에 어울리는 추천 강조색 한 가지를 #RRGGBB 형식으로 제안하세요. 원문이 특정 색을 요청하면 그 의도가 우선입니다. 색 추천과 레이아웃은 별도로 정하세요. reason은 바로 이 요청에 왜 그런 탐색과 디자인이 적합한지 한두 문장으로 쓰세요.';
   if(kind==='plan')directions+=' spec.userFlow는 핵심 이용자 한 사람이 첫 진입부터 대표 목표를 달성할 때까지의 경로 하나입니다. 각 단계에 screens의 이름을 그대로 복사한 screen과 그 화면에서 사용자가 하는 구체적 행동이나 마지막에 확인하는 결과를 짧은 한 문장으로 쓴 action을 넣으세요. 필요하면 같은 화면을 다시 사용하고, 단순 서비스는 한 화면에서도 여러 행동을 보여 주세요. 대표 과업에 맞는 2~6단계만 쓰고 별개의 역할이나 선택 경로를 순서대로 이어 붙이지 마세요. 최신 수정 요청과 선택한 답변을 이 경로에도 반영하세요.';
+  if(kind==='plan')directions+=' 마지막을 제외한 각 단계의 trigger에 다음 단계로 이동할 때 누르는 실제 UI 요소를 명시하세요. 목록 항목 선택은 kind=item(예: label=서점 선택), 버튼은 button(예: 책장에 담기), 값을 입력하고 확인하는 필드는 field(예: 검색어)입니다. label은 해당 화면의 짧은 표시 이름으로 90자 이내입니다. 마지막 단계만 kind=none, label=""로 끝내세요. 복합 행동은 나누고, 한 화면에서 결과만 달라지면 다음 단계의 화면 이름을 유지하세요.';
   if(kind==='review'){
     input.officialDocuments=await lookup(input.target,input.brief,options.signal);
     directions+=' 공식 문서 수집기는 이번 요청 시점에 실제 GET으로 확인한 officialDocuments를 제공합니다. 웹 검색 도구가 없더라도 이 문서를 읽고 인용할 수 있습니다. 각 출처에서 evidence는 발췌문에 있는 5~16단어의 연속된 원문을 번역하거나 생략 기호를 넣지 않고 정확히 복사하세요. claim은 해당 인용이 뒷받침하는 하나의 구체적 한국어 진술이고 url은 제공된 문서 주소입니다. 추가 출처는 실제 검색에서 열린 공식 문서만 가능합니다. 어떠한 근거도 없을 때만 sources를 비우세요. blockers는 현재 소스와 검사 결과에서 구체적으로 확인할 수 있고 수정 가능한 핵심 동작 차단 결함만 적으세요. 각 결함에 사용자 조작·예상 결과·코드에서 확인한 실제 결과를 한 문장으로 적으세요. 증거 부족, 운영 계정, 스토어 승인, 실기기 시험, 일부 개선 제안은 outstanding 항목입니다. 재현 가능한 차단 결함이 없으면 blockers는 빈 배열이어야 합니다.';
@@ -328,6 +334,7 @@ export async function job(kind,data,{runModel=generate,...options}={}) {
       directions+=input.design.colorMode==='neutral'?' neutral은 명시적인 흑백 모드입니다. 링크, 버튼, 포커스, 아이콘, 선택 및 상태 표시를 포함한 UI에는 무채색만 사용하고 상태 의미는 문자나 도형으로도 구분하세요.':' 강조색은 핵심 행동과 선택 상태에 집중하고, 넓은 배경은 선택한 바탕색을 유지하세요.';
     }
     if(input.spec?.userFlow)directions+=' spec.userFlow 순서대로 사용자가 실제로 조작해 목표에 도달하도록 화면 전환과 결과 상태를 구현하세요. 대표 acceptanceTests는 이 경로의 핵심 행동을 실행하고, 그 행동으로 마지막 화면에 실제로 표시되는 결과를 검증하는 assert 단계로 끝내세요.';
+    if(input.spec?.userFlow?.some(step=>step.trigger))directions+=' 각 단계에서 trigger의 종류와 문구에 맞는 항목·버튼·입력란을 실제 UI에 배치하세요. 선택한 항목과 입력값을 다음 화면 및 결과에 이어서 사용하세요.';
     directions+=' 화면별 디자인 보드가 실제 구현을 찾을 수 있도록, spec.screens 순서에 대응하는 실제 화면의 최상위 컨테이너에 0부터 시작하는 data-office-screen 속성을 지정하세요(예: <section data-office-screen="1">). 동적으로 생성하는 화면에도 같은 속성을 유지하세요. 아직 구현하지 않은 화면은 표시하지 마세요. 화면 표시용 속성이 기존 탐색, 상태, 접근 제어를 바꾸면 안 됩니다.';
     directions+=' HTML은 lang, UTF-8 charset, name="viewport" content="width=device-width, initial-scale=1", title, main 랜드마크를 포함하세요. 모든 입력과 실제 조작에 볼 수 있는 이름과 키보드 초점을 제공하세요. CSS에는 간격/색상의 사용자 정의 속성, Grid/Flex 배치, 모바일 미디어 쿼리가 필요합니다. wireLayout의 승인된 탐색 방식을 유지하세요.';
     directions+=input.phase==='prototype'?' 현재는 PO가 핵심 흐름을 검수할 실제 동작 프로토타입 단계입니다. 과장된 시각 장식은 피하고 승인된 와이어프레임의 정보 순서와 기본 기능에 집중하세요.':' 최종 단계입니다. 승인된 design.colors, font, layout과 tokens의 keyline·gap·radius(px), columns를 공통 스타일에 사용하세요. 기존 html이 있으면 핵심 동작을 보존하세요.';
@@ -343,6 +350,7 @@ export async function job(kind,data,{runModel=generate,...options}={}) {
     if(input.uiMockRules)directions+=' 사용자가 시안 먼저 방식을 골랐습니다. 첫 화면 구도는 후보 템플릿 대신 uiMockRules에서 읽은 시각적 특징과 비교하세요. estimates는 이미지에서 추정한 값입니다. checks에 기록된 DOM 실측과 구분해 판정하고 원본 이미지의 픽셀 일치를 검증했다고 쓰지 마세요.';
   }
   const skills=await skillBrief(kind,input,isRepair);
+  if(input.html?.includes('mo-raster:'))directions+=' mo-raster: 뒤의 64자리 식별자는 작업실이 보관한 원본 그림입니다. 모든 기존 이미지 참조를 그대로 유지하세요. 새 주소를 만들거나 실제 그림을 보았다고 쓰지 마세요. 작업실이 제작 후 원본 이미지로 복원합니다.';
   if(kind==='plan')directions+=' '+planningBrief;
   else if(input.spec?.featureDetails?.length)directions+=' '+implementationBrief;
   if(imageInput&&!inspect){

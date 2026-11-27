@@ -26,7 +26,8 @@ export function publicIdentity(pem) {
 export const privateBlobs = {
   async read(pathname) {
     const {get}=await import('@vercel/blob');
-    const response=await get(pathname,{access:'private',useCache:false});
+    // Blob's compressed response has a weak ETag. Conditional writes require the stored object's strong ETag.
+    const response=await get(pathname,{access:'private',useCache:false,headers:{'Accept-Encoding':'identity'}});
     if(!response)return null;
     if(!response.blob?.etag)throw busy();
     return {value:await new Response(response.stream).json(),etag:response.blob.etag};

@@ -455,11 +455,12 @@ test('planning and release inspect the selected kit and ordered edits; document 
 
 test('a project journey survives planning, screen normalization and build, including repeated screens',async()=>{
   const saved={name:'내 메모',audience:'메모 작성자',description:'짧은 메모를 기록한다.',features:['메모 기록'],screens:['메모장']};
-  const userFlow=[{screen:'메모장',action:'메모를 작성한다'},{screen:'메모장',action:'추가된 메모를 확인한다'}];
+  const userFlow=[{screen:'메모장',action:'메모를 작성한다',trigger:{kind:'field',label:'오늘의 메모'}},{screen:'메모장',action:'추가된 메모를 확인한다',trigger:{kind:'none',label:''}}];
   const input={brief:'한 화면 메모장',spec:saved};
   const plan=await job('plan',input,{async runModel({input:payload,schema}){
     assert.equal(payload.spec.userFlow,undefined);
     assert.ok(schema.properties.spec.required.includes('userFlow'));
+    assert.ok(schema.properties.spec.properties.userFlow.items.required.includes('trigger'));
     return {value:{spec:detailed({...saved,userFlow}),questions:[]}};
   }});
   const project={...engine.createProject(input.brief,'guided','web'),generatedSpec:plan.spec};
@@ -471,7 +472,9 @@ test('a project journey survives planning, screen normalization and build, inclu
     return {value:{html,acceptanceTests:[scenario]},usage:{id:'turn-repair'}};
   }});
   assert.equal(rebuilt.usage.id,'turn-repair');
-  for(const malformed of [undefined,[],[{screen:'다른 화면',action:'근거 없는 이동'},userFlow[1]]]){
+  for(const malformed of [undefined,[],[{screen:'다른 화면',action:'근거 없는 이동'},userFlow[1]],
+    [{...userFlow[0],trigger:{kind:'redirect',label:'링크'}},userFlow[1]],
+    [userFlow[0],{...userFlow[1],trigger:{kind:'button',label:'저장'}}]]){
     await assert.rejects(job('plan',input,{async runModel(){return {value:{spec:detailed({...saved,userFlow:malformed}),questions:[]}};}}),{code:'invalid_output'});
   }
 });

@@ -2,7 +2,24 @@
 
 한 줄 요청에서 기획안, 와이어프레임, 기능·보안 검수, 디자인 시안과 출시용 소스를 만드는 개인 작업실입니다. Vercel은 로그인 화면과 작업 UI를 제공합니다. 실제 생성과 웹 검색에는 등록한 PC에서 실행되는 공식 Codex와 소유자의 ChatGPT 구독을 사용합니다.
 
-홈의 **제작 로드맵**과 작업실의 **제작 과정**에서 제작팀 캐릭터가 아이디어를 앱으로 만드는 여섯 장면을 볼 수 있습니다. [그림으로 보는 제작 과정](https://me-owner.vercel.app/?guide=workflow)
+## 로그인 없이 동네책방 체험하기
+
+서점 세 곳 중 한 곳을 고르고, 그곳의 신간을 내 책장에 담아 보세요. 아래는 공개 와이어프레임에서 **초록문서점 → 씨앗을 세는 저녁 → 내 책장** 순서로 눌러 본 화면입니다. [동네책방 와이어프레임 열기](https://me-owner.vercel.app/samples/design-methods/wireframe.html) · [사진과 표지가 있는 완성 앱 열기](https://me-owner.vercel.app/samples/design-methods/demo.html?app=f)
+
+| 1. 서점 선택 | 2. 책장에 담기 | 3. 담은 책 확인 |
+| --- | --- | --- |
+| ![서점 목록에서 초록문서점을 선택하는 화면](docs/images/wireframe-choose-store.png) | ![초록문서점 신간 중 씨앗을 세는 저녁 옆의 책장에 담기 버튼](docs/images/wireframe-save-book.png) | ![내 책장에서 씨앗을 세는 저녁을 확인한 화면](docs/images/wireframe-shelf.png) |
+
+내가 만든 앱은 **내 프로젝트 → 와이어프레임 체험**에서 열 수 있습니다. 작업 중이라면 **2단계 와이어프레임 → 화면별 보기**에서 바로 눌러 보세요. 기획에 적힌 항목·버튼·입력란이 다음 단계로 이어집니다. **사용 흐름**을 열면 전체 순서를 한눈에 볼 수 있습니다. 여기서 고른 값은 미리보기 안에서만 사용합니다.
+
+<details>
+<summary>아이디어에서 앱이 만들어지기까지</summary>
+
+![제작팀이 아이디어를 받아 기획, 와이어프레임, 검수, 디자인, 출시를 진행하는 여섯 장면](dist/assets/workflow-crew-ko.webp)
+
+홈의 **제작 로드맵**과 작업실의 **제작 과정**에서도 같은 흐름을 볼 수 있습니다. [제작 과정 열기](https://me-owner.vercel.app/?guide=workflow)
+
+</details>
 
 ## 시작하기
 

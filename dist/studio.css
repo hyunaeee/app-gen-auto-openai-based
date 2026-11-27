@@ -194,6 +194,16 @@ select { min-height: 2.45rem; padding: .42rem 1.8rem .42rem .65rem; font-size: .
 .project-select input:focus-visible {outline:2px solid var(--key,#85dbc0);outline-offset:3px}
 .project-list-item + .project-list-item {border-top:1px solid var(--stroke)}
 .project-list-item .project-row strong {overflow-wrap:anywhere}
+.project-list-item:has(.project-wire-link) {grid-template-columns:auto minmax(0,1fr) auto auto}
+.project-wire-link,.project-wire-back {color:var(--mint);font-size:.82rem;text-underline-offset:3px}
+.project-wire-link {display:inline-flex;align-items:center;min-height:44px;padding:0 .5rem}
+.project-wire-preview {max-width:66rem;margin:0 auto}
+.project-wire-preview h1 {margin:.5rem 0 1rem}
+@media (max-width:700px) {
+  .project-list-item:has(.project-wire-link) {grid-template-columns:auto minmax(0,1fr) auto}
+  .project-list-item .project-wire-link {grid-area:2/2;justify-self:start}
+  .project-list-item .project-delete {grid-area:1/3}
+}
 .project-delete {min-height:44px;padding:0 .6rem;color:var(--dim);border-radius:.4rem}
 .project-delete:hover,.project-delete:focus-visible {color:#ffb4ad;background:#332325}
 .project-delete-dialog {box-sizing:border-box;width:min(24rem,calc(100vw - 2rem));padding:1.4rem;color:#eee;background:#202020;border:1px solid #505050;border-radius:.85rem;box-shadow:0 18px 65px #0007}

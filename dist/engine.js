@@ -57,7 +57,9 @@
     const features = keepNames(generated.features);
     const screens = keepNames(generated.screens);
     const userFlow = Array.isArray(generated.userFlow) ? generated.userFlow.slice(0, 6).map(step => ({
-      screen: text(step?.screen, 200), action: text(step?.action, 200)
+      screen: text(step?.screen, 500), action: text(step?.action, 200),
+      ...(['item','button','field','none'].includes(step?.trigger?.kind)&&typeof step.trigger.label==='string'
+        ?{trigger:{kind:step.trigger.kind,label:text(step.trigger.label,90)}}:{})
     })) : [];
     return { name: text(generated.name, 80) || text(project.name, 80) || kind.name,
       audience: text(answers.audience) || text(generated.audience) || kind.audience[0],
