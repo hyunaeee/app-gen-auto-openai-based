@@ -46,6 +46,7 @@ test('owner enrollment, gate, signed challenge, origin-bound credentials and pri
   assert.equal(auth.agentWorkflowVersion,1);
   assert.equal(auth.specialistWorkflowVersion,1);
   assert.equal(auth.designReferenceVersion,1);
+  assert.equal(auth.screenComponentVersion,1);
   assert.equal((await post('/api/specialist',{})).status,401);
   assert.equal(auth.imageGenerationAvailable,true);
   assert.equal((await post('/api/design-image',{})).status,401);

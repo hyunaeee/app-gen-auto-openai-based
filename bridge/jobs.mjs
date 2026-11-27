@@ -7,6 +7,7 @@ import '../dist/ui-kits.js';
 import '../dist/gallery-references.js';
 import '../dist/web-references.js';
 import '../dist/map-runtime.js';
+import '../dist/screen-components.js';
 import '../dist/team.js';
 
 const string={type:'string'};
@@ -136,7 +137,14 @@ function prepare(data,kind) {
     const profile=globalThis.OfficeDesignLibrary.mobileProfile(payload.target);
     if(profile)payload.mobileProfile=profile;
   }
-  if(data.html)payload.html=cleanString(data.html,data.designKit?600000:400000);
+  if(data.html){
+    const limit=data.designKit?600000:400000;
+    // Installed component code is shipped with the app and is added back after each build.
+    // Charge only the original application against the existing model input budget.
+    const source=cleanString(data.html,limit+100000);
+    payload.componentRuntimeInstalled=globalThis.OfficeScreenComponents.installed(source);
+    payload.html=cleanString(globalThis.OfficeScreenComponents.strip(source),limit);
+  }
   if(data.checks){if(!Array.isArray(data.checks)||data.checks.length>80)throw fail();payload.checks=data.checks.map(c=>({label:cleanString(c.label,250),ok:c.ok===true,detail:cleanString(c.detail||'',4000),...(c.severity==='block'?{severity:'block'}:{})}));}
   if(kind==='supervise'){
     if(!Number.isInteger(data.handoffStage)||data.handoffStage<0||data.handoffStage>4)throw fail();
@@ -202,6 +210,8 @@ function checkedScenarios(tests){
 export async function job(kind,data,{runModel=generate,...options}={}) {
   if(!Object.hasOwn(schemas,kind))throw new StudioError(404,'not_found','작업을 찾을 수 없습니다.');
   const input=prepare(data,kind);
+  const components=globalThis.OfficeScreenComponents;
+  if(['build','review','supervise'].includes(kind))input.screenComponents=components.plan(input);
   const maps=globalThis.OfficeMaps,needsMap=maps.requested(input);
   if(needsMap)input.map={provider:'OpenStreetMap',installed:maps.installed(input.html||'')};
   // App-specific place controls and coordinates remain in the abbreviated source.
@@ -248,6 +258,8 @@ export async function job(kind,data,{runModel=generate,...options}={}) {
     directions+=' 공식 문서 수집기는 이번 요청 시점에 실제 GET으로 확인한 officialDocuments를 제공합니다. 웹 검색 도구가 없더라도 이 문서를 읽고 인용할 수 있습니다. 각 출처에서 evidence는 발췌문에 있는 5~16단어의 연속된 원문을 번역하거나 생략 기호를 넣지 않고 정확히 복사하세요. claim은 해당 인용이 뒷받침하는 하나의 구체적 한국어 진술이고 url은 제공된 문서 주소입니다. 추가 출처는 실제 검색에서 열린 공식 문서만 가능합니다. 어떠한 근거도 없을 때만 sources를 비우세요. blockers는 현재 소스와 검사 결과에서 구체적으로 확인할 수 있고 수정 가능한 핵심 동작 차단 결함만 적으세요. 각 결함에 사용자 조작·예상 결과·코드에서 확인한 실제 결과를 한 문장으로 적으세요. 증거 부족, 운영 계정, 스토어 승인, 실기기 시험, 일부 개선 제안은 outstanding 항목입니다. 재현 가능한 차단 결함이 없으면 blockers는 빈 배열이어야 합니다.';
   }
   if(kind==='build'){
+    input.componentCatalog=components.catalog();
+    directions+=' screenComponents는 승인한 화면에 어울리는 내장 컴포넌트 목록입니다. index를 같은 data-office-screen 번호에 대응시켜 각 화면에서 실제 레코드·양식·요약 등 의미에 맞는 컨테이너에 data-mo-component="auto"를 붙이세요. 첫 레코드만이 아니라 같은 컬렉션의 각 항목과 동적 생성 템플릿에도 적용하세요. 화면 안에서도 역할이 다른 카드나 입력 그룹에는 componentCatalog에서 맞는 kind를 골라 명시하세요. 데이터가 있는 제목·날짜·수치·상태 요소에 data-mo-part="title", "date", "value", "status"를 표시할 수 있고, 비주얼이 필요한 카드에는 빈 <span data-mo-slot="visual"></span>을 둘 수 있습니다. 앱에 실제 제목, 데이터, 원래 입력·버튼·점유 상태를 그대로 작성하세요. 역할을 채우려고 가짜 레코드, 빈 카드, 클릭되지 않는 컨트롤을 추가하지 마세요. 내장 라이브러리가 실제 컴포넌트를 오프라인으로 렌더하므로 data-mo-rendered 속성, 해당 엔진 스크립트·CSS는 작성하지 마세요. Figma 프레임이 있으면 그 디자인과 정보 우선순위를 존중하세요. 새로 연결할 계정은 필요하지 않습니다.';
     directions+=' 첫 화면에 이미지 자료가 필요한 경우 승인된 lead 구역의 콘텐츠에 맞는 위치에 <div data-mo-image-slot="design"></div>를 두세요. 저장된 시각 자료는 스튜디오가 삽입합니다. 빈 자리에 가짜 버튼, 가짜 이미지나 외부 src를 그리지 마세요.';
     input.layoutGrid=globalThis.OfficeDesignLibrary.layoutGrid;
     directions+=' layoutGrid는 와이어프레임과 구현이 공유하는 화면 그리드입니다. CSS px 단위의 unit, desktopMinWidth 및 데스크톱·모바일의 columns, margin, gutter를 적용하세요. 각 화면의 주 콘텐츠 래퍼에 mo-screen-grid를 붙이고 제목·입력·목록·주요 동작의 시작선을 열에 맞추세요. design.tokens.columns는 화면 그리드 안의 콘텐츠 묶음 수입니다. 화면 그리드의 열 수를 대체하지 않습니다. 그리드 안내선은 산출물에 그리지 마세요.';
@@ -266,6 +278,9 @@ export async function job(kind,data,{runModel=generate,...options}={}) {
     }
     if(input.checks?.some(c=>!c.ok))directions+=' 수정 단계입니다. 기존 html의 작동 기능과 선택을 유지하며 실패한 checks.detail을 하나씩 해결한 완전한 HTML을 반환하세요.';
     directions+=' acceptanceTests에 방금 작성한 HTML의 대표 사용자 과업을 확인하는 실행 시나리오 1개 또는 2개를 넣으세요. 각각 한글 label, 순서대로 2~6개 steps로 구성합니다. 각 selector는 실제 HTML에 있는 유일하고 안정된 짧은 CSS 선택자이며, HTML에 id를 지정해 사용하세요. fill은 텍스트 입력, change는 select/checkbox 변경, click은 실제 동작 실행입니다. 그 뒤 반드시 assertText(화면 문자열 포함)·assertValue(값 정확히 일치)·assertPresent(보이기) 중 하나로 그 조작에 의해 새로 생긴 결과를 확인하세요. 앱의 무관한 요소를 검사하는 것은 실패입니다. step.value를 click/assertPresent에서는 빈 문자열로 쓰고 다른 단계에서는 고정된 테스트 문자열을 지정하세요. 예측 불가능한 시각·난수는 기대값으로 쓰지 마세요. 모든 시나리오는 같은 빈 테스트 문서에서 순서대로 동작합니다.';
+  }
+  if((kind==='review'||kind==='supervise')&&input.html){
+    directions+=' screenComponents는 화면명과 이용 동선에서 선택한 역할입니다. componentRuntimeInstalled는 원본에 내장 렌더러가 포함된 상태이며, 입력 HTML에서는 엔진 자체만 생략했습니다. 실제 화면에 조합된 컴포넌트는 전달된 브라우저 검사에서 관찰한 결과와 데이터·조작 동작을 바탕으로 확인하세요.';
   }
   const {value,opened,searches,usage}=await runModel({instructions:directions,schema:schemas[kind],input,review:kind==='review',...options,route:stageModels[kind]});
   const metadata={available:true,worker,...(usage?{usage}:{})};
@@ -300,7 +315,9 @@ export async function job(kind,data,{runModel=generate,...options}={}) {
       const composed=applyComposition(source,finalComposition,input.design?.tokens?.gap);
       const mapped=needsMap?maps.apply(composed):maps.placeholder(composed);
       if(needsMap&&!maps.installed(mapped))throw invalidOutput();
-      return {...metadata,...(finalComposition?{composition:finalComposition}:{}),html:protectArtifact(mapped,maps),acceptanceTests:checkedScenarios(value.acceptanceTests)};
+      const assembled=components.apply(mapped,input.screenComponents);
+      if(!components.installed(assembled))throw invalidOutput();
+      return {...metadata,...(finalComposition?{composition:finalComposition}:{}),html:protectArtifact(assembled,maps),acceptanceTests:checkedScenarios(value.acceptanceTests)};
     }
     const now=new Date().toISOString();
     const officialHosts=platformHosts(input.target);

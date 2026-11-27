@@ -463,16 +463,15 @@
   function designEvidence(p,step){
     const source=step===2?{...p,generatedHtml:p.prototypeHtml||p.generatedHtml}:p;
     const panel=window.OfficeDesignEvidence.render(source,design(step===2?p:designPreview(p)),locale.lang);
-    if(C.workspace?.designReferenceVersion!==0)return panel;
-    return panel.replace('</section>','<p class="figma-next">'+t('새 앱 디자인 지침과 Figma 프레임을 제작에 적용하려면 실행기를 업데이트하세요.','Update the launcher to build with the new mobile guidelines and Figma frames.')+' <a href="/assets/naoner-windows.zip" download>Windows</a> · <a href="/assets/naoner-macos.zip" download>macOS</a></p></section>');
+    if(C.workspace?.designReferenceVersion!==0&&C.workspace?.screenComponentVersion!==0)return panel;
+    return panel.replace('</section>','<p class="figma-next">'+t('최신 실행기를 사용하면 제작 모델도 화면별 컴포넌트를 골라 배치합니다.','Update the launcher so the build model can place components for each screen.')+' <a href="/assets/naoner-windows.zip" download>Windows</a> · <a href="/assets/naoner-macos.zip" download>macOS</a></p></section>');
   }
   function updateDesignEvidence(p){
     const panel=root.querySelector('[data-design-evidence]');
     if(!panel)return;
-    const open=panel.querySelector('details')?.open;
+    const open=new Set([...panel.querySelectorAll('details[open]')].map(detail=>detail.hasAttribute('data-component-plan')?'components':'sources'));
     panel.outerHTML=designEvidence(p,focused??Math.min(p.stage,4));
-    const disclosure=root.querySelector('[data-design-evidence] details');
-    if(open&&disclosure)disclosure.open=true;
+    for(const detail of root.querySelectorAll('[data-design-evidence] details'))detail.open=open.has(detail.hasAttribute('data-component-plan')?'components':'sources');
   }
   function wire(p,editable){
     const spec=getSpec(p),screens=[...new Set(spec.screens)];
@@ -565,7 +564,9 @@
     return '<div class="delivery"><h3>배포 인계</h3><p>'+h(p.target==='web'?'패키지를 내려받은 뒤 본인의 Vercel 계정에서 프로젝트를 연결하세요.':'개발자 계정에서 번들 식별자, 서명과 심사 정보를 등록하세요.')+'</p><div class="actions">'+btn('export',icon('download')+' 패키지 다운로드','primary')+'<a class="quiet" href="'+dest[1]+'" target="_blank" rel="noopener">'+dest[0]+' 로그인</a></div><label>배포 계정 또는 프로젝트 주소 <input id="destination" value="'+h(p.destination||'')+'" maxlength="250" placeholder="'+(p.target==='web'?'https://vercel.com/내-계정':'개발자 팀 또는 앱 식별자')+'"></label>'+btn('destination','인계 기록 저장','quiet')+'</div>';
   }
   function frame(slot,p){
-    const f=document.createElement('iframe');f.setAttribute('sandbox','allow-scripts allow-forms');f.title='생성한 서비스 미리보기';f.referrerPolicy='no-referrer';const saved=(slot.dataset.version==='prototype'&&p.prototypeHtml)||p.generatedHtml;const source=saved?(window.OfficeMaps?.prepare(saved,p)??saved):E.renderArtifact(p);
+    const f=document.createElement('iframe');f.setAttribute('sandbox','allow-scripts allow-forms');f.title='생성한 서비스 미리보기';f.referrerPolicy='no-referrer';
+    const preview=slot.dataset.version==='prototype'&&p.prototypeHtml?{...p,stage:2,generatedHtml:p.prototypeHtml}:p;
+    const source=E.renderArtifact(preview)||(window.OfficeMaps?.prepare(preview.generatedHtml||'',preview)??preview.generatedHtml??'');
     const policy='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; connect-src \'none\'; frame-src \'none\'; form-action \'none\'; base-uri \'none\'">';
     // Legacy artifacts may omit a head. Apply the preview policy before any project markup.
     const secured=source.replace(/^\s*(?:<!doctype\s+html\s*>)?/i,opening=>opening+(window.OfficeMaps?.policy(policy,source)||policy));

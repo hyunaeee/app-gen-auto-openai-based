@@ -93,7 +93,7 @@
     const kit=byId.get(id);if(!kit)return '';
     const pack=families[pairing[id]];
     return kit.name+' '+kit.version+' · '+kit.description+' 기본 토큰 '+JSON.stringify(kit.runtimeTokens)+
-      '. 실제 조작에는 button, label, input, nav 같은 시맨틱 HTML을 사용하고 필요한 요소에 mo-button, mo-field, mo-card, mo-list, mo-tabs, mo-toolbar, mo-chip, mo-dialog, mo-switch를 적용하세요. '+
+      '. 실제 조작에는 button, label, input, nav 같은 시맨틱 HTML을 사용하고 필요한 요소에 mo-button, mo-field, mo-card, mo-list, mo-tabs, mo-toolbar, mo-chip, mo-dialog, mo-switch를 적용하세요. 칩이나 버튼의 배경을 직접 지정할 때는 그 면에서 읽을 수 있는 글자색도 함께 지정하세요. '+
       '아이콘은 '+pack.name+'을 사용하며 <span data-mo-icon="search"></span> 형식으로 표시합니다. 가능한 이름: '+Object.keys(pack.icons).join(', ')+
       '. 아이콘 단독 버튼에 접근 가능한 이름을 지정하세요. 라이브러리 CSS와 아이콘은 완성 시 로컬에서 삽입됩니다.';
   }
@@ -119,7 +119,8 @@ ${design.colorMode?':where(body){color:var(--mo-ink);background-color:var(--mo-p
 :where(.mo-list){display:grid;gap:var(--mo-space);margin:0;padding:0;list-style:none}
 :where(.mo-button){display:inline-flex;align-items:center;justify-content:center;gap:.45em;padding:.5em 1em;border:0;border-radius:var(--mo-radius);background:var(--mo-action);color:var(--mo-on-action);cursor:pointer}
 :where(.mo-field){width:100%;padding:.55em .8em;border:1px solid #888;border-radius:var(--mo-radius);font-size:max(1rem,16px)}
-:where(.mo-chip){display:inline-flex;gap:.35em;align-items:center;padding:.2em .6em;border-radius:var(--mo-radius);background:var(--mo-accent);color:${ink(accent)}}
+:where(.mo-chip){display:inline-flex;gap:.35em;align-items:center;padding:.2em .6em;border-radius:var(--mo-radius);color:inherit;background:color-mix(in srgb,currentColor 8%,transparent)}
+:where(button.mo-chip[aria-pressed="true"],.mo-chip[role="option"][aria-selected="true"]){background:var(--mo-accent);color:${ink(accent)}}
 :where(.mo-switch){accent-color:var(--mo-action);width:1.3rem;height:1.3rem}
 :where([data-mo-icon]){display:inline-flex;align-items:center;vertical-align:-.13em}
 ${mobile?`

@@ -216,10 +216,15 @@
     return designAt(project,Math.max(0,Math.min(50000004,id)));
   }
   function applyProjectKit(project, html) {
-    if (!project.designKit || !html) return html;
-    const design = chosenDesign(project);
-    const withKit = globalThis.OfficeDesignLibrary.apply(html, design.kitId, design);
-    return globalThis.OfficeGalleryReferences.apply(withKit, design.galleryId);
+    if (!html) return html;
+    let styled=html;
+    if(project.designKit){
+      const design=chosenDesign(project);
+      styled=globalThis.OfficeDesignLibrary.apply(html,design.kitId,design);
+      styled=globalThis.OfficeGalleryReferences.apply(styled,design.galleryId);
+    }
+    const components=globalThis.OfficeScreenComponents;
+    return components?components.apply(styled,components.plan({...project,spec:spec(project)})):styled;
   }
   function accentInk(hex) {
     const channels = hex.slice(1).match(/../g).map(v=>parseInt(v,16)/255).map(v=> v <= 0.04045 ? v/12.92 : ((v+0.055)/1.055)**2.4);
@@ -468,13 +473,21 @@
   }
 
   // Runs only inside the temporary sandbox, with a fresh, opaque origin.
-  function browserProbe(ticket, local, cases, layout, layoutOnly, inspectMap) {
+  function browserProbe(ticket, local, cases, layout, layoutOnly, inspectMap, componentLabels) {
     if(inspectMap)document.documentElement.setAttribute('data-mo-map-probe','');
     const faults = [];
     addEventListener('error', e => { if (e.message) faults.push(String(e.message).slice(0,160)); });
     addEventListener('unhandledrejection', () => faults.push('처리되지 않은 비동기 오류'));
     const wait = ms => new Promise(resolve => setTimeout(resolve,ms));
     const shown = el => el && el.getClientRects().length > 0 && (typeof el.checkVisibility === 'function' ? el.checkVisibility({visibilityProperty:true,opacityProperty:true}) : getComputedStyle(el).visibility !== 'hidden');
+    const seenComponents=new Set();
+    function observeComponents(){
+      if(!componentLabels||layoutOnly)return;
+      for(const el of document.querySelectorAll('[data-mo-rendered]')){
+        const kind=el.dataset.moRendered;
+        if(Object.hasOwn(componentLabels,kind)&&shown(el))seenComponents.add(componentLabels[kind]);
+      }
+    }
     function visibleContent(body) {
       if (!body) return false;
       const nodes = document.createTreeWalker(body,NodeFilter.SHOW_TEXT);
@@ -537,6 +550,7 @@
           }
           if (!observed.ok) throw new Error('기대 ' + (step.action === 'assertPresent' ? '화면 표시' : step.action === 'assertText' || step.action === 'assertValue' ? compact(step.value) : '조작 가능한 대상') + ' / 관찰 ' + observed.value);
           if (!isAssertion) await Promise.resolve();
+          observeComponents();
         } catch(error) {
           result('기능 · '+test.label,false,(index+1)+'단계 '+step.action+' '+compact(step.selector)+' · '+compact(error.message),'block');return;
         }
@@ -560,6 +574,7 @@
           return;
         }
         result('브라우저 렌더링',visible,visible ? '격리된 브라우저 창에서 내용과 레이아웃을 확인했습니다.' : '브라우저에 표시 가능한 본문을 확인하지 못했습니다.','block');
+        observeComponents();
         const viewport = document.documentElement.clientWidth || innerWidth;
         if(layout){
           const usable=el=>shown(el)&&el.getBoundingClientRect().width>=8&&el.getBoundingClientRect().height>=4;
@@ -647,6 +662,10 @@
           if (!cases.length) result('핵심 기능 시나리오',false,'미검증 · 생성된 소스에 실행용 기능 시나리오가 제공되지 않았습니다.','note');
           for (const test of cases) await runCase(test,result);
         }
+        if(componentLabels&&!layoutOnly){
+          observeComponents();
+          result('화면 컴포넌트 실행',seenComponents.size>0,seenComponents.size?'검수 중 화면에 표시된 유형 · '+[...seenComponents].join(', '):'이번 실행에서 데이터가 있는 컴포넌트의 표시를 확인하지 못했습니다.','note');
+        }
         await verifyMap();
       } catch(e) { faults.push(String(e.message || e).slice(0,160)); }
       result('초기 실행 오류',faults.length === 0, faults.length ? faults.join(' · ').slice(0,340) : '초기 실행에서 JavaScript 예외와 처리되지 않은 비동기 오류가 관찰되지 않았습니다.', 'block');
@@ -674,13 +693,15 @@
       };
       const timer = setTimeout(() => finish([{...check('브라우저 검수 환경',false,'검사 프레임에서 제한 시간 안에 결과를 받지 못했습니다. 스튜디오 탭을 표시한 뒤 현재 소스로 다시 검수해 주세요.', 'block'),environment:true}]),6500 + plan.cases.reduce((n,t)=>n+t.steps.length*550,0));
       window.addEventListener('message',receive);
-      const args=[ticket,typeof project.generatedHtml!=='string',layoutOnly&&!mapInstalled?[]:plan.cases,project.composition?.layout||null,layoutOnly,mapInstalled];
+      const args=[ticket,typeof project.generatedHtml!=='string',layoutOnly&&!mapInstalled?[]:plan.cases,project.composition?.layout||null,layoutOnly,mapInstalled,componentLabels];
       const probe = '<script>(' + browserProbe.toString() + ')(...' + encodeData(args) + ');<\/script>';
       frame.srcdoc = displayed.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/i, policy => policy + probe);
       document.body.append(host);
       container.append(frame);
     });}
     const mapInstalled=Boolean(globalThis.OfficeMaps?.installed(source));
+    const componentKit=globalThis.OfficeScreenComponents;
+    const componentLabels=componentKit?.installed(source)?Object.fromEntries(componentKit.catalog().map(({kind,label})=>[kind,label])):null;
     const checksByWidth=await Promise.all(project.composition||mapInstalled?[inspectViewport(375,false),inspectViewport(1024,true)]:[inspectViewport(375,false)]);
     const all=checksByWidth.flat();
     if(!mapInstalled)return {fingerprint,checks:all};

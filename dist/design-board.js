@@ -77,7 +77,7 @@
     return attrs.map(attr=>' '+attr.name+'="'+escape(attr.value)+'"').join('');
   }
 
-  function readScreenDocument(raw, includeRoutes=false) {
+  function readScreenDocument(raw, includeRoutes=false, project) {
     // Template contents stay inert throughout extraction, including their images and custom elements.
     const template = document.createElement('template');
     template.innerHTML = raw;
@@ -100,6 +100,8 @@
             (attr.name === 'src' && !/^data:image\/(?:png|gif|jpe?g|webp|avif);base64,/i.test(attr.value))) el.removeAttribute(attr.name);
       }
     }
+    const components=window.OfficeScreenComponents;
+    if(project&&components?.installed(raw))components.preview(content,components.plan(project));
     const head=pageHead.replace('<html lang="ko">',()=>'<html'+shellAttributes(raw,'html')+'>')+styles;
     const body='<body'+shellAttributes(raw,'body')+'>';
     const snapshot = inner => head+'<style>html{scrollbar-width:none}*{animation-play-state:paused!important;caret-color:transparent!important}</style></head>'+body+inner+'</body></html>';
@@ -109,7 +111,7 @@
   function storedScreens(project, titles) {
     const raw = project.generatedHtml?.trim() || project.prototypeHtml?.trim();
     if (!raw) return {matches: new Map()};
-    const {content,template,nav,scripts,snapshot}=readScreenDocument(raw,true);
+    const {content,template,nav,scripts,snapshot}=readScreenDocument(raw,true,project);
     const candidates = [...content.querySelectorAll('section,article,main,[role="tabpanel"],[data-screen],[data-page],[data-office-screen],[id]')].filter(el => !el.matches('input,select,textarea,button,a,label,nav,h1,h2,h3,h4') && (el.textContent.trim() || el.querySelector('input,img,svg,button')));
     const routes = routeCandidates(content,scripts);
     const matches = new Map(), used = new Set();
@@ -350,7 +352,7 @@
     if(proto!==primary)sources.push([proto,'기능 초안']);
     for(const [raw,kind] of sources) {
       if(typeof raw!=='string'||!raw.trim())continue;
-      const {template,content,snapshot}=readScreenDocument(raw);
+      const {template,content,snapshot}=readScreenDocument(raw,false,project);
       const visibleText=content.textContent.trim();
       const visual=content.querySelector('img[src],svg :is(path,rect,circle,polygon,use),button,input:not([type=hidden]),select,textarea');
       if(!visual && (!visibleText || /^(?:loading|please wait|로딩 중|불러오는 중)[\s.…!]*$/i.test(visibleText)))continue;

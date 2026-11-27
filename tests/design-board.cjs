@@ -37,6 +37,25 @@ const {chromium} = require('playwright');
     assert.ok(rows.slice(0,5).every(row=>row.hidden===false));
     assert.ok(rows.every(row=>row.scripts===0 && row.sandbox===''));
     assert.equal(rows[1].display,'');
+    await page.addScriptTag({path:path.join(__dirname,'../dist/screen-components.js')});
+    await page.evaluate(()=>{
+      const spec={name:'독립 서점',screens:['서점 찾기','신간 도서'],features:['서점에서 신간 찾기']};
+      const source='<!doctype html><html lang="ko"><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><main>'+
+        '<section data-office-screen="0"><h1>서점 찾기</h1><article data-mo-component="auto"><h2>골목책방</h2></article></section>'+
+        '<section data-office-screen="1" hidden><h1>신간 도서</h1><article data-mo-component="auto"><h2>겨울 정원</h2></article></section>'+
+        '</main><script>document.body.dataset.appRan="yes";</script></body></html>';
+      const project={id:'static-snapshot',target:'ios',generatedSpec:spec,brief:spec.name};
+      project.generatedHtml=OfficeScreenComponents.apply(source,OfficeScreenComponents.plan(project));
+      OfficeBoard.mount(document.querySelector('#board'),project,spec,{name:'시안',colors:['#202020','#ffffff','#303030']});
+    });
+    const snapshots=page.locator('.board-frame iframe');
+    const store=snapshots.nth(0).contentFrame(),books=snapshots.nth(1).contentFrame();
+    await store.locator('[data-mo-rendered="place-card"] [data-mo-component-art="store"] svg').waitFor();
+    assert.equal(await books.locator('[data-mo-rendered="media-card"] [data-mo-component-art="cover"]').textContent(),'겨울 정원');
+    for(const frame of [store,books]){
+      assert.equal(await frame.locator('script').count(),0);
+      assert.equal(await frame.locator('body').getAttribute('data-app-ran'),null);
+    }
     await page.addScriptTag({path:path.join(__dirname,'../dist/ui-kit-data.js')});
     await page.addScriptTag({path:path.join(__dirname,'../dist/ui-kits.js')});
     await page.addScriptTag({path:path.join(__dirname,'../dist/gallery-references.js')});

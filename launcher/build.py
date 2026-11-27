@@ -8,7 +8,7 @@ SHARED = (
     "bridge/member.mjs", "bridge/run.mjs", "bridge/owner.mjs", "bridge/recovery.mjs",
     "bridge/vault.mjs", "bridge/jobs.mjs", "bridge/research.mjs", "bridge/codex.mjs",
     "bridge/compositions.mjs", "bridge/supervisor.mjs", "bridge/design-image.mjs",
-    "dist/map-runtime.js", "dist/team.js", "dist/ui-kit-data.js", "dist/ui-kits.js", "dist/web-references.js", "dist/gallery-references.js",
+    "dist/map-runtime.js", "dist/team.js", "dist/ui-kit-data.js", "dist/ui-kits.js", "dist/web-references.js", "dist/gallery-references.js", "dist/screen-components.js",
 )
 
 

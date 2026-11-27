@@ -84,7 +84,7 @@ export function createBridge({folder=root,read=readAccount,login=startLogin,runJ
         tokens.set(token,{origin,installationId:owner.installationId,expires:now+ttl});
         return status(res,200,{
           assertion:owner.assertion(origin,body.nonce),publicKey:owner.publicPem,installationId:owner.installationId,
-          token,vaultKey:owner.vaultKey,resumableJobs:true,modelPolicyVersion:1,agentWorkflowVersion:1,specialistWorkflowVersion:1,designReferenceVersion:1,imageGenerationAvailable:hasImageKey(),profile:{email:account.email.trim(),nickname:await readNickname(folder,owner)}
+          token,vaultKey:owner.vaultKey,resumableJobs:true,modelPolicyVersion:1,agentWorkflowVersion:1,specialistWorkflowVersion:1,designReferenceVersion:1,screenComponentVersion:1,imageGenerationAvailable:hasImageKey(),profile:{email:account.email.trim(),nickname:await readNickname(folder,owner)}
         });
       }
       const credential=req.headers.authorization?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1];

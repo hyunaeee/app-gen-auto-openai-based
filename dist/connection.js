@@ -63,6 +63,7 @@
     current={token:data.token,vaultKey:data.vaultKey,subject,profile,profileStatus,modelPolicyVersion:data.modelPolicyVersion===1?1:0,agentWorkflowVersion:data.agentWorkflowVersion===1?1:0,imageGenerationAvailable:data.imageGenerationAvailable===true,resumableJobs:data.resumableJobs===true,role:identity.role||'owner',isOwner:identity.isOwner??(identity.role!=='guest'),cloudAvailable:identity.cloudAvailable===true,backupEnabled:identity.backupEnabled===true};
     current.specialistWorkflowVersion=data.specialistWorkflowVersion===1?1:0;
     current.designReferenceVersion=data.designReferenceVersion===1?1:0;
+    current.screenComponentVersion=data.screenComponentVersion===1?1:0;
     if(changed)accountChanged();
     sessions?.postMessage({type:'login',subject});
     return current;
@@ -160,8 +161,8 @@
     },
     get workspace(){
       if(!current)return null;
-      const {subject,role,isOwner,cloudAvailable,backupEnabled,profile,profileStatus,modelPolicyVersion,agentWorkflowVersion,specialistWorkflowVersion,designReferenceVersion,imageGenerationAvailable}=current;
-      return Object.freeze({subject,role,isOwner,cloudAvailable,backupEnabled,profile,profileStatus,modelPolicyVersion,agentWorkflowVersion,specialistWorkflowVersion,designReferenceVersion,imageGenerationAvailable});
+      const {subject,role,isOwner,cloudAvailable,backupEnabled,profile,profileStatus,modelPolicyVersion,agentWorkflowVersion,specialistWorkflowVersion,designReferenceVersion,screenComponentVersion,imageGenerationAvailable}=current;
+      return Object.freeze({subject,role,isOwner,cloudAvailable,backupEnabled,profile,profileStatus,modelPolicyVersion,agentWorkflowVersion,specialistWorkflowVersion,designReferenceVersion,screenComponentVersion,imageGenerationAvailable});
     },
     async setNickname(nickname){
       const epoch=sessionEpoch,session=await ensure();

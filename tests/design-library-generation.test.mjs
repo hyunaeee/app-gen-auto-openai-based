@@ -35,7 +35,8 @@ test('phase workers hand their own artifacts to the selected composition without
     assert.ok(result.html.includes(library.compositionCSS(layout,20)));
     const prior=result.html.replace('</body>','<script>const example=\'<style data-mo-composition-contract="1">example</style>\'</script></body>');
     const repaired=await job('build',{...input,html:prior,checks:[{label:'조작',ok:false}]},{async runModel(args){
-      assert.equal(args.input.html,prior);
+      assert.equal(args.input.componentRuntimeInstalled,true);
+      assert.equal(args.input.html,globalThis.OfficeScreenComponents.strip(prior));
       return {value:{html:prior,acceptanceTests:[scenario]}};
     }});
     assert.equal(repaired.worker,'repair');
@@ -249,6 +250,42 @@ test('mobile builds and repairs receive platform guidance and only the selected 
   for(const invalid of [{nodeId:'5:9'},{url:reference.url+'&secret=x'},{url:reference.url+'#private'},{url:reference.url.replace('1-2','1%253A2')},{fonts:Array(7).fill('font')},{spacing:[Infinity]},
       {colors:['red']},{layoutGrids:[{pattern:'script'}]},{components:['x'.repeat(81)]}]){
     await assert.rejects(job('build',{brief:'메모 앱',figmaReference:{...reference,...invalid}},{runModel(){throw Error('unexpected call');}}),{code:'invalid_input'});
+  }
+});
+
+test('screen components use approved screens across builds and repairs, including standalone web apps',async()=>{
+  const spec={name:'책방',description:'서점에서 신간을 발견합니다.',audience:'독자',features:['신간 담기'],screens:['주변 서점','신간 도서'],
+    userFlow:[{screen:'주변 서점',action:'서점 위치 보기'},{screen:'신간 도서',action:'책을 읽을 목록에 담기'}]};
+  const fixture=html.replace('<h1>개인 메모</h1>','<section data-office-screen="0"><article data-mo-component="auto"><h2 data-mo-part="title">골목책방</h2></article></section>');
+  const components=globalThis.OfficeScreenComponents;
+  for(const target of ['ios','android','web']){
+    const request={target,brief:'우리 동네 책방과 새로 나온 책을 찾아 담는 앱',spec,
+      screenComponents:[{index:0,kind:'unlisted'}]};
+    let prior=fixture;
+    for(const phase of ['prototype','final','repair']){
+      const result=await job('build',{...request,phase,html:prior},{async runModel({input,instructions}){
+        assert.equal(input.componentRuntimeInstalled,phase!=='prototype');
+        assert.equal(components.installed(input.html),false);
+        assert.ok(input.html.includes('<h2 data-mo-part="title">골목책방</h2>'));
+        assert.deepEqual(input.screenComponents.map(row=>row.screen),spec.screens);
+        assert.deepEqual(input.screenComponents.map(row=>row.index),[0,1]);
+        assert.deepEqual(input.screenComponents.map(row=>row.kind),['place-card','media-card']);
+        assert.match(instructions,/data-mo-component="auto"/);
+        assert.match(instructions,/동적 생성 템플릿/);
+        assert.equal(input.figmaReference,undefined);
+        return {value:{html:input.html,acceptanceTests:[scenario]}};
+      }});
+      prior=result.html;
+      assert.ok(components.installed(prior));
+      assert.ok(prior.includes("connect-src 'none'"));
+      assert.ok(prior.includes('document.querySelector("#add").onclick'));
+    }
+    await job('supervise',{...request,handoffStage:2,html:prior,checks:[{label:'기록 저장',ok:true}]},{async runModel({input}){
+      assert.equal(input.componentRuntimeInstalled,true);
+      assert.equal(components.installed(input.html),false);
+      assert.equal(input.screenComponents.length,2);
+      return {value:{summary:'조작 확인',passed:true,findings:[]}};
+    }});
   }
 });
 

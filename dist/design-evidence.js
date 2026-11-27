@@ -31,7 +31,8 @@
     const kit=library.get(selected?.kitId);
     const actual=inspect(project.generatedHtml);
     const frame=project.figmaReference?.url===project.figmaUrl&&/^https:\/\/www\.figma\.com\/design\//.test(project.figmaUrl)?project.figmaReference:null;
-    if(!kit&&!actual?.kit&&!actual?.ref&&!frame)return '';
+    const bindings=globalThis.OfficeScreenComponents?.plan(project)||[];
+    if(!kit&&!actual?.kit&&!actual?.ref&&!frame&&!bindings.length)return '';
     const profile=library.mobileProfile?.(project.target);
     const ref=gallery.get(selected?.galleryId);
     const sources=kit?globalThis.OfficeWebReferences.select(project).map(row=>globalThis.OfficeKitCatalog.displayReference(row,lang)):[];
@@ -64,10 +65,12 @@
       if(actual.ref)parts.push(actual.ref.title+' · '+t('갤러리 스타일과 연결된 요소 '+actual.refElements+'개',actual.refElements+' element'+(actual.refElements===1?'':'s')+' with gallery styles'));
       status=parts.join(' / ')||t('저장된 화면에서 라이브러리 스타일을 찾지 못했습니다.','No library styles were found in the saved screen.');
     }
+    const perScreen=bindings.length?'<details data-component-plan><summary>'+t('화면별 자동 컴포넌트','Automatic screen components')+'</summary><ul>'+bindings.map(item=>
+      '<li><b>'+esc(item.screen||t('시작 화면','Start screen'))+'</b><p>'+esc(lang==='en'?item.kind.replace(/-/g,' '):item.label)+'</p></li>').join('')+'</ul><a class="kit-source" href="/samples/component-comparison/index.html" target="_blank" rel="noopener">'+t('완성 화면 전후 비교','Compare finished screens')+' ↗</a></details>':'';
     return '<section class="design-evidence" data-design-evidence><h3>'+t('디자인 참고 자료','Design references')+'</h3>'+
       (rows.length?'<details><summary>'+t('선택한 자료','Selected sources')+'<small>'+summary+'</small></summary>'+
       '<p>'+t('기획·제작에 전달하는 저장된 패턴입니다.','Saved patterns used to brief the planning and build agents.')+'</p><ul>'+rows.join('')+'</ul></details>':'')+
-      '<p class="design-evidence-result" data-design-result><b>'+t('저장된 화면 HTML','Saved screen HTML')+'</b><span>'+esc(status)+'</span></p></section>';
+      perScreen+'<p class="design-evidence-result" data-design-result><b>'+t('저장된 화면 HTML','Saved screen HTML')+'</b><span>'+esc(status)+'</span></p></section>';
   }
   globalThis.OfficeDesignEvidence=Object.freeze({render});
 })();

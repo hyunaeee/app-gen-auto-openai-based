@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>동네책방 화면 비교 · 나오너</title>
+  <link rel="stylesheet" href="comparison.css">
+</head>
+<body>
+  <main>
+    <header class="masthead"><a href="/" aria-label="나오너 홈"><b>MO</b> 나오너</a><span>제작 사례</span></header>
+    <h1>동네책방의 두 버전</h1>
+    <p class="intro">“동네 독립서점의 신간을 보고 내 책장에 담는 앱을 만들어줘.” 같은 요구사항과 사진, 색상으로 만든 두 앱의 실제 화면입니다.</p>
+    <section class="comparison" aria-label="화면별 이전 버전과 현재 버전 비교">
+      <input class="choice" type="radio" id="home" name="scene" checked aria-label="첫 화면 보기">
+      <label for="home">첫 화면</label>
+      <input class="choice" type="radio" id="release" name="scene" aria-label="신간 화면 보기">
+      <label for="release">신간 화면</label>
+      <div class="notes">
+        <p class="home">이전 버전은 서점 사진을 목록 위에 놓았습니다. 현재 버전은 사진과 주소, 영업시간을 한 카드에 모았습니다.</p>
+        <p class="release">두 버전 모두 책을 내 책장에 담을 수 있습니다. 현재 버전에서는 신간 목록과 내 책장에 같은 책 카드 형식이 적용됩니다.</p>
+      </div>
+      <div class="screens">
+        <figure>
+          <figcaption><span>이전 버전</span><small>기본 생성</small></figcaption>
+          <img class="home" src="before-home.webp" alt="이전 첫 화면. 서점 사진 아래에 서점 목록과 신간 보기 버튼이 있습니다." width="390" height="844">
+          <img class="release" src="before-release.webp" alt="이전 신간 화면. 가로 목록에 표지와 책 정보가 있고 그 아래 책장에 담기 버튼이 있습니다." width="390" height="844">
+        </figure>
+        <figure>
+          <figcaption><span>현재 버전</span><small>화면별 컴포넌트 적용</small></figcaption>
+          <img class="home" src="after-home.webp" alt="현재 첫 화면. 사진, 서점 이름, 주소와 영업시간을 한 장소 카드에 모았습니다." width="390" height="844">
+          <img class="release" src="after-release.webp" alt="현재 신간 화면. 책 카드에 표지와 제목, 저자, 장르를 담고 아래에 책장에 담기 버튼을 배치했습니다." width="390" height="844">
+        </figure>
+      </div>
+    </section>
+    <footer>같은 모델을 두 번 실행한 결과입니다. Figma 연결 없이 생성하고 390 × 844 크기의 모바일 브라우저에서 촬영했습니다.</footer>
+  </main>
+</body>
+</html>

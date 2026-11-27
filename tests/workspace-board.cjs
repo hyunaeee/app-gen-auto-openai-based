@@ -274,7 +274,9 @@ async function run() {
     const evidence=page.locator('[data-design-evidence]');
     await evidence.waitFor();
     assert.match(await evidence.locator('[data-design-result]').innerText(),/UI 요소 3개/);
-    await evidence.locator('summary').click();
+    await evidence.locator('details:not([data-component-plan]) summary').click();
+    await evidence.locator('[data-component-plan] summary').click();
+    assert.match(await evidence.locator('[data-component-plan]').innerText(),/장소 카드/);
     assert.equal(await evidence.locator('[data-design-frame] a').getAttribute('href'),savedDesign);
     assert.match(await evidence.locator('[data-design-frame]').innerText(),/Inter.*8 \/ 16px/);
     assert.equal(await evidence.locator('[data-design-pattern] a').count(),2);
