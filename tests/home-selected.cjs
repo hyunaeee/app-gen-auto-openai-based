@@ -183,6 +183,15 @@ async function exercise(page,{newest,older,latestId,secondGuest}) {
     assert.ok(!text.includes(newest)&&!text.includes(older),'Another account’s project name leaked');
     assert.equal(await page.locator('.mo-project-card[data-stage] iframe').count(),0,'Private project thumbnails must not exist outside their own workspace');
   };
+  async function checkGuidePoster(guide,lang,width){
+    const asset='/assets/workflow-crew-'+lang+(width<=700?'-mobile':'')+'.webp';
+    await guide.locator('img').scrollIntoViewIfNeeded();
+    // Resizing and switching languages can replace an in-flight picture source.
+    await page.waitForFunction(path=>Array.from(document.querySelectorAll('[data-flow-guide][open] img')).some(img=>
+      img.complete&&img.naturalWidth&&new URL(img.currentSrc).pathname===path),asset);
+    await guide.locator('img').evaluate(img=>img.decode());
+    assert.equal(await guide.locator('a[target="_blank"]:visible').getAttribute('href'),asset);
+  }
   const roadmap=async()=>{
     const section=page.locator('.mo-roadmap');
     await section.waitFor({state:'visible'});
@@ -194,13 +203,11 @@ async function exercise(page,{newest,older,latestId,secondGuest}) {
     assert.ok(!await guide.evaluate(el=>el.open));
     for(const width of [360,1280]){
       await page.setViewportSize({width,height:820});await summary.focus();await page.keyboard.press('Enter');
-      await guide.locator('img').evaluate(img=>img.decode());
-      assert.equal(await guide.locator('img').getAttribute('src'),'/assets/workflow-ko.svg');
+      await checkGuidePoster(guide,'ko',width);
       if(process.env.FLOWCHART_CAPTURE_DIR&&state==='studio')
         await guide.screenshot({path:path.join(process.env.FLOWCHART_CAPTURE_DIR,'production-roadmap-'+width+'.png')});
       await zoom.check();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-      await page.evaluate(()=>OfficeLocale.setLang('en'));await guide.locator('img').evaluate(img=>img.decode());
-      assert.equal(await guide.locator('img').getAttribute('src'),'/assets/workflow-en.svg');
+      await page.evaluate(()=>OfficeLocale.setLang('en'));await checkGuidePoster(guide,'en',width);
       assert.ok(await zoom.isChecked());await zoom.uncheck();await summary.click();await page.evaluate(()=>OfficeLocale.setLang('ko'));
     }
     // A second home visit draws four cards from the same browser deck. Isolate this link check from the deck test below.
@@ -299,6 +306,7 @@ async function exercise(page,{newest,older,latestId,secondGuest}) {
   assert.equal(await page.locator('.project-row').count(),4);
   await page.locator('a.company').click();
   await draft.waitFor();
+  assert.equal(await page.locator('.mo-compose .ui-mock-picker,.mo-compose .mo-figma-link,.mo-compose [data-visual-panel],.mo-compose .design-image-options,.mo-compose .visual-workflow').count(),0);
   await captures(page,'home-studio');
   const visitPicks=await recommendations();
   await page.locator('[data-mode=guided]').click();
@@ -316,10 +324,10 @@ async function exercise(page,{newest,older,latestId,secondGuest}) {
   const guide=page.locator('[data-workflow-history] [data-flow-guide]');
   for(const width of [360,1280]){
     await page.setViewportSize({width,height:820});await guide.locator('summary').click();
-    await guide.locator('img').evaluate(img=>img.decode());await guide.locator('[data-flow-zoom]').check();
+    await checkGuidePoster(guide,'ko',width);await guide.locator('[data-flow-zoom]').check();
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     await page.evaluate(()=>OfficeLocale.setLang('en'));
-    assert.equal(await guide.locator('img').getAttribute('src'),'/assets/workflow-en.svg');
+    await checkGuidePoster(guide,'en',width);
     assert.ok(await guide.locator('[data-flow-zoom]').isChecked());
     await page.evaluate(()=>OfficeLocale.setLang('ko'));await guide.locator('[data-flow-zoom]').uncheck();
     if(process.env.FLOWCHART_CAPTURE_DIR)

@@ -37,7 +37,7 @@ function request(data){
     const subject=field(asset.subject,500),alt=field(asset.alt,240);
     const [aspectRatio,size]=aspectSettings[asset.aspect];
     const directions={
-      icon:'Create a single custom product icon, centered on the brand canvas with a consistent optical stroke weight, strong figure–ground contrast, a crisp silhouette at 48px and 12% optical padding. Choose one meaningful detail. Keep the full silhouette in frame.',
+      icon:'Create a single custom product icon on the specified flat surface color, with a consistent optical stroke weight, strong contrast, a crisp silhouette at 48px and 12% optical padding. Keep the full silhouette in frame. Omit background tiles, badges, perimeter outlines and decorative shadows so empty-state icons blend directly into the page.',
       photo:'Create one editorial photograph of the specified subject for use inside the product. Give it a clear focal point, natural material detail and lighting that fits the approved palette. Keep the subject inside the crop-safe area.',
       illustration:'Draw one finished editorial illustration for this product in the approved palette. Establish a clear foreground, consistent geometry and lighting, and a focal subject. Keep important details clear of the crop edges.'
     };

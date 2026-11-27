@@ -16,22 +16,45 @@
   document.getElementById('title').textContent=frame.title=title;
   const download=document.getElementById('download');
   download.download='동네책방-'+id.toUpperCase()+'.html';
-  // The parent stores only this example's one book flag. The iframe keeps its opaque origin.
+  // Only this example's shelf keys pass through the opaque preview frame.
   const demoKey='mo.public-demo.bookshop.v1.'+id;
   const privateMode='이 브라우저는 저장을 제한하고 있어 책장은 이 화면에서만 유지됩니다.';
-  function shelfBridge(shelfKey,saved,parentOrigin){
-    const change=value=>{saved=value;parent.postMessage({demoShelf:value},parentOrigin);};
+  const allowed=new Map([[shelfKey,demoKey]]);
+  function shelfBridge(keys,initial,parentOrigin){
+    const allowed=new Set(keys),saved=new Set(initial);
+    function change(key,value){
+      if(!allowed.has(key))return;
+      if(value)saved.add(key);else saved.delete(key);
+      parent.postMessage({demoShelf:{key,value}},parentOrigin);
+    }
     const storage={
-      getItem(key){return key===shelfKey&&saved?'saved':null;},
-      setItem(key,value){if(key===shelfKey&&value==='saved')change(true);},
-      removeItem(key){if(key===shelfKey)change(false);}
+      getItem(key){return saved.has(key)?'saved':null;},
+      setItem(key,value){if(value==='saved')change(key,true);},
+      removeItem(key){change(key,false);}
     };
     Object.defineProperty(window,'localStorage',{value:Object.freeze(storage)});
+    window.addEventListener('message',event=>{
+      if(event.source!==parent||event.origin!==parentOrigin)return;
+      const update=event.data?.demoStorage;
+      if(!allowed.has(update?.key)||typeof update.value!=='boolean'||saved.has(update.key)===update.value)return;
+      if(update.value)saved.add(update.key);else saved.delete(update.key);
+      window.dispatchEvent(new StorageEvent('storage',{key:update.key,newValue:update.value?'saved':null}));
+    });
   }
   window.addEventListener('message',event=>{
-    if(event.origin!=='null'||event.source!==frame.contentWindow||typeof event.data?.demoShelf!=='boolean')return;
-    try{if(event.data.demoShelf)localStorage.setItem(demoKey,'saved');else localStorage.removeItem(demoKey);}
+    if(event.origin!=='null'||event.source!==frame.contentWindow)return;
+    const update=event.data?.demoShelf;
+    if(!allowed.has(update?.key)||typeof update.value!=='boolean')return;
+    const key=allowed.get(update.key);
+    try{if(update.value)localStorage.setItem(key,'saved');else localStorage.removeItem(key);}
     catch{notice.textContent=privateMode;}
+  });
+  window.addEventListener('storage',event=>{
+    if(event.storageArea!==localStorage)return;
+    for(const [key,parentKey] of allowed){
+      if(event.key===parentKey||event.key===null)
+        frame.contentWindow?.postMessage({demoStorage:{key,value:event.newValue==='saved'}},'*');
+    }
   });
   async function start(){
     const response=await fetch(source,{credentials:'omit',redirect:'error'});
@@ -40,11 +63,21 @@
     // A static host may send its own .txt filename. Package the same source under the app's HTML filename.
     download.href=URL.createObjectURL(new Blob([html],{type:'application/octet-stream'}));
     download.hidden=false;
-    let saved=false,available=true;
-    try{saved=localStorage.getItem(demoKey)==='saved';}catch{available=false;}
-    const bridge='<script>('+shelfBridge.toString()+')('+[shelfKey,saved,location.origin].map(value=>JSON.stringify(value)).join(',')+');<\/script>';
+    if(id==='f'){
+      const catalog=new DOMParser().parseFromString(html,'text/html').getElementById('bookshop-catalog');
+      for(const store of JSON.parse(catalog.textContent)){
+        for(const book of store.books){
+          if(!/^[a-z][a-z0-9-]{0,48}$/.test(book.id))throw Error('Invalid sample book ID');
+          allowed.set(shelfKey+'/'+book.id,demoKey+'/'+book.id);
+        }
+      }
+    }
+    const saved=[];
+    let available=true;
+    try{for(const [key,parentKey] of allowed)if(localStorage.getItem(parentKey)==='saved')saved.push(key);}catch{available=false;}
+    const bridge='<script>('+shelfBridge.toString()+')('+[[...allowed.keys()],saved,location.origin].map(value=>JSON.stringify(value)).join(',')+');<\/script>';
     frame.srcdoc=html.replace(/<head(?:\s[^>]*)?>/i,tag=>tag+bridge);
-    notice.textContent=available?'가상의 서점 예시입니다. 책장에 담은 책은 이 브라우저에서 앱별로 저장됩니다.':privateMode;
+    notice.textContent=available?'가상의 서점과 책을 담은 시연 앱입니다. 책장은 이 브라우저에 저장됩니다.':privateMode;
   }
   start().catch(()=>{notice.textContent='앱 파일을 불러오지 못했습니다. 페이지를 새로고침해 주세요.';});
 })();

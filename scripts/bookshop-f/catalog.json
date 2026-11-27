@@ -1,0 +1,38 @@
+[
+  {
+    "id": "corner",
+    "name": "모퉁이책방",
+    "neighborhood": "성북동",
+    "specialty": "에세이와 짧은 소설",
+    "alt": "청록색 문과 천막 차양이 있는 모퉁이책방",
+    "books": [
+      {"id":"alley","title":"골목을 걷는 문장들","author":"한여름","publisher":"낮은책","genre":"에세이"},
+      {"id":"postcards","title":"밤 우체국에서","author":"윤새봄","publisher":"등불문고","genre":"소설"},
+      {"id":"teacup","title":"찻잔의 자리","author":"문다정","publisher":"작은식탁","genre":"산문"}
+    ]
+  },
+  {
+    "id": "green",
+    "name": "초록문서점",
+    "neighborhood": "정릉동",
+    "specialty": "식물과 자연 관찰",
+    "alt": "정릉동 초록문서점의 입구",
+    "books": [
+      {"id":"fern","title":"고사리의 안부","author":"이보리","publisher":"그늘숲","genre":"식물 에세이"},
+      {"id":"seeds","title":"씨앗을 세는 저녁","author":"강솔","publisher":"한뼘밭","genre":"텃밭 일기"},
+      {"id":"lichens","title":"이끼가 그린 지도","author":"송해준","publisher":"돌틈","genre":"자연 관찰"}
+    ]
+  },
+  {
+    "id": "wave",
+    "name": "물결서가",
+    "neighborhood": "연남동",
+    "specialty": "여행기와 사진집",
+    "alt": "연남동 물결서가의 입구",
+    "books": [
+      {"id":"ferry","title":"마지막 배가 닿는 곳","author":"장은파","publisher":"항구의책","genre":"섬 여행기"},
+      {"id":"windows","title":"창가의 여행자","author":"백지안","publisher":"완행열차","genre":"여행 사진집"},
+      {"id":"tides","title":"물때를 적는 노트","author":"오유경","publisher":"물가출판","genre":"바다 기록"}
+    ]
+  }
+]

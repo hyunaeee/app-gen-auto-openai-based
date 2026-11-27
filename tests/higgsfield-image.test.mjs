@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {generatePersonalMock,higgsfieldImageAvailable} from '../bridge/higgsfield-image.mjs';
+import {generatePersonalMock,higgsfieldImageAvailable,loginUrlFromCli} from '../bridge/higgsfield-image.mjs';
 import {mkdtemp,mkdir,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {designImage} from '../bridge/design-image.mjs';
 
 const input={stage:'ui-mock',target:'ios',screen:'서점',brief:'신간 보기',projectName:'책방',palette:[],provider:'higgsfield'};
@@ -11,6 +12,60 @@ const image=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR
 const cdn='https://d8j0ntlcm91z4.cloudfront.net/example.png';
 const personalId='00000000-0000-4000-8000-000000000001';
 const catalog=JSON.stringify({items:[{name:'Nano Banana 2',job_type:'nano_banana_v2'},{name:' Nano  BANANA Pro ',job_type:'nano_banana_2'}]});
+
+function publicLoginUrl(){
+  const url=new URL('https://clerk.higgsfield.ai/oauth/authorize');
+  url.search=new URLSearchParams({
+    response_type:'code',client_id:'fixture-client',code_challenge_method:'S256',
+    code_challenge:'fixture-public-challenge',state:'fixture-state',redirect_uri:'http://127.0.0.1:49152/callback'
+  });
+  return url;
+}
+
+test('the CLI reader extracts only the public authorization URL from output or its own temporary sign-in page',async t=>{
+  const temp=await mkdtemp(join(tmpdir(),'mo-login-parser-'));
+  t.after(()=>rm(temp,{recursive:true,force:true}));
+  const page=join(temp,'higgsfield-auth-fixture','sign-in.html');
+  await mkdir(join(temp,'higgsfield-auth-fixture'));
+  const expected=publicLoginUrl().href;
+  const output='Opening the browser to sign in.\r\n'+pathToFileURL(page).href+'\r\nWaiting for authorization.';
+  await writeFile(page,'<!doctype html><a href="'+expected.replaceAll('&','&amp;')+'">Sign in</a>');
+  assert.equal(await loginUrlFromCli(output,temp),expected);
+  assert.equal(await loginUrlFromCli('Official authorization URL:\n'+expected+'\nWaiting for callback.',temp),expected);
+  assert.equal(await loginUrlFromCli(output,join(temp,'another-directory')),undefined);
+  await mkdir(join(temp,'unrelated'));
+  const unrelated=join(temp,'unrelated','sign-in.html');
+  await writeFile(unrelated,'<a href="'+expected+'">Sign in</a>');
+  assert.equal(await loginUrlFromCli(pathToFileURL(unrelated).href,temp),undefined);
+  await writeFile(page,'x'.repeat(33000)+'<a href="'+expected+'">Sign in</a>');
+  assert.equal(await loginUrlFromCli(output,temp),undefined);
+});
+
+test('authorization links require the Clerk endpoint, a public PKCE challenge and a local callback',async()=>{
+  const invalid=[
+    u=>{u.hostname='login.example.invalid';},
+    u=>{u.protocol='http:';},
+    u=>{u.pathname='/dashboard';},
+    u=>{u.hash='fragment';},
+    u=>u.searchParams.delete('state'),
+    u=>u.searchParams.set('code_challenge_method','plain'),
+    u=>u.searchParams.set('access_token','fixture'),
+    u=>u.searchParams.set('code_verifier','fixture'),
+    u=>u.searchParams.set('redirect_uri','https://example.invalid/callback'),
+    u=>u.searchParams.set('redirect_uri','http://localhost:49152/other-path'),
+    u=>u.searchParams.set('redirect_uri','http://localhost:49152/callback?scope=other'),
+    u=>u.searchParams.set('redirect_uri','http://localhost/callback')
+  ];
+  for(const change of invalid){
+    const url=publicLoginUrl();change(url);
+    assert.equal(await loginUrlFromCli(url.href),undefined);
+  }
+  for(const host of ['localhost','[::1]']){
+    const url=publicLoginUrl();url.searchParams.set('redirect_uri','http://'+host+':49152/callback');
+    assert.equal(await loginUrlFromCli(url.href),url.href);
+  }
+});
+
 function fixture(status='No workspace selected.',result={status:'completed',result_url:cdn}){
   const calls=[];
   const run=async(folder,args,options)=>{

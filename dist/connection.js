@@ -68,7 +68,9 @@
     current.uiMockReferenceVersion=data.uiMockReferenceVersion===1?1:0;
     current.uiMockProviderVersion=data.uiMockProviderVersion===1?1:0;
     current.visualAssetsVersion=data.visualAssetsVersion===1?1:0;
+    current.sampleDataVersion=data.sampleDataVersion===1?1:0;
     current.personalImageLoginVersion=data.personalImageLoginVersion===1?1:0;
+    current.personalOAuthLinkVersion=data.personalOAuthLinkVersion===1?1:0;
     current.higgsfieldImageAvailable=current.uiMockProviderVersion===1&&data.higgsfieldImageAvailable===true;
     if(changed)accountChanged();
     sessions?.postMessage({type:'login',subject});
@@ -149,10 +151,10 @@
     return data;
   }
   window.OfficeConnection={ensure,api,connectionMessage,
-    async connectPersonalImage(showProgress){
+    async connectPersonalImage(showProgress,workspaceId){
       const session=await ensure(),subject=session.subject;
       if(!session.personalImageLoginVersion)throw Error(t('최신 실행기로 다시 연결해 주세요.','Reconnect with the latest launcher.'));
-      let result=await post('personal-image-login',{action:'start'},35000,false,subject);
+      let result=await post('personal-image-login',workspaceId?{action:'confirm',workspaceId}:{action:'start'},35000,false,subject);
       while(result.state==='pending'){
         showProgress?.(result.authorizeUrl);
         await new Promise(resolve=>setTimeout(resolve,2200));
@@ -184,7 +186,7 @@
     get workspace(){
       if(!current)return null;
       const {subject,role,isOwner,cloudAvailable,backupEnabled,profile,profileStatus,modelPolicyVersion,agentWorkflowVersion,specialistWorkflowVersion,designReferenceVersion,screenComponentVersion,stageSkillsVersion,uiMockReferenceVersion,imageGenerationAvailable,uiMockProviderVersion,visualAssetsVersion,higgsfieldImageAvailable}=current;
-      return Object.freeze({personalImageLoginVersion:current.personalImageLoginVersion,subject,role,isOwner,cloudAvailable,backupEnabled,profile,profileStatus,modelPolicyVersion,agentWorkflowVersion,specialistWorkflowVersion,designReferenceVersion,screenComponentVersion,stageSkillsVersion,uiMockReferenceVersion,imageGenerationAvailable,uiMockProviderVersion,visualAssetsVersion,higgsfieldImageAvailable});
+      return Object.freeze({personalImageLoginVersion:current.personalImageLoginVersion,personalOAuthLinkVersion:current.personalOAuthLinkVersion,sampleDataVersion:current.sampleDataVersion,subject,role,isOwner,cloudAvailable,backupEnabled,profile,profileStatus,modelPolicyVersion,agentWorkflowVersion,specialistWorkflowVersion,designReferenceVersion,screenComponentVersion,stageSkillsVersion,uiMockReferenceVersion,imageGenerationAvailable,uiMockProviderVersion,visualAssetsVersion,higgsfieldImageAvailable});
     },
     async setNickname(nickname){
       const epoch=sessionEpoch,session=await ensure();

@@ -33,11 +33,6 @@
   }
   function note(){return t('GPT Image 2 · 개인 실행기의 OpenAI API 사용료가 별도로 청구됩니다. 이 모델의 지원 종료 예정일은 2027년 2월 10일입니다.','GPT Image 2 uses separately billed OpenAI API credits on your launcher. The model is scheduled to retire on February 10, 2027.');}
   function settings(){return t('개인 실행기에 OPENAI_API_KEY를 설정하고 실행기를 다시 시작한 뒤 작업실에 다시 연결하세요.','Set OPENAI_API_KEY on your launcher, restart it, then reconnect to the studio.');}
-  function home(available,opted,mock=false,canGuide=false,providers={openai:available,higgsfield:false},selected='openai',legacy=true){
-    const models=[['higgsfield','Higgsfield · Nano Banana Pro'],['openai','OpenAI · GPT Image 2']];
-    const options=models.map(([id,name])=>'<option value="'+id+'" '+(selected===id?'selected ':'')+(providers[id]?'':'disabled')+'>'+name+(providers[id]?'':t(' · 미연결',' · disconnected'))+'</option>').join('');
-    return '<details class="design-image-options"><summary>'+t('이미지 생성 설정','Image generation settings')+'</summary>'+(legacy?'<label><input id="auto-design-images" type="checkbox" '+(opted?'checked ':'')+(available?'':'disabled')+'>'+t('시각 자료가 필요한 프로젝트에만 자동 생성','Generate automatically for visually oriented projects')+'</label><small>'+t('와이어프레임과 디자인 단계에서 각각 최대 한 장을 생성합니다.','Generates at most one image per wireframe and design stage.')+' '+note()+(available?'':' '+settings())+'</small>':'')+'<label><input id="auto-ui-mock" type="checkbox" '+(mock?'checked ':'')+(mock||canGuide&&providers[selected]?'':'disabled')+'>'+t('최종 화면을 만들기 전에 UI 시안 한 장을 생성해요','Generate one UI mockup before building the final screens')+'</label><label>'+t('시안 생성 모델','Mockup image model')+' <select id="auto-ui-provider" '+(canGuide&&models.some(([id])=>providers[id])?'':'disabled')+'>'+options+'</select></label><small>'+t('선택한 모델로 한 장을 만든 뒤 그 시안으로 앱을 제작합니다. Higgsfield 크레딧이나 OpenAI API 사용료가 들며, 첨부한 시안이 있으면 그 파일을 사용합니다.','Generates one reference with the selected model and uses it to build the app. This uses Higgsfield credits or OpenAI API billing. An attached reference takes precedence.')+'</small></details>';
-  }
   function panel(p,stage,available,working,locked=false){
     const asset=p.designImages?.[stage],attempt=p.imageAttempts?.[stage];
     const resume=['working','interrupted'].includes(attempt?.status),has=valid(asset);
@@ -45,5 +40,5 @@
     const state=working?t('이미지를 만드는 중입니다.','Generating image…'):resume?t('이전 요청의 결과를 확인할 수 있습니다.','Check the previous image request for its result.'):attempt?.status==='saved'?t('프로젝트에 저장됨','Saved to project'):'';
     return '<section class="project-image-panel" aria-label="'+t('프로젝트 이미지','Project image')+'"><h3>'+t(stage==='wireframe'?'와이어프레임 이미지':'디자인 이미지',stage==='wireframe'?'Wireframe image':'Design image')+'</h3>'+(has?'<img class="project-image-result" src="'+asset.dataUrl+'" alt="'+escape(asset.alt)+'">':'')+'<label>'+t('이미지 요청 사항','Image instructions')+'<input data-image-instruction maxlength="1800" placeholder="'+t('예: 동네책방의 창가 풍경','For example, a neighborhood bookshop window')+'" value="'+escape(attempt?.request?.instruction||'')+'" '+(working||resume?'disabled':'')+'></label><button type="button" class="quiet" data-act="generate-image" data-stage="'+stage+'" '+(!available||working||locked?'disabled':'')+'>'+action+'</button><small>'+note()+(available?'':' '+settings())+'</small><span role="status">'+escape(attempt?.error||state)+'</span></section>';
   }
-  window.OfficeDesignImages=Object.freeze({model,valid,decorate,useful,prompt,home,panel,stageFor});
+  window.OfficeDesignImages=Object.freeze({model,valid,decorate,useful,prompt,panel,stageFor});
 })();

@@ -5,20 +5,22 @@
 .mo-flow-guide>summary::after{content:"";margin-inline-start:auto;width:7px;height:7px;flex:none;border-inline-end:2px solid #9bd9c8;border-block-end:2px solid #9bd9c8;transform:rotate(45deg)}
 .mo-flow-guide[open]>summary::after{transform:rotate(225deg)}
 .mo-flow-guide :is(summary,a,input,[tabindex]):focus-visible{outline:2px solid #92e3cc;outline-offset:2px}
-.mo-flow-body{display:grid;gap:12px;padding:0 14px 14px}
+.mo-flow-body{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:0 14px 14px}
 .mo-flow-body dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0;padding:12px 0;border-top:1px solid #3a3e3d}
 .mo-flow-body dt{font-weight:650;font-size:13px}.mo-flow-body dd{margin:4px 0 0;color:#c4ccc8;font-size:13px;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere}
 .mo-flow-picture{min-width:0}
-.mo-flow-tools{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;padding:4px 0 9px;font-size:13px}
+.mo-flow-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;padding:0 0 6px;font-size:13px}
 .mo-flow-tools label,.mo-flow-tools a{display:inline-flex;align-items:center;gap:5px;min-height:32px;color:#d3e7df;text-decoration-thickness:1px;text-underline-offset:3px}
 .mo-flow-tools input{width:16px;height:16px;margin:0;accent-color:#90dfc9}
-.mo-flow-scroll{overflow:auto;border:1px solid #383d3b;border-radius:6px;background:#181b1a;scrollbar-color:#65776f #252a27}
-.mo-flow-scroll img{display:block;width:min(100%,34rem);height:auto;margin:0 auto;max-width:none}
+.mo-flow-tools .mo-flow-full-mobile{display:none}
+.mo-flow-source{justify-self:start;color:#bcc7c1;font-size:12px;text-underline-offset:3px}
+.mo-flow-scroll{overflow:auto;border-radius:6px;background:#171a19;scrollbar-color:#65776f #252a27}
+.mo-flow-scroll picture,.mo-flow-scroll img{display:block;width:100%;height:auto;max-width:none}
 .mo-flow-picture:has([data-flow-zoom]:checked) .mo-flow-scroll{max-height:min(72vh,48rem)}
-.mo-flow-picture:has([data-flow-zoom]:checked) img{width:max(100%,44rem)}
-@media(min-width:960px){
-  .mo-flow-body{grid-template-columns:minmax(12rem,.42fr) minmax(0,1fr);align-items:start;gap:24px}
-  .mo-flow-body dl{grid-template-columns:1fr;gap:18px}
+.mo-flow-picture:has([data-flow-zoom]:checked) picture{width:max(150%,48rem)}
+@media(max-width:700px){
+  .mo-flow-tools .mo-flow-full-mobile{display:inline-flex}
+  .mo-flow-tools .mo-flow-full-desktop{display:none}
 }
 @media(max-width:650px){
   .mo-flow-guide>summary{flex-wrap:wrap;gap:4px 10px}

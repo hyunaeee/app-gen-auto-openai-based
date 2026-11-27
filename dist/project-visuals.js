@@ -34,37 +34,56 @@
   function options(w,selected){
     return ['higgsfield','openai'].map(id=>'<option value="'+id+'" '+(selected===id?'selected ':'')+(available(w,id)?'':'disabled')+'>'+model(id)+(available(w,id)?'':t(' · 미연결',' · disconnected'))+'</option>').join('');
   }
-  function home(w,provider,allowance){
-    return '<details class="design-image-options"><summary>'+t('큰 아이콘·이미지 제작','Large icons and artwork')+'</summary><label>'+t('자동 생성','Automatic generation')+
-      ' <select id="visual-preapproval"><option value="" '+(!provider?'selected':'')+'>'+t('디자인 단계에서 결정','Decide at the design stage')+'</option>'+options(w,provider)+'</select></label><label>'+t('미리 승인할 수량','Preauthorized images')+
-      ' <select id="visual-allowance" '+(!provider?'disabled':'')+'><option value="6" '+(allowance===limit?'selected':'')+'>'+t('첫 6장까지','First six images')+'</option><option value="48" '+(allowance===planLimit?'selected':'')+'>'+t('기획에 필요한 그림 전체 · 최대 48장','All artwork in the plan · up to 48 images')+'</option></select></label><small>'+
-      t('모델을 고르면 선택한 한도 안에서 그림 한 장마다 생성을 요청합니다. 추가 생성은 디자인 단계에서 선택하세요.','Choosing a model authorizes an image request for each planned asset up to this limit. Approve extras in the design stage.')+
-      ' '+price('higgsfield')+' '+price('openai')+'</small>'+connect(w)+'</details>';
+  const prefKey=w=>w?.subject?'mo.design-defaults.v1.'+w.subject:null;
+  const validDefaults=value=>value&&['higgsfield','openai'].includes(value.provider)&&[limit,planLimit].includes(value.limit)&&typeof value.mock==='boolean';
+  function defaults(w){
+    try{
+      const key=prefKey(w),saved=key&&JSON.parse(localStorage.getItem(key));
+      return validDefaults(saved)?saved:null;
+    }catch{return null;}
   }
-  function workflow(w,provider,attached=false){
-    const cost=attached?t('첨부한 시안을 쓰고 그림만 최대 48장 요청합니다.','Uses your attached mockup and requests up to 48 assets.'):
-      t('첫 화면 시안 1장과 기획에 필요한 그림 최대 48장을 요청합니다.','Requests one screen mockup and up to 48 planned assets.');
-    return '<section class="visual-workflow"><label for="visual-workflow">'+t('규칙 먼저 · 디자인 전체 자동 제작','Rules first · automate the full design')+'</label>'+
-      '<select id="visual-workflow"><option value="" '+(!provider?'selected':'')+'>'+t('자동 제작 모델 선택','Choose an automation model')+'</option>'+options(w,provider)+'</select>'+
-      '<p>'+t('그리드와 키라인을 정하고 첫 화면 시안과 큰 아이콘·이미지를 만든 뒤 앱을 구현하고 검수합니다.','Set the grid and keylines, create a mockup and artwork, then build and test the app.')+' '+cost+
-      ' '+(provider?price(provider):t('Higgsfield 개인 크레딧 또는 실행기의 OpenAI API 요금이 그림마다 듭니다.','Each generated image uses personal Higgsfield credits or OpenAI API billing.'))+'</p>'+connect(w)+'</section>';
+  function setDefaults(w,value){
+    const key=prefKey(w);if(!key)return false;
+    try{
+      if(value===null)localStorage.removeItem(key);
+      else if(validDefaults(value))localStorage.setItem(key,JSON.stringify({provider:value.provider,limit:value.limit,mock:value.mock}));
+      else return false;
+      return true;
+    }catch{return false;}
+  }
+  function approval(value){
+    return {uiMockProvider:value.provider,automaticUIMock:value.mock,visualAssetApproval:{provider:value.provider,limit:value.limit,remaining:value.limit}};
   }
   function panel(p,d,w,locked,provider){
-    const slots=inventory(p),wrap=body=>'<section class="asset-studio" data-visual-panel><h3>'+t('화면에 쓸 아이콘과 이미지','Icons and images for your screens')+'</h3>'+body+'</section>';
+    const slots=inventory(p),wrap=body=>'<section class="asset-studio" data-visual-panel><h3>'+t('이미지 제작 설정','Image settings')+'</h3>'+body+'</section>';
     if(!slots)return wrap('<p>'+t('화면별 이미지 목록이 아직 없어요. 최신 실행기를 연결한 뒤 기획 단계에서 이미지 목록을 요청해 주세요.','A screen-by-screen artwork list is missing. Connect the latest launcher and request an artwork list in the planning stage.')+'</p>');
-    if(!slots.length)return wrap('<p>'+t('이번 기획에는 새로 그릴 큰 아이콘이나 이미지가 없습니다.','This plan calls for no new large icons or artwork.')+'</p>');
     const rows=slots.map(slot=>{
       const file=matchingFile(p,slot,d),ready=Boolean(file),attempt=p.imageAttempts?.[attemptKey(slot.id)];
       const check=pending(attempt);
       const action=check?t('요청 결과 확인','Check result'):ready?t('다시 생성 · 1장','Regenerate · 1 image'):t('생성 · 1장','Generate · 1 image');
       const state=check?t('요청 결과 대기','Awaiting result'):attempt?.status==='failed'?attempt.error:ready?model(file.provider):t('생성 대기','Awaiting generation');
-      return '<li>'+(ready?'<img src="'+esc(file.dataUrl)+'" alt="'+esc(slot.alt)+'" loading="lazy">':'')+'<div><strong>'+esc(slot.subject)+'</strong><small>'+esc(slot.screen)+' · '+t(...kinds[slot.kind])+' · '+esc(state)+'</small></div><button type="button" class="quiet" data-act="visual-generate" data-slot="'+esc(slot.id)+'" '+(locked||!check&&!available(w,provider)?'disabled':'')+'>'+action+'</button></li>';
+      return '<li>'+(ready?'<img src="'+esc(file.dataUrl)+'" alt="'+esc(slot.alt)+'" loading="lazy">':'')+'<div><strong>'+esc(slot.subject)+'</strong><small>'+esc(slot.screen)+' · '+t(...kinds[slot.kind])+' · '+esc(state)+'</small></div><button type="button" class="quiet" data-act="visual-generate" '+(check?'':'data-needs-provider')+' data-slot="'+esc(slot.id)+'" '+(locked||!check&&!available(w,provider)?'disabled':'')+'>'+action+'</button></li>';
     }).join('');
     const count=slots.filter(s=>!saved(p,s,d)).length;
-    const controls='<label>'+t('생성 모델','Image model')+' <select data-visual-provider '+(locked?'disabled':'')+'>'+options(w,provider)+'</select></label>'+
-      '<small>'+price(provider)+'</small>'+connect(w);
-    const batch=count?'<button type="button" class="quiet" data-act="visual-batch" '+(locked||!available(w,provider)?'disabled':'')+'>'+t('다음 '+Math.min(limit,count)+'장 생성','Generate next '+Math.min(limit,count))+'</button>':'';
-    return wrap('<p>'+t('선택한 시안의 색상과 그리드에 맞춰 그림을 만듭니다.','Artwork follows the palette and grid of the selected design.')+' '+t('총 '+slots.length+'장 중 '+(slots.length-count)+'장 저장됨',(slots.length-count)+' of '+slots.length+' saved')+'</p>'+controls+batch+'<ul>'+rows+'</ul>');
+    const pref=defaults(w);
+    const selectedLimit=p.visualAssetApproval?.limit||pref?.limit||planLimit;
+    const generatingMock=p.automaticUIMock??pref?.mock??true;
+    const disabled=locked?'disabled':'';
+    const buttonDisabled=locked||!available(w,provider)?'disabled':'';
+    const controls='<label>'+t('이미지 모델','Image model')+' <select data-visual-provider '+disabled+'>'+options(w,provider)+'</select></label>'+
+      '<label>'+t('그림 생성 한도','Artwork allowance')+' <select data-visual-limit '+disabled+'><option value="6" '+(selectedLimit===limit?'selected':'')+'>'+t('최대 6장','Up to 6 images')+'</option><option value="48" '+(selectedLimit===planLimit?'selected':'')+'>'+t('기획한 그림 전체 · 최대 48장','All planned artwork · up to 48 images')+'</option></select></label>'+
+      '<label><input type="checkbox" data-visual-mock '+(generatingMock?'checked ':'')+disabled+'> '+t('첨부 시안이 없으면 첫 화면 시안 1장도 생성','Also generate one first-screen mockup if none is attached')+'</label>'+
+      '<small data-image-price>'+price(provider)+'</small>'+connect(w)+
+      '<label><input type="checkbox" data-remember-design '+(pref?'checked ':'')+disabled+'> '+t('이 브라우저에서 내 다음 자동 프로젝트에도 사용','Use for my future automatic projects in this browser')+'</label>'+
+      (pref?'<button type="button" class="quiet" data-act="forget-design-defaults" '+disabled+'>'+t('저장한 기본값 해제','Forget saved defaults')+'</button>':'')+
+      '<button type="button" class="primary" data-act="authorize-artwork" data-needs-provider '+buttonDisabled+'>'+
+      (p.mode==='auto'&&p.stage===3?t('이 설정으로 제작 계속','Continue with these settings'):t('이미지 설정 적용','Apply image settings'))+'</button>';
+    const batch=count?'<button type="button" class="quiet" data-act="visual-batch" data-needs-provider '+buttonDisabled+'>'+t('다음 '+Math.min(limit,count)+'장 생성','Generate next '+Math.min(limit,count))+'</button>':'';
+    const mock='<button type="button" class="quiet" data-act="visual-mock" data-needs-provider '+buttonDisabled+'>'+t('첫 화면 시안만 생성 · 1장','Generate only the first screen · 1 image')+'</button>';
+    const status=slots.length?t('기획한 그림 '+slots.length+'장 중 '+(slots.length-count)+'장을 저장했습니다.',(slots.length-count)+' of '+slots.length+' planned images saved.'):
+      t('기획한 화면에 필요한 큰 아이콘과 그림이 없습니다.','The planned screens do not require any large icons or artwork.');
+    return wrap('<p>'+status+'</p>'+controls+'<details data-visual-items><summary>'+t('그림별 확인·다시 생성','Inspect or regenerate individual images')+'</summary>'+mock+batch+'<ul>'+rows+'</ul></details>');
+
   }
   function request(p,slot,d,provider){
     return {stage:'visual-asset',provider,asset:{...slot},projectName:String(p.generatedSpec?.name||p.name||'MO').slice(0,180),target:p.target,screen:slot.screen,
@@ -80,5 +99,5 @@
     if(room<12*1024)throw Error(t('그림을 저장할 공간이 부족합니다. 프로젝트 저장 공간을 확인해 주세요.','There is too little space for this image. Check your project storage.'));
     return Math.min(240*1024,room);
   }
-  globalThis.OfficeProjectVisuals={limit,planLimit,model,workflow,home,panel,inventory,saved,matchingFile,signature,available,request,budget,pending,attemptKey};
+  globalThis.OfficeProjectVisuals={limit,planLimit,model,defaults,setDefaults,validDefaults,approval,price,panel,inventory,saved,matchingFile,signature,available,request,budget,pending,attemptKey};
 })();

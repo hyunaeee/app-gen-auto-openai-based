@@ -21,6 +21,7 @@ export function artDirection(input){
   const layout=input.design?.layout;
   return {version:1,layout:layouts[layout]||'Retain the approved layout and its mobile reading order.',
     hierarchy:'Use the selected palette, type, candidate and grid. Establish one focal element per route; reserve the accent for actions or selected state. Keep labels legible against their actual surface. Use one inset per surface.',
+    emptyStates:'Leave empty collections on the page surface. Set the illustration and a short invitation to the next action directly on that surface, with open space around both. Avoid enclosing an empty-state message or icon in a tinted outline, tile, shadow or bordered card.',
     controls:'For navigation containing an icon, size the visible glyph itself at 20–24 CSS px inside the platform touch target. Give it a text label or an accessible name; mark selection by more than a color change.',
     routes:selection.map(({index,screen,kind})=>({index,screen,kind,...(treatments[kind]||treatments['record-row'])}))};
 }

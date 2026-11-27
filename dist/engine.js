@@ -64,6 +64,7 @@
       features: [...new Set([selected, ...(features.length ? features : kind.features)].filter(Boolean))],
       screens: screens.length ? screens : kind.screens.slice(),
       ...(Array.isArray(generated.visualAssets)?{visualAssets:generated.visualAssets}:{}),
+      ...(generated.sampleData?{sampleData:generated.sampleData}:{}),
       ...(detailed?{featureDetails:generated.featureDetails,dataSources:Array.isArray(generated.dataSources)?generated.dataSources:[]}:{}),
       ...(userFlow.length >= 2 && userFlow.every(step => screens.includes(step.screen) && step.action) ? {userFlow} : {}),
       description: text(generated.description, 1200) || text(project.brief, 1200) };
@@ -403,8 +404,9 @@
     }
     return { cases: normalized };
   }
-  function reviewSignature(source,plan,composition) {
-    const original='viewport-v2/' + sourceSignature(source) + '/' + sourceSignature(JSON.stringify(plan));
+  function reviewSignature(source,plan,composition,samples) {
+    const original='viewport-v2/' + sourceSignature(source) + '/' + sourceSignature(JSON.stringify(plan))+
+      (samples?'/sample-data-v1/'+sourceSignature(JSON.stringify(samples)):'');
     return composition?original+'/composition-v1/'+composition.id+'/'+composition.layout:original;
   }
   function inspect(source) {
@@ -477,11 +479,18 @@
       const spacing = new RegExp('(?:^|[^.\\d])' + selected.tokens.gap + 'px\\b','i').test(css);
       entries.push(check('선택한 팔레트와 간격', present.length === selected.colors.length && spacing, selected.name + '의 색상 ' + present.length + '/' + selected.colors.length + '개와 ' + selected.tokens.gap + 'px 간격 ' + (spacing ? '선언을 확인했습니다.' : '값을 직접 확인하지 못했습니다. 변환한 토큰 또는 실제 스타일을 확인하세요.')));
     }
+    const samples=project.generatedSpec?.sampleData;
+    const needsSamples=project.sampleDataVersion===1||samples!==undefined;
+    if(needsSamples&&!globalThis.OfficeSampleData?.valid(samples,project.generatedSpec?.screens))
+      entries.push(check('예시 데이터 기획',false,'각 예시 목록에 서로 다른 항목 3개 이상, 관계 목록에는 부모별 하위 항목 2개 이상이 필요합니다.','block'));
     const plan = acceptancePlan(project), review = project.browserReview;
     if (plan.error) entries.push(check('기능 시나리오 형식',false,plan.error,'block'));
     if (includeRuntime) {
-      if (review?.fingerprint === reviewSignature(source,plan,project.composition) && Array.isArray(review.checks)) entries.push(...review.checks);
-      else entries.push(check('브라우저 실행 검사',false,'현재 소스와 시나리오 조합의 브라우저 실행 결과가 아직 없습니다.',plan.cases.length||project.composition?'block':'note'));
+      if (review?.fingerprint === reviewSignature(source,plan,project.composition,samples) && Array.isArray(review.checks)){
+        entries.push(...review.checks);
+        if(Array.isArray(samples?.collections)&&samples.collections.some(g=>!review.checks.some(c=>c.sampleId===g.id)))
+          entries.push(check('예시 목록 실행 검사',false,'현재 기획의 예시 목록을 브라우저에서 확인해 주세요.','block'));
+      } else entries.push(check('브라우저 실행 검사',false,'현재 소스와 시나리오 조합의 브라우저 실행 결과가 아직 없습니다.',plan.cases.length||project.composition||samples?.collections?.length?'block':'note'));
     }
     if (/로그인|인증|결제|결재|동기화|공유|공동|실시간|이메일|알림|signup|auth|payment|backend|sync|share/i.test(text(project.brief,16000))) {
       entries.push(check('외부 서비스 실제 연결', false, '요청에서 계정 또는 외부 서비스가 필요한 기능을 발견했습니다. 서비스 소유자가 자격 설정과 실제 거래·동기화 결과를 확인해야 합니다.'));
@@ -783,14 +792,15 @@
     },140),{once:true});
   }
   async function verifyArtifact(project) {
-    const source = renderArtifact(project), plan = acceptancePlan(project), fingerprint = reviewSignature(source,plan,project.composition);
+    const samples=project.generatedSpec?.sampleData;
+    const source = renderArtifact(project), plan = acceptancePlan(project), fingerprint = reviewSignature(source,plan,project.composition,samples);
     if (!source || checks(project,false).some(row => !row.ok && row.severity === 'block')) {
       return { fingerprint, checks: [check('브라우저 실행 검사', false, '먼저 소스의 차단 항목을 해결하세요.')] };
     }
     if (typeof document === 'undefined' || !document.body) return { fingerprint, checks: [check('브라우저 실행 검사', false, '브라우저 실행 환경이 필요합니다.')] };
     const font=await globalThis.OfficeProjectFonts?.load(project.fontId);
     const displayed=font?renderArtifact(project,font):source;
-    function inspectViewport(width,layoutOnly){return new Promise(resolve => {
+    function inspectViewport(width,layoutOnly,sampleGroup){return new Promise(resolve => {
       const host = document.createElement('div'), frame = document.createElement('iframe'), ticket = crypto.randomUUID();
       host.setAttribute('aria-hidden','true');
       host.style.cssText = 'position:fixed;left:0;top:0;width:'+width+'px;height:800px;overflow:hidden;clip-path:inset(100%);pointer-events:none';
@@ -801,11 +811,13 @@
       const receive = evt => {
         if (evt.source === frame.contentWindow && evt.data?.officeProbe === ticket && Array.isArray(evt.data.checks)) finish(evt.data.checks);
       };
-      const timer = setTimeout(() => finish([{...check('브라우저 검수 환경',false,'검사 프레임에서 제한 시간 안에 결과를 받지 못했습니다. 스튜디오 탭을 표시한 뒤 현재 소스로 다시 검수해 주세요.', 'block'),environment:true}]),6500 + plan.cases.reduce((n,t)=>n+t.steps.length*550,0));
+      const timeout=sampleGroup?7000+sampleGroup.records.length*5000:6500+plan.cases.reduce((n,t)=>n+t.steps.length*550,0);
+      const timer = setTimeout(() => finish([{...check('브라우저 검수 환경',false,'검사 프레임에서 제한 시간 안에 결과를 받지 못했습니다. 스튜디오 탭을 표시한 뒤 현재 소스로 다시 검수해 주세요.', 'block'),environment:true}]),timeout);
       window.addEventListener('message',receive);
       const checkAssets=project.visualAssetsVersion===1&&project.stage>=3&&!(project.stage===3&&project.generatedHtml===project.prototypeHtml);
-      const args=[ticket,typeof project.generatedHtml!=='string',layoutOnly&&!mapInstalled?[]:plan.cases,project.composition?.layout||null,layoutOnly,mapInstalled,componentLabels,referenceGrid,checkAssets];
-      const probe = '<script>(' + browserProbe.toString() + ')(...' + encodeData(args) + ');<\/script>';
+      const args=sampleGroup?[ticket,sampleGroup]:[ticket,typeof project.generatedHtml!=='string',layoutOnly&&!mapInstalled?[]:plan.cases,project.composition?.layout||null,layoutOnly,mapInstalled,componentLabels,referenceGrid,checkAssets];
+      const inspect=sampleGroup?globalThis.OfficeSampleData.browserProbe:browserProbe;
+      const probe = '<script>(' + inspect.toString() + ')(...' + encodeData(args) + ');<\/script>';
       frame.srcdoc = displayed.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/i, policy => policy + probe);
       document.body.append(host);
       container.append(frame);
@@ -816,6 +828,7 @@
     const referenceGrid=source.includes('<meta name="mo-ui-reference" content="1">')?globalThis.OfficeDesignLibrary?.layoutGrid:null;
     const checksByWidth=await Promise.all(project.composition||mapInstalled||referenceGrid?[inspectViewport(375,false),inspectViewport(1024,true)]:[inspectViewport(375,false)]);
     const all=checksByWidth.flat();
+    for(const group of samples?.collections||[])all.push(...await inspectViewport(375,false,group));
     if(!mapInstalled)return {fingerprint,checks:all};
     const mapRows=all.filter(row=>row.label==='지도 핀 선택과 이동');
     const passes=mapRows.length===2&&mapRows.every(row=>row.ok);

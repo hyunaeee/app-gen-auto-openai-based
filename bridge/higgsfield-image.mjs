@@ -1,8 +1,10 @@
 import {execFile} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import {existsSync} from 'node:fs';
-import {mkdir,readFile,unlink,writeFile} from 'node:fs/promises';
-import {delimiter,isAbsolute,join} from 'node:path';
+import {mkdir,readFile,realpath,stat,unlink,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {fileURLToPath} from 'node:url';
+import {basename,delimiter,dirname,isAbsolute,join} from 'node:path';
 import {promisify} from 'node:util';
 import {StudioError} from './codex.mjs';
 import '../dist/ui-mock-reference.js';
@@ -27,6 +29,38 @@ function executable(){
   throw new StudioError(409,'higgsfield_cli_missing','이 컴퓨터에 공식 Higgsfield CLI를 설치한 뒤 개인 계정 연결을 다시 눌러 주세요.');
 }
 
+function authorizationUrl(raw){
+  try{
+    const u=new URL(raw.replaceAll('&amp;','&'));
+    if(u.origin!=='https://clerk.higgsfield.ai'||u.pathname!=='/oauth/authorize'||u.username||u.password||u.hash)return;
+    const p=u.searchParams;
+    if(p.get('response_type')!=='code'||p.get('code_challenge_method')!=='S256'||!p.get('state')||!p.get('code_challenge')||!p.get('client_id'))return;
+    if([...p.keys()].some(k=>/^(?:code|token|access_token|refresh_token|id_token|client_secret|code_verifier)$/i.test(k)))return;
+    const callback=new URL(p.get('redirect_uri'));
+    if(callback.protocol!=='http:'||!['localhost','127.0.0.1','[::1]'].includes(callback.hostname)||!callback.port||callback.pathname!=='/callback'||callback.username||callback.password||callback.search||callback.hash)return;
+    return u.href;
+  }catch{}
+}
+
+// CLI v1.2.2 prints a link to a temporary local HTML redirect. The studio
+// needs its public PKCE authorization URL. Never send the file or its path.
+export async function loginUrlFromCli(output,temp=tmpdir()){
+  for(const match of output.matchAll(/https:\/\/[^\s"'<>]+/g)){
+    const direct=authorizationUrl(match[0]);if(direct)return direct;
+  }
+  const wrapper=output.match(/file:\/\/[^\r\n"'<>]*?\/sign-in\.html/);
+  if(!wrapper)return;
+  try{
+    const uri=new URL(wrapper[0]);if(uri.hostname||uri.search||uri.hash)return;
+    const file=await realpath(fileURLToPath(uri)),dir=dirname(file);
+    if(basename(file)!=='sign-in.html'||!/^higgsfield-auth-[\w-]+$/.test(basename(dir))||dirname(dir)!==await realpath(temp))return;
+    const info=await stat(file);if(!info.isFile()||info.size>32768)return;
+    const html=await readFile(file,'utf8');
+    const link=/<a\b[^>]*?\bhref\s*=\s*(["'])([^"']+)\1/i.exec(html);
+    return link&&authorizationUrl(link[2]);
+  }catch{}
+}
+
 // The CLI's credentials and workspace preferences live in an installation-specific
 // profile. Other shells can change their own workspace while an MO job is running.
 async function cli(folder,args,{signal,timeout=15000,workspaceId,configPath,onAuthorize}={}){
@@ -45,18 +79,15 @@ async function cli(folder,args,{signal,timeout=15000,workspaceId,configPath,onAu
     // Some hosts cannot open the browser automatically. Only relay the public
     // authorization URL, never the credential response, callback or CLI account output.
     let shown=false;
-    const show=chunk=>{
-      if(shown)return;
-      for(const match of String(chunk).matchAll(/https:\/\/[^\s"'<>]+/g)){
-        try{
-          const url=new URL(match[0]);
-          if(!(url.hostname==='higgsfield.ai'||url.hostname.endsWith('.higgsfield.ai'))||url.username||url.password||url.hash)continue;
-          if(!url.searchParams.has('code_challenge')||[...url.searchParams.keys()].some(k=>/^(code|token|access_token|refresh_token|client_secret)$/i.test(k)))continue;
-          onAuthorize(url.href);shown=true;return;
-        }catch{}
-      }
-    };
-    pending.child.stdout.on('data',show);pending.child.stderr.on('data',show);
+    for(const stream of [pending.child.stdout,pending.child.stderr]){
+      let lines='';
+      stream.on('data',async chunk=>{
+        if(shown)return;
+        lines=(lines+String(chunk)).slice(-32768);
+        const url=await loginUrlFromCli(lines);
+        if(url&&!shown){shown=true;onAuthorize(url);}
+      });
+    }
   }
   const {stdout}=await pending;
   return stdout.trim();
@@ -67,13 +98,11 @@ async function requirePersonal(folder,run,explicitId){
   const payload=JSON.parse(await run(folder,['workspace','list','--json']));
   const list=[payload,payload?.items,payload?.workspaces,payload?.data,payload?.data?.items,payload?.data?.workspaces].find(Array.isArray)||[];
   let pinned=explicitId;
-  if(pinned===undefined){
-    try{
-      const receipt=JSON.parse(await readFile(receiptPath(folder),'utf8'));
-      if(receipt.version!==1||!['higgsfield-private-owner','owner-confirmed-private'].includes(receipt.source)||!uuid.test(receipt.workspaceId))throw wrongScope();
-      pinned=receipt.workspaceId;
-    }catch(e){if(e.code!=='ENOENT')throw wrongScope();}
-  }
+  try{
+    const receipt=JSON.parse(await readFile(receiptPath(folder),'utf8'));
+    if(receipt.version!==1||!['higgsfield-private-owner','owner-confirmed-private'].includes(receipt.source)||!uuid.test(receipt.workspaceId)||(explicitId&&explicitId!==receipt.workspaceId))throw wrongScope();
+    pinned=receipt.workspaceId;
+  }catch(e){if(e.code!=='ENOENT')throw wrongScope();}
   // The v1.2.2 CLI workspace list can omit type. Only the verified local
   // private-space receipt (or the owner's explicit terminal selection) can
   // identify a personal workspace in that format. Team names are arbitrary.
@@ -82,7 +111,9 @@ async function requirePersonal(folder,run,explicitId){
     const type=item.type??item.workspace_type;
     return pinned?item.id===pinned&&(type==='private'||type===undefined):type==='private';
   });
-  if(personal.length!==1)throw new StudioError(409,'higgsfield_workspace_denied','개인 워크스페이스를 확인할 수 없습니다. Higgsfield의 개인 공간에서 ID를 복사해 실행기의 --higgsfield-login 뒤에 붙여 주세요.');
+  if(!pinned&&!personal.length&&list.some(w=>w?.user_role==='owner'&&w.type===undefined&&w.workspace_type===undefined))
+    throw new StudioError(409,'higgsfield_personal_id_needed','Higgsfield의 개인 워크스페이스 설정에서 ID를 복사해 주세요.');
+  if(personal.length!==1)throw wrongScope();
   return personal[0].id;
 }
 
@@ -101,14 +132,23 @@ export async function loginPersonalHiggsfield(folder,onAuthorize=url=>console.lo
   await mkdir(privateProfile(folder),{recursive:true,mode:0o700});
   try{
     if(await cli(folder,['workspace','status','--json'])!=='No workspace selected.')throw wrongScope();
-    await cli(folder,['auth','login'],{timeout:5*60*1000,onAuthorize});
-    const id=await checkConnection(folder,cli,explicitId);
-    if(explicitId)await writeFile(receiptPath(folder),JSON.stringify({version:1,source:'owner-confirmed-private',workspaceId:id}),{mode:0o600});
-    await writeFile(join(privateProfile(folder),'connected'),'personal\n',{mode:0o600});
+    if(existsSync(join(privateProfile(folder),'credentials.json'))){
+      try{return await confirmPersonalHiggsfield(folder,explicitId);}
+      catch(e){if(e instanceof StudioError)throw e;}
+    }
+    try{await cli(folder,['auth','login'],{timeout:5*60*1000,onAuthorize});}
+    catch(e){if(e instanceof StudioError)throw e;throw new StudioError(408,'higgsfield_login_incomplete','승인을 확인하지 못했습니다. 로그인 주소를 다시 받아 이 컴퓨터에서 열어 주세요.');}
+    await confirmPersonalHiggsfield(folder,explicitId);
   }catch(e){throw e instanceof StudioError?e:setup();}
 }
+export async function confirmPersonalHiggsfield(folder,explicitId){
+  if(explicitId!==undefined&&!uuid.test(explicitId))throw wrongScope();
+  const id=await checkConnection(folder,cli,explicitId);
+  if(explicitId&&!existsSync(receiptPath(folder)))await writeFile(receiptPath(folder),JSON.stringify({version:1,source:'owner-confirmed-private',workspaceId:id}),{mode:0o600});
+  await writeFile(join(privateProfile(folder),'connected'),'personal\n',{mode:0o600});
+}
 export async function higgsfieldImageAvailable(folder,run=cli){
-  if(!existsSync(join(privateProfile(folder),'connected')))return false;
+  if(!['connected','credentials.json'].some(file=>existsSync(join(privateProfile(folder),file))))return false;
   try{await checkConnection(folder,run);return true;}catch{return false;}
 }
 

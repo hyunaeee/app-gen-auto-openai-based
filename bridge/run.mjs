@@ -8,7 +8,7 @@ import { job } from './jobs.mjs';
 import { vaultRequest, vaultBodyLimit } from './vault.mjs';
 import { exportWithPassword } from './recovery.mjs';
 import { designImage, imageGenerationAvailable } from './design-image.mjs';
-import {higgsfieldImageAvailable,loginPersonalHiggsfield} from './higgsfield-image.mjs';
+import {higgsfieldImageAvailable,loginPersonalHiggsfield,confirmPersonalHiggsfield} from './higgsfield-image.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const ttl=7200000;
@@ -35,12 +35,13 @@ export function createBridge({folder=root,read=readAccount,login=startLogin,runJ
   let running=0;
   let accountRead;
   let personalLogin;
-  function loginProgress(action,origin,installationId){
-    if(action!=='start'&&action!=='status')throw new StudioError(400,'invalid_login_action','로그인 동작을 확인해 주세요.');
+  function loginProgress(action,origin,installationId,workspaceId){
+    if(!['start','status','confirm'].includes(action))throw new StudioError(400,'invalid_login_action','로그인 동작을 확인해 주세요.');
     const same=personalLogin?.origin===origin&&personalLogin?.installationId===installationId;
-    if(action==='start'&&personalLogin?.state!=='pending'){
+    if(action==='confirm'&&(!same||personalLogin?.error?.code!=='higgsfield_personal_id_needed'||!validOperation(workspaceId)))throw new StudioError(409,'invalid_personal_confirmation','개인 작업공간 ID를 확인하고 다시 시도해 주세요.');
+    if(action==='confirm'||action==='start'&&personalLogin?.state!=='pending'){
       const attempt={origin,installationId,state:'pending'};personalLogin=attempt;
-      Promise.resolve().then(()=>signInHiggsfield(folder,url=>{attempt.url=url;})).then(
+      Promise.resolve().then(()=>action==='confirm'?confirmPersonalHiggsfield(folder,workspaceId):signInHiggsfield(folder,url=>{attempt.url=url;})).then(
         ()=>{attempt.state='connected';},error=>{attempt.state='failed';attempt.error=error;}
       ).finally(()=>{delete attempt.url;});
     }else if(!same)throw new StudioError(409,'login_unavailable','이 작업실에서 개인 계정 연결을 다시 시작하세요.');
@@ -98,7 +99,7 @@ export function createBridge({folder=root,read=readAccount,login=startLogin,runJ
         tokens.set(token,{origin,installationId:owner.installationId,expires:now+ttl});
         return status(res,200,{
           assertion:owner.assertion(origin,body.nonce),publicKey:owner.publicPem,installationId:owner.installationId,
-          personalImageLoginVersion:1,
+          personalImageLoginVersion:1,sampleDataVersion:1,personalOAuthLinkVersion:1,
           token,vaultKey:owner.vaultKey,resumableJobs:true,modelPolicyVersion:1,agentWorkflowVersion:1,specialistWorkflowVersion:1,designReferenceVersion:1,screenComponentVersion:1,stageSkillsVersion:1,uiMockReferenceVersion:1,uiMockProviderVersion:1,visualAssetsVersion:1,imageGenerationAvailable:hasImageKey(),higgsfieldImageAvailable:await hasPersonalHiggsfield(folder),profile:{email:account.email.trim(),nickname:await readNickname(folder,owner)}
         });
       }
@@ -106,7 +107,7 @@ export function createBridge({folder=root,read=readAccount,login=startLogin,runJ
       if(!credential||tokens.get(credential)?.origin!==origin||tokens.get(credential)?.installationId!==owner.installationId)throw new StudioError(401,'session_expired','실행기 연결이 만료되었습니다. 다시 연결하세요.');
       if(req.url==='/api/personal-image-login'){
         const body=await readBody(req,256);await checkAccount(owner);
-        return status(res,200,loginProgress(body.action,origin,owner.installationId));
+        return status(res,200,loginProgress(body.action,origin,owner.installationId,body.workspaceId));
       }
       if(req.url==='/api/profile/name'){
         const body=await readBody(req,2048),account=await checkAccount(owner);

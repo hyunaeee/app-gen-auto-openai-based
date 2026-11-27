@@ -58,8 +58,8 @@
     if(window.OfficeConnection?.workspace?.agentWorkflowVersion===0)return '<p class="mo-usage-legacy">'+t('단계별 감독을 사용하려면 새 실행기를 연결하세요.','Connect the updated launcher for supervised production.')+' <a href="/assets/naoner-windows.zip">Windows</a> · <a href="/assets/naoner-macos.zip">Mac</a></p>';
     if(!ready)return '<p class="mo-usage-legacy">'+t('이 실행기에서는 제작 모델과 예상 사용량을 확인할 수 없습니다. 최신 실행기를 연결해 주세요.','To see model assignments and estimated usage, connect the latest launcher.')+'</p>';
     return `<aside class="mo-model-estimate" aria-label="${t('모델과 예상 사용량','Models and estimate')}">
-      <p>${t('기획','Planning')} <b>GPT-6.2 Astra</b><span aria-hidden="true"> · </span>${t('제작·검수','Build & review')} <b>GPT-6.2 Sol</b></p>
       <details><summary><span data-usage-forecast>${figures(brief,mode,projects)}</span></summary>
+      <p>${t('기획','Planning')} <b>GPT-6.2 Astra</b><span aria-hidden="true"> · </span>${t('제작·검수','Build & review')} <b>GPT-6.2 Sol</b></p>
       <p>${t('기획은 높은 추론, 제작·검수는 중간 추론을 사용합니다. 예상치에는 화면 제작 2회와 출시 검수, 감독 5회가 들어갑니다. 높은 쪽에는 단계별 전문가 최대 5회, 수정과 재검토 각 1회도 포함합니다. 전문가를 직접 부르면 사용량이 추가됩니다.','Planning uses high reasoning and production and review use medium. The estimate covers two builds, release review and five supervisor reviews. Its upper end includes up to five specialist calls, one repair and one recheck. Calling a specialist yourself adds usage.')}</p>
       <p>${t('작업 크기와 같은 단계의 완료 기록을 기준으로 예상합니다. 승인 대기와 추가 수정 시간은 별도이며, 실제 차감은 구독 한도와 계정 조건에 따라 달라집니다.','Estimates use the scope and past calls at the same stage. Waiting for approval and extra revisions add time. Charges depend on your plan and included usage.')}</p>
       ${pricing}${t('크레딧 기준','credit rates')}</a> <small>2026-11-20</small></details></aside>`;

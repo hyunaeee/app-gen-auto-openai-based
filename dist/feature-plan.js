@@ -44,8 +44,12 @@
       line(t('갱신 주기','Refresh'),s.refresh)+line(t('중복 처리','Deduplication'),s.dedup)+line(t('검증','Validation'),s.validation)+line(t('실패 시 처리','Fallback'),s.fallback)+'</dl></details>';
     const first=Math.max(0,features.findIndex(f=>items(f.sourceIds).length));
     const selector=features.length>1?'<select data-feature-choice aria-label="'+t('흐름을 볼 기능','Feature to inspect')+'">'+features.map((f,i)=>'<option value="'+i+'"'+(i===first?' selected':'')+'>'+h(f.name)+'</option>').join('')+'</select>':'';
+    const samples=globalThis.OfficeSampleData?.valid(spec.sampleData,spec.screens)?spec.sampleData.collections:[];
+    const previews=samples.map(group=>'<details class="plan-scope"><summary>'+h(group.screen)+' · '+t('예시 '+group.records.length+'개',group.records.length+' examples')+
+      '</summary><dl>'+group.records.map(row=>line(row.name,[row.detail,...row.children].join(' · '))).join('')+'</dl></details>').join('');
     return '<section class="plan-summary" data-feature-plan><h3>'+t('기능 정의','Feature definitions')+'</h3>'+features.map(detail).join('')+
       (sources.length?'<h4>'+t('데이터 연결 계획','Data connection plan')+'</h4>'+sources.map(sourceCard).join(''):'')+
+      (previews?'<h4>'+t('테스트할 예시','Examples to test')+'</h4>'+previews:'')+
       '<div class="fp-flow"><div class="fp-head"><h4>'+t('기능·데이터 흐름','Feature and data flow')+'</h4>'+selector+'</div><div data-feature-graph aria-live="polite">'+visual(spec,first)+'</div></div>'+
       '<details class="plan-scope"><summary>'+t('Dosik에서 흐름도 열기','Open the flowchart in Dosik')+'</summary><p>'+t('Mermaid 파일을 내려받고 텍스트를 복사해 Dosik의 From Mermaid에 붙여넣으세요.','Download the Mermaid file, copy its text, and paste it into From Mermaid in Dosik.')+'</p>'+
       '<button type="button" class="quiet" data-act="feature-diagram">'+t('흐름도 받기 (.mmd)','Download flowchart (.mmd)')+'</button><p>'+t('Dosik v1.0.0 다운로드','Download Dosik v1.0.0')+'</p><ul class="fp-downloads">'+

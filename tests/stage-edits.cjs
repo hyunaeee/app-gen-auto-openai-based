@@ -216,19 +216,24 @@ function fixtures() {
     }
     for(const mode of ['visual-guided','visual-auto']){
       const {context,page}=await setup(mode),panel=page.locator('[data-visual-panel]');
+      async function artworkButton(selector){
+        const button=panel.locator(selector);
+        if(!await button.isVisible())await panel.locator('[data-visual-items] summary').click();
+        await button.click();
+      }
       const calls=()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem('visual-calls')||'[]'));
       if(mode==='visual-guided'){
         await page.locator('[data-act=advance]').click();
         await until(async()=>(await state(page)).errorCode==='visual_assets_waiting');
         assert.equal((await calls()).length,0);
-        await panel.locator('[data-slot="art-0"]').click();
+        await artworkButton('[data-slot="art-0"]');
         await until(async()=>(await state(page)).imageAttempts?.['visual-art-0']?.status==='interrupted');
-        await page.reload();await panel.locator('[data-slot="art-0"]').click();
+        await page.reload();await artworkButton('[data-slot="art-0"]');
         await until(async()=>Boolean((await state(page)).visualAssetFiles?.['art-0']));
         const attempts=await calls();assert.equal(attempts[0].operationId,attempts[1].operationId);assert.equal(attempts[1].resume,true);
-        await panel.locator('[data-act=visual-batch]').click();
+        await artworkButton('[data-act=visual-batch]');
         await until(async()=>Object.keys((await state(page)).visualAssetFiles||{}).length===7);
-        await panel.locator('[data-slot="art-1"]').click();
+        await artworkButton('[data-slot="art-1"]');
         await until(async()=>(await calls()).length===9);
         await page.locator('[data-act=advance]').click();
         await until(async()=>(await state(page)).stage===4);
@@ -241,10 +246,10 @@ function fixtures() {
         const activeKey=(await state(page)).visualAssetFiles['art-0'].designKey;
         await page.locator('[data-act=step][data-step="3"]').click();
         await page.locator('.design[data-index="1"]').click();
-        await panel.locator('[data-act=visual-batch]').click();
+        await artworkButton('[data-act=visual-batch]');
         await until(async()=>Object.keys((await state(page)).visualAssetDraftFiles||{}).length===6);
         assert.equal((await state(page)).visualAssetFiles['art-0'].designKey,activeKey);
-        await panel.locator('[data-act=visual-batch]').click();
+        await artworkButton('[data-act=visual-batch]');
         await until(async()=>Object.keys((await state(page)).visualAssetDraftFiles||{}).length===7);
         await page.locator('[data-act=apply-design]').click();
         await until(async()=>{const p=await state(page),failed=p.stageRequests?.find(r=>r.state==='failed');if(failed)throw Error(failed.error);return p.designIndex===1&&p.stageRequests?.some(r=>r.state==='applied');});
@@ -252,7 +257,7 @@ function fixtures() {
       }else{
         await until(async()=>(await state(page)).errorCode==='visual_assets_waiting');
         assert.equal((await calls()).length,6);
-        await page.reload();await panel.locator('[data-act=visual-batch]').click();
+        await page.reload();await artworkButton('[data-act=visual-batch]');
         await until(async()=>(await state(page)).stage===5);
         assert.equal((await calls()).length,7);
       }
@@ -262,9 +267,18 @@ function fixtures() {
       const {context,page}=await setup('visual-home');
       await page.locator('a.company').click();
       await page.locator('#brief').fill('책방마다 고유한 그림이 있는 독서 앱');
-      await page.locator('#visual-workflow').selectOption('higgsfield');
-      assert.match(await page.locator('.visual-workflow').innerText(),/48장/);
+      assert.equal(await page.locator('#visual-workflow,.ui-mock-picker,[data-visual-panel],.mo-figma-link').count(),0);
+      if(process.env.ARTWORK_SCREENSHOTS)await page.locator('#brief-form').screenshot({path:path.join(process.env.ARTWORK_SCREENSHOTS,'idea-form.png')});
       await page.locator('#brief-form button[type=submit]').click();
+      const modelPanel=page.locator('[data-visual-panel]');
+      await modelPanel.getByRole('button',{name:'이 설정으로 제작 계속'}).waitFor();
+      await until(()=>page.evaluate(async()=>{const id=location.hash.split('/')[1];return id&&(await store.decode(await store.read(id))).errorCode==='visual_assets_waiting';}));
+      assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('visual-calls')||'[]').length),0);
+      await modelPanel.locator('[data-visual-provider]').selectOption('higgsfield');
+      await modelPanel.locator('[data-visual-limit]').selectOption('48');
+      await modelPanel.locator('[data-remember-design]').check();
+      if(process.env.ARTWORK_SCREENSHOTS)await modelPanel.screenshot({path:path.join(process.env.ARTWORK_SCREENSHOTS,'design-stage-image-settings.png')});
+      await modelPanel.locator('[data-act=authorize-artwork]').click();
       await page.waitForFunction(()=>JSON.parse(sessionStorage.getItem('visual-calls')||'[]').some(r=>r.asset==='art-2'));
       const progress=page.locator('[data-artwork-progress]');
       await progress.getByText('2 / 7장 저장').waitFor();
@@ -289,6 +303,11 @@ function fixtures() {
       assert.equal(result.calls.filter(r=>r.asset==='ui-mock').length,1);
       assert.deepEqual(result.calls.filter(r=>r.asset==='art-2').map(r=>r.resume),[false,true]);
       assert.equal(new Set(result.calls.filter(r=>r.asset==='art-2').map(r=>r.operationId)).size,1);
+      assert.deepEqual(await page.evaluate(()=>OfficeProjectVisuals.defaults(OfficeConnection.workspace)),{provider:'higgsfield',limit:48,mock:true});
+      assert.equal(await page.evaluate(()=>OfficeProjectVisuals.defaults({subject:'B'.repeat(43)})),null);
+      await page.locator('a.company').click();await page.locator('#brief').fill('두 번째 자동 독서 앱');
+      await page.locator('#brief-form button[type=submit]').click();
+      await until(()=>page.evaluate(async()=>{const id=location.hash.split('/')[1];if(!id)return false;const row=await store.read(id);if(!row)return false;const p=await store.decode(row);return p.brief==='두 번째 자동 독서 앱'&&p.visualAssetApproval?.provider==='higgsfield'&&p.automaticUIMock;}));
       await context.close();
     }
     if(process.argv.includes('--visual-only')){console.log('Passed full rules-first flow from home, one mock + seven assets, bounded consent, reload recovery, individual regeneration and restored backup in real Chromium.');return;}
@@ -433,27 +452,6 @@ function fixtures() {
     assert((await state(pro.page)).workflowHistory.some(row=>row.title.includes('시안에서 규칙 읽기')&&row.state==='done'));
     assert((await state(pro.page)).workflowHistory.some(row=>row.title.includes('Nano Banana Pro')&&row.state==='done'));
     await pro.context.close();
-    const home=await setup('ui-mock-home'),homePage=home.page;
-    await homePage.goto(url.split('#')[0]+'#home');await homePage.locator('#brief').fill('아이폰 미술관 전시표를 보관하는 티켓 지갑');
-    await homePage.locator('.ui-mock-picker summary').click();
-    await homePage.getByRole('button',{name:'Nano Banana Pro 프롬프트 보기'}).click();
-    const homePrompt=homePage.getByLabel('이 프로젝트의 UI 프롬프트');
-    assert.match(await homePrompt.inputValue(),/미술관 전시표/);assert.match(await homePrompt.inputValue(),/4-column/);
-    await homePage.locator('#target').selectOption('web');
-    assert.match(await homePrompt.inputValue(),/12-column/);
-    await homePage.getByLabel('시안 제작 순서').selectOption('image-first');
-    assert.match(await homePrompt.inputValue(),/Choose your own composition/);
-    assert.doesNotMatch(await homePrompt.inputValue(),/12-column/);
-    await homePage.locator('.design-image-options').filter({has:homePage.locator('#auto-ui-mock')}).locator('summary').click();
-    assert.equal(await homePage.getByLabel('시안 생성 모델').inputValue(),'higgsfield');
-    await homePage.locator('#auto-ui-mock').check();await homePage.locator('.mo-submit').click();
-    await until(async()=>homePage.evaluate(async()=>{
-      const id=location.hash.split('/')[1];
-      if(!id||id==='p-test-revisions')return false;
-      const row=await store.read(id);if(!row)return false;
-      const p=await store.decode(row);return p.automaticUIMock===true&&p.uiMockProvider==='higgsfield'&&p.uiMockOrder==='image-first';
-    }));
-    await home.context.close();
     const actual=await setup('specialist-demo'),activePanel=actual.page.locator('.specialist-panel');
     assert.equal(await activePanel.locator('[data-specialist-role] option').count(),15);
     await activePanel.getByLabel('호출할 직무').selectOption('sol');

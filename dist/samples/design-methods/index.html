@@ -16,12 +16,12 @@
     <div class="featured">
       <div class="featured-copy">
         <h1>동네책방</h1>
-        <p class="featured-lead">서점 문을 열고 신간을 한 권 골라 보세요. 서점 사진과 책 표지, 빈 책장 그림을 Nano Banana Pro로 만들었습니다.</p>
+        <p class="featured-lead">동네 서점마다 어떤 책이 들어왔을까요? 서점을 골라 신간을 둘러보고, 읽고 싶은 책을 내 책장에 모아 보세요.</p>
         <div class="demo-choices">
           <a class="primary-demo" href="demo.html?app=f">동네책방 열기 <span aria-hidden="true">↗</span></a>
           <a class="primary-demo alt-demo" href="#assets">이전 화면과 비교하기</a>
         </div>
-        <p class="scope">가상의 서점 한 곳과 책 한 권을 담았습니다. 신간을 책장에 담아 보세요. 저장한 책은 같은 브라우저에서 다시 열 수 있습니다.</p>
+        <p class="scope">서점 세 곳과 서점마다 세 권씩, 모두 아홉 권의 신간을 시연용으로 지었습니다. 내 책장에 담은 책은 같은 브라우저에서 다시 열 수 있습니다.</p>
         <nav class="jump" aria-label="사례 탐색">
           <a href="#asset-process">이미지 제작 과정</a><a href="#pro-comparison">두 가지 시안 제작 방식</a>
         </nav>
@@ -33,12 +33,12 @@
     </div>
 
     <section aria-labelledby="assets">
-      <h2 id="assets">사진과 그림을 넣은 화면</h2>
-      <p class="lead">동네책방 D에서 서점을 보고 책을 담는 코드를 그대로 사용했습니다. 서점 사진, 신간 표지, 빈 책장을 골라 두 버전을 나란히 살펴보세요.</p>
+      <h2 id="assets">동네책방, 이렇게 바뀌었어요</h2>
+      <p class="lead">D는 서점 한 곳과 신간 한 권으로 만든 첫 시안입니다. F에서는 서점마다 다른 신간을 볼 수 있고, 여러 서점에서 고른 책을 한 책장에 담을 수 있습니다. 아래에서 같은 화면을 나란히 살펴보세요.</p>
       <div class="tabs" role="group" aria-label="사진과 그림을 비교할 화면">
-        <input id="asset-release" type="radio" name="asset-view" value="release" checked><label for="asset-release">신간 표지</label>
+        <input id="asset-release" type="radio" name="asset-view" value="release" checked><label for="asset-release">서점의 신간</label>
         <input id="asset-empty" type="radio" name="asset-view" value="empty"><label for="asset-empty">빈 책장</label>
-        <input id="asset-home" type="radio" name="asset-view" value="home"><label for="asset-home">서점 사진</label>
+        <input id="asset-home" type="radio" name="asset-view" value="home"><label for="asset-home">서점 고르기</label>
         <input id="asset-shelf" type="radio" name="asset-view" value="shelf"><label for="asset-shelf">담은 책</label>
         <div class="gallery head-to-head" aria-label="기존 앱 D와 완성 앱 F">
           <figure>
@@ -50,11 +50,11 @@
             <a class="launch" href="demo.html?app=d">기존 앱 열기 ↗</a>
           </figure>
           <figure>
-            <figcaption>이미지를 적용한 앱 F</figcaption>
-            <a class="scene release" href="f-release.webp"><img src="f-release.webp" width="390" height="844" loading="lazy" alt="새 신간 표지 크게 보기"></a>
+            <figcaption>여러 서점을 둘러보는 앱 F</figcaption>
+            <a class="scene release" href="f-release.webp"><img src="f-release.webp" width="390" height="844" loading="lazy" alt="서점의 신간 목록 크게 보기"></a>
             <a class="scene empty" href="f-empty.webp"><img src="f-empty.webp" width="390" height="844" loading="lazy" alt="새 빈 책장 크게 보기"></a>
-            <a class="scene home" href="f-home.webp"><img src="f-home.webp" width="390" height="844" loading="lazy" alt="새 서점 사진 크게 보기"></a>
-            <a class="scene shelf" href="f-shelf.webp"><img src="f-shelf.webp" width="390" height="844" loading="lazy" alt="새 책장에 담은 책 크게 보기"></a>
+            <a class="scene home" href="f-home.webp"><img src="f-home.webp" width="390" height="844" loading="lazy" alt="여러 동네 서점이 보이는 첫 화면 크게 보기"></a>
+            <a class="scene shelf" href="f-shelf.webp"><img src="f-shelf.webp" width="390" height="844" loading="lazy" alt="여러 서점에서 고른 책을 담은 내 책장 크게 보기"></a>
             <a class="launch" href="demo.html?app=f">완성 앱 열기 ↗</a>
           </figure>
         </div>
@@ -64,9 +64,9 @@
       <h2 id="asset-process">동네책방 이미지 제작 과정</h2>
       <ol>
         <li><b>디자인 규칙 정하기</b><p>기존 앱 D의 4열 그리드, 좌우 여백 16px와 벽돌색 버튼을 유지했습니다.</p></li>
-        <li><b>그림 세 장 만들기</b><p>Nano Banana Pro로 서점 외관 사진, 에세이 표지 일러스트, 빈 책장 아이콘을 만들었습니다. 세 장의 생성 전 견적은 총 6 Higgsfield 크레딧이었습니다.</p></li>
-        <li><b>화면에 넣기</b><p>같은 책을 알아볼 수 있게 신간 목록과 내 책장에 같은 표지를 썼습니다. 제목과 저자명은 앱에서 읽을 수 있는 글자로 얹었습니다.</p></li>
-        <li><b>직접 써 보기</b><p>책을 담고 새로고침해도 표지가 남고, 마지막 책을 빼면 빈 책장 그림이 보입니다. 앱과 그림을 HTML 파일 하나로 내려받을 수 있습니다.</p></li>
+        <li><b>그림 만들기</b><p>첫 작업에서는 Nano Banana Pro로 서점 외관, 에세이 표지, 빈 책장 그림을 만들었습니다. 이 세 장의 생성 전 견적은 총 6 Higgsfield 크레딧이었습니다.</p></li>
+        <li><b>서점마다 신간 채우기</b><p>서점을 고르면 그곳의 신간 목록이 열립니다. 책 제목과 지은이를 보고 읽고 싶은 책을 골라 보세요.</p></li>
+        <li><b>책장 써 보기</b><p>서로 다른 서점의 책을 담은 뒤 한 권만 빼 보세요. 남겨 둔 책은 새로고침해도 그대로 있고, 마지막 책을 빼면 빈 책장 그림이 보입니다. 앱은 HTML 파일 하나로 내려받을 수 있습니다.</p></li>
       </ol>
     </section>
     <section aria-labelledby="pro-comparison">
