@@ -15,7 +15,7 @@
   const title='동네책방 '+id.toUpperCase()+' · '+name;
   document.getElementById('title').textContent=frame.title=title;
   const download=document.getElementById('download');
-  download.href=source;download.download='동네책방-'+id.toUpperCase()+'.html';download.hidden=false;
+  download.download='동네책방-'+id.toUpperCase()+'.html';
   // The parent stores only this example's one book flag. The iframe keeps its opaque origin.
   const demoKey='mo.public-demo.bookshop.v1.'+id;
   const privateMode='이 브라우저는 저장을 제한하고 있어 책장은 이 화면에서만 유지됩니다.';
@@ -37,6 +37,9 @@
     const response=await fetch(source,{credentials:'omit',redirect:'error'});
     if(!response.ok)throw Error();
     const html=await response.text();
+    // A static host may send its own .txt filename. Package the same source under the app's HTML filename.
+    download.href=URL.createObjectURL(new Blob([html],{type:'application/octet-stream'}));
+    download.hidden=false;
     let saved=false,available=true;
     try{saved=localStorage.getItem(demoKey)==='saved';}catch{available=false;}
     const bridge='<script>('+shelfBridge.toString()+')('+[shelfKey,saved,location.origin].map(value=>JSON.stringify(value)).join(',')+');<\/script>';

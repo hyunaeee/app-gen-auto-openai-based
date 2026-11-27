@@ -94,7 +94,7 @@ function fixtures() {
         const {uiMockReference,...rest}=data;
         if(data.visualAssetsVersion!==1||data.spec.visualAssets.length!==7||JSON.stringify(rest).includes('data:image'))throw Error('Build did not receive the artwork manifest');
         if(fixtureMode==='visual-home'&&data.phase==='final'&&!OfficeUIMock.valid(uiMockReference))throw Error('First screen reference missing');
-        return {html:html('<section data-office-screen="0"><h1>동네책방</h1>'+(data.phase==='prototype'?'<p>주변 책방과 새 책을 찾아보세요.</p>':data.spec.visualAssets.map(s=>'<img data-mo-asset="'+s.id+'" alt="'+s.alt+'">').join(''))+'</section>'),acceptanceTests:[]};
+        return {html:html('<section data-office-screen="0" data-variant="'+data.design.id+'"><h1>동네책방</h1>'+(data.phase==='prototype'?'<p>주변 책방과 새 책을 찾아보세요.</p>':data.spec.visualAssets.map(s=>'<img data-mo-asset="'+s.id+'" alt="'+s.alt+'">').join(''))+'</section>'),acceptanceTests:[]};
       }
       if(fixtureMode==='ui-mock'&&name==='build')fixture.referenceSent=data.phase==='final'&&OfficeUIMock.valid(data.uiMockReference);
       if(generatedMock && name==='design-image'){
@@ -238,6 +238,17 @@ function fixtures() {
           return [Object.keys(p.visualAssetFiles).length,p.visualAssetsVersion,p.visualAssetApproval||null];
         });
         assert.deepEqual(restored,[7,1,null]);
+        const activeKey=(await state(page)).visualAssetFiles['art-0'].designKey;
+        await page.locator('[data-act=step][data-step="3"]').click();
+        await page.locator('.design[data-index="1"]').click();
+        await panel.locator('[data-act=visual-batch]').click();
+        await until(async()=>Object.keys((await state(page)).visualAssetDraftFiles||{}).length===6);
+        assert.equal((await state(page)).visualAssetFiles['art-0'].designKey,activeKey);
+        await panel.locator('[data-act=visual-batch]').click();
+        await until(async()=>Object.keys((await state(page)).visualAssetDraftFiles||{}).length===7);
+        await page.locator('[data-act=apply-design]').click();
+        await until(async()=>{const p=await state(page),failed=p.stageRequests?.find(r=>r.state==='failed');if(failed)throw Error(failed.error);return p.designIndex===1&&p.stageRequests?.some(r=>r.state==='applied');});
+        assert.notEqual((await state(page)).visualAssetFiles['art-0'].designKey,activeKey);
       }else{
         await until(async()=>(await state(page)).errorCode==='visual_assets_waiting');
         assert.equal((await calls()).length,6);

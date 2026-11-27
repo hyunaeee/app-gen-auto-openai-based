@@ -227,7 +227,10 @@
   }
   const designPages=new Map(),designWrites=new WeakMap();
   function hasFinalDesign(p){return p.stage>3 || (p.stage===3 && p.generatedHtml && p.stageRequests?.some(row=>row.stage===3&&row.state==='applied'));}
-  function designPreview(p){return hasFinalDesign(p) && p.designDraft?{...p,...p.designDraft}:p;}
+  function designPreview(p){
+    // A proposed design uses the design-stage kit selection. The installed kit in the published HTML belongs to its previous design.
+    return hasFinalDesign(p)&&p.designDraft?{...p,...p.designDraft,stage:3}:p;
+  }
   function canChangeDesign(p){return p.stage>=3 && !runId && !busy && !imageWork.has(p.id) && !window.OfficeStageEdits.pending(p);}
   async function setDesignChoice(p,fields){
     if(!canChangeDesign(p))return;
@@ -419,6 +422,7 @@
     const message=messages.join(' ');say(message);announce(message);
   }
   function home(){
+    const flowState=globalThis.OfficeWorkflowGuide.capture(root.querySelector('.mo-home'));
     const H=window.OfficeHome;
     const targetNames={web:t(labels.web,'Web app'),ios:t(labels.ios,'iOS app'),android:t(labels.android,'Android app')};
     const stageNames=[t(short[0],'Planning'),t(short[1],'Wireframes'),t(short[2],'Product review'),t(short[3],'Design'),t(short[4],'Release')];
@@ -484,6 +488,7 @@
       </section>
     </div>`,'스튜디오 홈');
     mountUIMock(root.querySelector('[data-ui-mock-host]'));
+    globalThis.OfficeWorkflowGuide.restore(root,flowState);
     if(recentProjects.length){
       const cards=recentProjects.map(project=>({project,spec:getSpec(project),design:design(project)}));
       releaseHomePreviews=window.OfficeBoard.mountCovers(root.querySelector('.mo-recent-projects'),cards);
@@ -1684,6 +1689,12 @@
     }else{
       renderChrome();
       const flow=root.querySelector('.planning-view .plan-flow');
+      const guide=root.querySelector('[data-workflow-history] [data-flow-guide]');
+      if(view==='project'&&guide){
+        const state=globalThis.OfficeWorkflowGuide.capture(root);
+        guide.outerHTML=globalThis.OfficeWorkflowGuide.render(locale.lang);
+        globalThis.OfficeWorkflowGuide.restore(root,state);
+      }
       if(view==='project'&&flow)flow.outerHTML=renderPlanningFlow(project());
       if(view==='project')updateDesignEvidence(project());
       const supervisor=root.querySelector('.work-supervision'),submission=root.querySelector('.store-submission');
