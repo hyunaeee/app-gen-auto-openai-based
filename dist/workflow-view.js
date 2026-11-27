@@ -113,7 +113,7 @@
     return '<section class="wf-panel" data-workflow-history data-workflow-project="'+escape(p.id)+'" aria-label="'+(en?'Production activity':'제작 과정')+'">'+
       '<header class="wf-heading"><h2>'+(en?'Production activity':'제작 과정')+'</h2><span class="wf-state"'+
       (busy&&!p.error&&p.stage<5?' data-running':'')+' role="status">'+state+'</span>'+storageView(storage,en)+'</header>'+
-      (busy?'<p class="wf-working" aria-live="polite">'+escape(busy)+'</p>':'')+artworkProgress(p,en)+
+      (busy?'<p class="wf-working" aria-live="polite">'+escape(busy)+'</p>':'')+artworkProgress(p,en)+globalThis.OfficeWorkflowGuide.render(en?'en':'ko')+
       '<div class="wf-content">'+(list?'<ol class="wf-entries" tabindex="0" aria-label="'+(en?'Activity, newest first':'최신순 제작 기록')+'">'+list+'</ol>':
       '<p class="wf-empty">'+(en?'The first activity will appear when planning starts.':'기획이 시작되면 첫 작업이 여기에 표시됩니다.')+'</p>')+
       (lastOutput?snapshot(lastOutput,current,en):'')+'</div>'+pendingSkills+
@@ -174,7 +174,7 @@
     const top=list?.getBoundingClientRect().top;
     const anchor=list?.scrollTop>0 ? [...list.children].find(el=>el.getBoundingClientRect().bottom>top) : null;
     return {
-      id, open:[...panel.querySelectorAll('details[open]')].map(el=>el.dataset.workflowDisclosure),
+      id, flow:globalThis.OfficeWorkflowGuide.capture(panel),open:[...panel.querySelectorAll('details[open]')].map(el=>el.dataset.workflowDisclosure),
       anchor:anchor?.dataset.workflowEvent,
       offset:anchor?anchor.getBoundingClientRect().top-top:0,
       focus:active===list?'list':active?.matches('summary')?active.parentElement.closest('[data-workflow-disclosure]')?.dataset.workflowDisclosure:null
@@ -190,6 +190,7 @@
       if (detail.dataset.workflowDisclosure===previous.focus) detail.querySelector('summary')?.focus({preventScroll:true});
     }
     if (previous.focus==='list') list?.focus({preventScroll:true});
+    globalThis.OfficeWorkflowGuide.restore(panel,previous.flow);
     if (previous.anchor && list) {
       const entry=[...list.children].find(el=>el.dataset.workflowEvent===previous.anchor);
       if (entry) list.scrollTop+=entry.getBoundingClientRect().top-list.getBoundingClientRect().top-previous.offset;

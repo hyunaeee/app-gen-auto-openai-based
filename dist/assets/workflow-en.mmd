@@ -1,0 +1,45 @@
+---
+config:
+  theme: base
+  fontFamily: "Malgun Gothic, Apple SD Gothic Neo, Arial, sans-serif"
+  themeVariables:
+    background: "#191b1b"
+    primaryColor: "#272a2a"
+    primaryTextColor: "#f3f5f4"
+    primaryBorderColor: "#69716f"
+    lineColor: "#acb8b4"
+    edgeLabelBackground: "#191b1b"
+    tertiaryColor: "#191b1b"
+    fontFamily: "Malgun Gothic, Apple SD Gothic Neo, Arial, sans-serif"
+    fontSize: "17px"
+  flowchart:
+    htmlLabels: false
+    curve: linear
+    padding: 10
+    nodeSpacing: 24
+    rankSpacing: 30
+    diagramPadding: 18
+---
+flowchart TB
+    accTitle: How MO builds an app
+    accDescr: Guided and automatic projects share a production flow. The team tests a prototype, sets design rules, prepares the artwork, builds the app and repairs problems found in testing.
+    brief(["Describe the idea"])
+    brief -->|"Guided"| guided["Answer and approve each stage"]
+    brief -->|"Automatic"| automatic["Delegate decisions to the team"]
+    guided --> plan["Plan features, screens and user flows"]
+    automatic --> plan
+    plan --> wire["Wireframes and working prototype"]
+    wire --> review["PO feature and security review"]
+    review --> design["Select design, grid and keylines"]
+    design --> artwork["Prepare mockup, generate icons and images"]
+    artwork -.-> pending["Account or approval needed"]
+    pending -. "Resume when ready" .-> artwork
+    artwork --> app["Build screens and interactions"]
+    app --> check{"Browser checks"}
+    check -->|"Issues"| repair["Repair and retest"]
+    repair --> check
+    check -->|"Pass"| output(["Review release materials and package"])
+    classDef accent fill:#a0e4d4,color:#112824,stroke:#a0e4d4,stroke-width:1.5px;
+    classDef quiet fill:#1c1f1f,color:#d1d7d5,stroke:#727d79,stroke-dasharray:4 3;
+    class brief,output accent;
+    class pending quiet;

@@ -19,7 +19,8 @@ async function run(){
       return route.fulfill({path:path.join(root,url.pathname)});
     });
     await page.goto(origin);
-    for (const file of ['stage-skills','workflow-history','design-board','workflow-view']) await page.addScriptTag({url:origin+'/'+file+'.js'});
+    await page.addStyleTag({url:origin+'/workflow-guide.css'});
+    for (const file of ['stage-skills','workflow-history','design-board','workflow-guide','workflow-view']) await page.addScriptTag({url:origin+'/'+file+'.js'});
     await page.evaluate(()=>{
       window.OfficeEngine={spec:p=>p.generatedSpec};
       const spec={name:'동네책방',description:'동네 독립서점을 찾고 관심 있는 신간을 담습니다.',screens:['우리 동네 서점','서점의 신간','내 책장']};
@@ -48,6 +49,27 @@ async function run(){
       window.drawWorkflow('감독 에이전트가 최종 화면을 검토하고 있습니다.');
     });
     const panel=page.locator('[data-workflow-history]'),store=panel.locator('.wf-storage');
+    const guide=panel.locator('[data-flow-guide]'),openGuide=guide.locator('summary'),zoom=guide.getByRole('checkbox'),canvas=guide.locator('[data-flow-scroll]');
+    for(const width of [360,1280]){
+      await page.setViewportSize({width,height:820});
+      await openGuide.focus();await page.keyboard.press('Enter');
+      await guide.locator('img').evaluate(img=>img.decode());
+      assert.equal(await guide.locator('img').getAttribute('src'),'/assets/workflow-ko.svg');
+      const normal=await guide.locator('img').boundingBox();
+      await zoom.focus();await page.keyboard.press('Space');
+      const large=await guide.locator('img').boundingBox();
+      assert.ok(large.width>normal.width);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+      await canvas.focus();await canvas.evaluate(el=>{el.scrollTop=130;el.scrollLeft=50;});
+      await page.evaluate(()=>window.drawWorkflow('','en'));
+      await guide.locator('img').evaluate(img=>img.decode());
+      assert.equal(await guide.locator('img').getAttribute('src'),'/assets/workflow-en.svg');
+      assert.equal(await canvas.evaluate(el=>el.scrollTop),130);
+      assert.ok(await zoom.isChecked());
+      assert.ok(await canvas.evaluate(el=>el===document.activeElement));
+      assert.equal(await guide.locator('[download]').getAttribute('href'),'/assets/workflow-en.mmd');
+      await zoom.uncheck();await openGuide.click();await page.evaluate(()=>window.drawWorkflow('','ko'));
+    }
     assert.match(await store.innerText(),/사이트 백업 꺼짐/);
     await store.locator('summary').click();
     await page.evaluate(()=>OfficeWorkflowView.updateReceipt(document,'saved-bookshop',{browser:'saved',pc:'saved',cloud:'saved'},'ko'));

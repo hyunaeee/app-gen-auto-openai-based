@@ -45,11 +45,14 @@
     }
   }
   function renderLanguage(){
+    const roadmap=document.querySelector('#gate-roadmap'),flow=globalThis.OfficeWorkflowGuide.capture(roadmap);
     for(const [el,ko,en] of labels)el.textContent=locale.t(ko,en);
     for(const [el,attr,ko,en] of attributes)el.setAttribute(attr,locale.t(ko,en));
     document.title=locale.t('MO · me owner | 나오너 앱·웹 제작 스튜디오','MO · me owner | App and web studio');
     document.querySelector('meta[name="description"]').content=locale.t('나오너 쓰면 나오나? 아이디어 한 줄을 기획하고, 디자인하고, 동작하는 앱과 웹으로 만드는 개인 제작 스튜디오.','A personal studio for planning, designing and building apps and websites from an idea.');
-    document.querySelector('#gate-roadmap').innerHTML=home.roadmap();
+    roadmap.innerHTML=home.roadmap();
+    globalThis.OfficeWorkflowGuide.restore(roadmap,flow);
+    globalThis.OfficeWorkflowGuide.openLinked(roadmap);
     starters.innerHTML=home.starterShelf();
     home.applyStarter(document,text=>{brief.value=text;brief.focus();});
     locale.bind(document);

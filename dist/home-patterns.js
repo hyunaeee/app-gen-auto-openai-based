@@ -158,7 +158,7 @@
   }
   function roadmap(){
     return '<section class="mo-roadmap" aria-labelledby="mo-road-title"><div class="mo-section-heading"><h2 id="mo-road-title">'+OfficeLocale.t('제작 로드맵','Production roadmap')+'</h2><a href="/samples/design-methods/index.html">'+OfficeLocale.t('동네책방 완성 앱과 제작 과정','Explore the finished bookshop app and how it was built')+' ↗</a></div><ol>'+
-      stages[OfficeLocale.lang].map(([name,description],i)=>'<li><span class="mo-step-icon"><img src="/assets/mo-stage-'+stageIcons[i]+'.png" width="24" height="24" alt=""></span><div><strong>'+name+'</strong><small>'+description+'</small></div></li>').join('')+'</ol></section>';
+      stages[OfficeLocale.lang].map(([name,description],i)=>'<li><span class="mo-step-icon"><img src="/assets/mo-stage-'+stageIcons[i]+'.png" width="24" height="24" alt=""></span><div><strong>'+name+'</strong><small>'+description+'</small></div></li>').join('')+'</ol>'+globalThis.OfficeWorkflowGuide.render(OfficeLocale.lang)+'</section>';
   }
   function cards(){
     return recommendations().map(id=>{

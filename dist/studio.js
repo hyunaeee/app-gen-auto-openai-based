@@ -489,6 +489,7 @@
     </div>`,'스튜디오 홈');
     mountUIMock(root.querySelector('[data-ui-mock-host]'));
     globalThis.OfficeWorkflowGuide.restore(root,flowState);
+    globalThis.OfficeWorkflowGuide.openLinked(root.querySelector('.mo-roadmap'));
     if(recentProjects.length){
       const cards=recentProjects.map(project=>({project,spec:getSpec(project),design:design(project)}));
       releaseHomePreviews=window.OfficeBoard.mountCovers(root.querySelector('.mo-recent-projects'),cards);

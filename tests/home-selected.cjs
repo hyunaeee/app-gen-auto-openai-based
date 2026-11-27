@@ -189,6 +189,35 @@ async function exercise(page,{newest,older,latestId,secondGuest}) {
     assert.equal(await section.getByRole('listitem').count(),5);
     const all=await section.innerText();
     for(const title of ['기획','와이어프레임','검수','디자인','출시'])assert.ok(all.includes(title),title+' is missing');
+    const guide=section.locator('[data-flow-guide]'),summary=guide.locator('summary'),zoom=guide.locator('[data-flow-zoom]');
+    const state=await page.locator('#brief-form').count()?'studio':'public';
+    assert.ok(!await guide.evaluate(el=>el.open));
+    for(const width of [360,1280]){
+      await page.setViewportSize({width,height:820});await summary.focus();await page.keyboard.press('Enter');
+      await guide.locator('img').evaluate(img=>img.decode());
+      assert.equal(await guide.locator('img').getAttribute('src'),'/assets/workflow-ko.svg');
+      if(process.env.FLOWCHART_CAPTURE_DIR&&state==='studio')
+        await guide.screenshot({path:path.join(process.env.FLOWCHART_CAPTURE_DIR,'production-roadmap-'+width+'.png')});
+      await zoom.check();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+      await page.evaluate(()=>OfficeLocale.setLang('en'));await guide.locator('img').evaluate(img=>img.decode());
+      assert.equal(await guide.locator('img').getAttribute('src'),'/assets/workflow-en.svg');
+      assert.ok(await zoom.isChecked());await zoom.uncheck();await summary.click();await page.evaluate(()=>OfficeLocale.setLang('ko'));
+    }
+    // A second home visit draws four cards from the same browser deck. Isolate this link check from the deck test below.
+    const deck=await page.evaluate(()=>localStorage.getItem('mo.recommendations.deck.v1'));
+    const linked=await page.context().newPage();
+    try{
+      await linked.goto(origin+'/?guide=workflow');
+      const summary=linked.locator('.mo-roadmap [data-flow-guide][open] > summary');
+      await summary.waitFor();await linked.waitForFunction(()=>document.activeElement?.matches('[data-flow-guide] > summary'));
+      assert.ok((await summary.boundingBox()).y<100);
+      await summary.click();await linked.evaluate(()=>OfficeLocale.setLang('en'));
+      assert.ok(!await linked.locator('.mo-roadmap [data-flow-guide]').evaluate(el=>el.open));
+      await linked.evaluate(()=>OfficeLocale.setLang('ko'));
+    }finally{
+      await linked.close();
+      await page.evaluate(value=>{if(value!==null)localStorage.setItem('mo.recommendations.deck.v1',value);},deck);
+    }
   };
   await page.goto(origin);
   await draft.waitFor();await noLeak();await roadmap();await captures(page,'home-public');
@@ -284,6 +313,19 @@ async function exercise(page,{newest,older,latestId,secondGuest}) {
   await recent.getByRole('button',{name:'최근 작업 이어가기'}).click();
   await page.locator('.stage-panel').waitFor();
   assert.equal(new URL(page.url()).hash,'#project/'+latestId);
+  const guide=page.locator('[data-workflow-history] [data-flow-guide]');
+  for(const width of [360,1280]){
+    await page.setViewportSize({width,height:820});await guide.locator('summary').click();
+    await guide.locator('img').evaluate(img=>img.decode());await guide.locator('[data-flow-zoom]').check();
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await page.evaluate(()=>OfficeLocale.setLang('en'));
+    assert.equal(await guide.locator('img').getAttribute('src'),'/assets/workflow-en.svg');
+    assert.ok(await guide.locator('[data-flow-zoom]').isChecked());
+    await page.evaluate(()=>OfficeLocale.setLang('ko'));await guide.locator('[data-flow-zoom]').uncheck();
+    if(process.env.FLOWCHART_CAPTURE_DIR)
+      await guide.screenshot({path:path.join(process.env.FLOWCHART_CAPTURE_DIR,'production-workspace-flow-'+width+'.png')});
+    await guide.locator('summary').click();
+  }
   await page.locator('[data-act=logout]').click();
   await page.locator('#login').waitFor();await noLeak();
   assert.doesNotMatch(await page.locator('body').innerText(),/reader\.one@example\.invalid|하늘 <독자>/);

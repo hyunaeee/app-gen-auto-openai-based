@@ -1,0 +1,45 @@
+---
+config:
+  theme: base
+  fontFamily: "Malgun Gothic, Apple SD Gothic Neo, Arial, sans-serif"
+  themeVariables:
+    background: "#191b1b"
+    primaryColor: "#272a2a"
+    primaryTextColor: "#f3f5f4"
+    primaryBorderColor: "#69716f"
+    lineColor: "#acb8b4"
+    edgeLabelBackground: "#191b1b"
+    tertiaryColor: "#191b1b"
+    fontFamily: "Malgun Gothic, Apple SD Gothic Neo, Arial, sans-serif"
+    fontSize: "17px"
+  flowchart:
+    htmlLabels: false
+    curve: linear
+    padding: 10
+    nodeSpacing: 24
+    rankSpacing: 30
+    diagramPadding: 18
+---
+flowchart TB
+    accTitle: 나오너 제작 과정
+    accDescr: 질문형과 자동형은 같은 제작 단계를 따릅니다. 화면 초안을 검수하고 디자인 규칙에 따라 시안과 그림을 만들어 구현합니다. 문제가 생기면 수정하고 다시 검수합니다.
+    brief(["아이디어 입력"])
+    brief -->|"질문하며 제작"| guided["답변하고 단계별 선택"]
+    brief -->|"질문 없이 제작"| automatic["첫 요청으로 팀이 결정"]
+    guided --> plan["요구사항·기능·사용자 흐름 기획"]
+    automatic --> plan
+    plan --> wire["와이어프레임과 기능 초안"]
+    wire --> review["PO 기능·보안 검수"]
+    review --> design["디자인 선택 · 그리드와 키라인 확정"]
+    design --> artwork["첫 화면 시안 · 큰 아이콘과 이미지 생성"]
+    artwork -.-> pending["연결·승인 대기"]
+    pending -. "확인 후 재개" .-> artwork
+    artwork --> app["실제 화면·기능 구현"]
+    app --> check{"브라우저 검수"}
+    check -->|"보완"| repair["수정 후 재검사"]
+    repair --> check
+    check -->|"통과"| output(["출시 자료 검토 · 실행 패키지"])
+    classDef accent fill:#a0e4d4,color:#112824,stroke:#a0e4d4,stroke-width:1.5px;
+    classDef quiet fill:#1c1f1f,color:#d1d7d5,stroke:#727d79,stroke-dasharray:4 3;
+    class brief,output accent;
+    class pending quiet;
