@@ -84,7 +84,7 @@ export function createBridge({folder=root,read=readAccount,login=startLogin,runJ
         tokens.set(token,{origin,installationId:owner.installationId,expires:now+ttl});
         return status(res,200,{
           assertion:owner.assertion(origin,body.nonce),publicKey:owner.publicPem,installationId:owner.installationId,
-          token,vaultKey:owner.vaultKey,resumableJobs:true,modelPolicyVersion:1,agentWorkflowVersion:1,specialistWorkflowVersion:1,designReferenceVersion:1,screenComponentVersion:1,imageGenerationAvailable:hasImageKey(),profile:{email:account.email.trim(),nickname:await readNickname(folder,owner)}
+          token,vaultKey:owner.vaultKey,resumableJobs:true,modelPolicyVersion:1,agentWorkflowVersion:1,specialistWorkflowVersion:1,designReferenceVersion:1,screenComponentVersion:1,stageSkillsVersion:1,uiMockReferenceVersion:1,imageGenerationAvailable:hasImageKey(),profile:{email:account.email.trim(),nickname:await readNickname(folder,owner)}
         });
       }
       const credential=req.headers.authorization?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1];
@@ -99,7 +99,7 @@ export function createBridge({folder=root,read=readAccount,login=startLogin,runJ
         const body=await readBody(req,vaultAction==='put'?vaultBodyLimit:4096);
         return status(res,200,await vaultRequest(folder,owner.vaultKey,vaultAction,body));
       }
-      const body=await readBody(req,req.url==='/api/design-image'?64000:maxBody);
+      const body=await readBody(req,req.url==='/api/design-image'?64000:req.url==='/api/build'?maxBody+4*Math.ceil(600*1024/3)+512:maxBody);
       if(req.url==='/api/job-status'||body.operationId!==undefined){
         if(!validOperation(body.operationId))throw new StudioError(400,'invalid_operation','작업 번호를 확인할 수 없습니다.');
         const key=[owner.installationId,origin,body.operationId].join('|');

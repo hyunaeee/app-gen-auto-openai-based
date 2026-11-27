@@ -4,6 +4,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import {webcrypto} from 'node:crypto';
 import {job} from '../bridge/jobs.mjs';
+const detailed=spec=>({...spec,featureDetails:spec.features.map(name=>({name,screen:spec.screens[0],actor:spec.audience,action:name,precondition:'화면을 열었다.',outcome:'결과가 표시된다.',acceptance:['결과 확인'],sourceIds:[]})),dataSources:[]});
 
 const context=vm.createContext({crypto:webcrypto,TextEncoder,TextDecoder,btoa,fetch:async url=>{
   assert.match(url,/^\/assets\/font-(?:gowundodum|gowunbatang|jua)(?:\.woff2|-OFL\.txt)$/);
@@ -374,7 +375,7 @@ test('the planner recommends a validated topic accent independently of the layou
         assert.ok(schema.properties.recommendations.required.includes('topicKeyColor'));
         assert.match(instructions,/키|강조색/);
         assert.doesNotMatch(instructions,/녹색 유연한 카드/);
-        return {value:{spec,questions:[],recommendations}};
+        return {value:{spec:detailed(spec),questions:[],recommendations}};
       }
     });
     assert.equal(plan.recommendations.designSlot,0);
@@ -444,7 +445,7 @@ test('planning and release inspect the selected kit and ordered edits; document 
       assert.equal(payload.designKit,library.select('web',0,'auto'));
       assert.match(instructions,/최신 요청/);
       assert.ok(payload.uiLibrary.guidance);
-      return {value:kind==='plan'?{spec:draft,questions:[]}:{summary:'검토 완료',outstanding:[],blockers:[],sources:[]},opened:new Set(),searches:0,usage:reported};
+      return {value:kind==='plan'?{spec:detailed(draft),questions:[]}:{summary:'검토 완료',outstanding:[],blockers:[],sources:[]},opened:new Set(),searches:0,usage:reported};
     }});
     assert.deepEqual(result.usage,reported);
   }
@@ -459,7 +460,7 @@ test('a project journey survives planning, screen normalization and build, inclu
   const plan=await job('plan',input,{async runModel({input:payload,schema}){
     assert.equal(payload.spec.userFlow,undefined);
     assert.ok(schema.properties.spec.required.includes('userFlow'));
-    return {value:{spec:{...saved,userFlow},questions:[]}};
+    return {value:{spec:detailed({...saved,userFlow}),questions:[]}};
   }});
   const project={...engine.createProject(input.brief,'guided','web'),generatedSpec:plan.spec};
   const trailingAction={...scenario,steps:[...scenario.steps,{action:'click',selector:'#again',value:''}]};
@@ -471,6 +472,6 @@ test('a project journey survives planning, screen normalization and build, inclu
   }});
   assert.equal(rebuilt.usage.id,'turn-repair');
   for(const malformed of [undefined,[],[{screen:'다른 화면',action:'근거 없는 이동'},userFlow[1]]]){
-    await assert.rejects(job('plan',input,{async runModel(){return {value:{spec:{...saved,userFlow:malformed},questions:[]}};}}),{code:'invalid_output'});
+    await assert.rejects(job('plan',input,{async runModel(){return {value:{spec:detailed({...saved,userFlow:malformed}),questions:[]}};}}),{code:'invalid_output'});
   }
 });

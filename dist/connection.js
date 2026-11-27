@@ -64,6 +64,8 @@
     current.specialistWorkflowVersion=data.specialistWorkflowVersion===1?1:0;
     current.designReferenceVersion=data.designReferenceVersion===1?1:0;
     current.screenComponentVersion=data.screenComponentVersion===1?1:0;
+    current.stageSkillsVersion=data.stageSkillsVersion===1?1:0;
+    current.uiMockReferenceVersion=data.uiMockReferenceVersion===1?1:0;
     if(changed)accountChanged();
     sessions?.postMessage({type:'login',subject});
     return current;
@@ -113,8 +115,8 @@
     const signature=Array.from(new Uint8Array(bytes),byte=>byte.toString(16).padStart(2,'0')).join('');
     let prior=pendingJobs.get(key);
     try{prior=JSON.parse(localStorage.getItem(key))||prior;}catch{}
-    if(image&&resumeOnly&&prior?.signature!==signature)throw missing();
-    const entry=prior?.signature===signature?prior:{signature,id:crypto.randomUUID()};
+    if(image&&resumeOnly&&!operationId&&prior?.signature!==signature)throw missing();
+    const entry=operationId?{signature,id:operationId}:prior?.signature===signature?prior:{signature,id:crypto.randomUUID()};
     pendingJobs.set(key,entry);
     try{localStorage.setItem(key,JSON.stringify(entry));}catch{}
     const finish=()=>{
@@ -122,7 +124,8 @@
       try{if(JSON.parse(localStorage.getItem(key))?.id===entry.id)localStorage.removeItem(key);}catch{}
     };
     try{
-      let result=image&&prior?.signature===signature?await post('job-status',{operationId:entry.id},35000,true,session.subject):await post(name,{...body,operationId:entry.id},35000,true,session.subject);
+      const checkImage=image&&(resumeOnly||prior?.signature===signature&&prior.id===entry.id);
+      let result=checkImage?await post('job-status',{operationId:entry.id},35000,true,session.subject):await post(name,{...body,operationId:entry.id},35000,true,session.subject);
       while(result.pending===true){
         await new Promise(resolve=>setTimeout(resolve,1500));
         result=await post('job-status',{operationId:entry.id},35000,true,session.subject);
@@ -161,8 +164,8 @@
     },
     get workspace(){
       if(!current)return null;
-      const {subject,role,isOwner,cloudAvailable,backupEnabled,profile,profileStatus,modelPolicyVersion,agentWorkflowVersion,specialistWorkflowVersion,designReferenceVersion,screenComponentVersion,imageGenerationAvailable}=current;
-      return Object.freeze({subject,role,isOwner,cloudAvailable,backupEnabled,profile,profileStatus,modelPolicyVersion,agentWorkflowVersion,specialistWorkflowVersion,designReferenceVersion,screenComponentVersion,imageGenerationAvailable});
+      const {subject,role,isOwner,cloudAvailable,backupEnabled,profile,profileStatus,modelPolicyVersion,agentWorkflowVersion,specialistWorkflowVersion,designReferenceVersion,screenComponentVersion,stageSkillsVersion,uiMockReferenceVersion,imageGenerationAvailable}=current;
+      return Object.freeze({subject,role,isOwner,cloudAvailable,backupEnabled,profile,profileStatus,modelPolicyVersion,agentWorkflowVersion,specialistWorkflowVersion,designReferenceVersion,screenComponentVersion,stageSkillsVersion,uiMockReferenceVersion,imageGenerationAvailable});
     },
     async setNickname(nickname){
       const epoch=sessionEpoch,session=await ensure();

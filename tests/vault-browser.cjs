@@ -79,6 +79,7 @@ const {join}=require('node:path');
     const restoredMember=await profile(null,{subject,cloud:true,local:'alice-new-pc'});
     const restoredByCloud=await restoredMember.evaluate(async()=>{await store.sync();return store.load();});
     assert.equal(restoredByCloud.length,1);assert.equal(restoredByCloud[0].id,memberId);
+    assert.deepEqual(await restoredMember.evaluate(id=>store.status(id),memberId),{browser:'saved',pc:'saved',cloud:'saved'});
     assert.equal((await vaultRequest(join(folder,'alice-new-pc'),key,'get',{id:memberId})).record.revision,1);
     await member.evaluate(async()=>{const [p]=await store.load();p.name='First device edit';await store.save(p);});
     await restoredMember.evaluate(async()=>{const [p]=await store.load();p.name='Second device edit';await store.save(p);await store.sync();});
@@ -115,6 +116,29 @@ const {join}=require('node:path');
       assert.equal((await vaultRequest(directory,key,'get',{id:obsolete})).record.deleted,true);
       assert.equal((await readdir(join(directory,'.private','project-vault',obsolete))).filter(f=>f.endsWith('.json')).length,1);
     }
+    const retrySubject=randomBytes(32).toString('base64url'), retryId=randomUUID();
+    const interrupted=await profile(null,{subject:retrySubject,cloud:true,local:'retry-PC'});
+    const receipts=await interrupted.evaluate(async id=>{
+      const cloud=store.cloud.api;let disconnected=true;
+      store.setCloud((...args)=>{
+        if(disconnected)throw Object.assign(new Error('offline'),{transport:true});
+        return cloud(...args);
+      },cloud);
+      const project={id,brief:'타임라인 복원',log:[{title:'기획 완료'}]};
+      await store.save(project);
+      const pending=store.status(id);
+      disconnected=false;await store.retryBackups();
+      const confirmed=store.status(id);
+      store.setCloud(null,cloud);const disabled=store.status(id);
+      store.setCloud(null,null);const unavailable=store.status(id);
+      return {pending,confirmed,disabled,unavailable,notice:store.notice};
+    },retryId);
+    assert.deepEqual(receipts.pending,{browser:'saved',pc:'saved',cloud:'pending'});
+    assert.deepEqual(receipts.confirmed,{browser:'saved',pc:'saved',cloud:'saved'});
+    assert.equal(receipts.disabled.cloud,'off');assert.equal(receipts.unavailable.cloud,'unavailable');assert.equal(receipts.notice,'');
+    const revisit=await profile(null,{subject:retrySubject,cloud:true,local:'retry-new-PC'});
+    const recovered=await revisit.evaluate(async()=>{await store.sync();return (await store.load())[0];});
+    assert.equal(recovered.log[0].title,'기획 완료');assert.equal(recovered.revision,1);
     console.log('Passed encrypted backups, account isolation, conflict recovery, permanent offline deletion, stale device protection and fresh login.');
   } finally {
     await browser.close();

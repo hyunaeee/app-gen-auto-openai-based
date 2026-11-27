@@ -11,19 +11,20 @@
   function decorate(html,image){
     if(typeof html!=='string'||!valid(image)||html.includes('data-mo-generated-image='))return html;
     const tags=/<!--[\s\S]*?-->|<(script|style|template|textarea|title|noscript)\b[^>]*>[\s\S]*?<\/\1\s*>|<[a-z][\w:-]*\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
-    let slot=0,lead=0,screen=0,main=0,body=0;
+    let slot=0,lead=0,screen=0,main=0,body=0,cover=false;
     for(const match of html.matchAll(tags)){
       const tag=match[0],end=match.index+tag.length;
       if(!/^<(?:div|section|article|header|main|body)\b/i.test(tag))continue;
       const target=tag.match(/\sdata-mo-image-slot\s*=\s*(["'])(wireframe|design)\1/i);
-      if(target?.[2]===image.stage){slot=end;break;}
+      if(target?.[2]===image.stage){slot=end;cover=/\sdata-mo-image-fit\s*=\s*(["'])cover\1/i.test(tag);break;}
       if(!lead&&/\sdata-mo-region\s*=\s*(["'])lead\1/i.test(tag))lead=end;
       if(!screen&&/\sdata-office-screen\s*=\s*(["'])0\1/i.test(tag))screen=end;
       if(!main&&/^<main\b/i.test(tag))main=end;
       if(!body&&/^<body\b/i.test(tag))body=end;
     }
     const at=slot||lead||screen||main||body;if(!at)return html;
-    const figure='<figure data-mo-generated-image="'+image.stage+'" style="margin:0 0 1rem;max-width:100%"><img src="'+image.dataUrl+'" alt="'+escape(image.alt)+'" style="display:block;width:100%;height:auto;max-height:clamp(9rem,30vh,21rem);object-fit:contain"></figure>';
+    const imageStyle=cover?'width:100%;height:var(--mo-image-height,auto);aspect-ratio:var(--mo-image-ratio,3/2);object-fit:cover;object-position:var(--mo-image-position,center)':'width:100%;height:auto;max-height:clamp(9rem,30vh,21rem);object-fit:contain';
+    const figure='<figure data-mo-generated-image="'+image.stage+'" style="margin:'+(cover?'0':'0 0 1rem')+';max-width:100%"><img src="'+image.dataUrl+'" alt="'+escape(image.alt)+'" style="display:block;'+imageStyle+'"></figure>';
     return html.slice(0,at)+figure+html.slice(at);
   }
   function useful(p){return /사진|그림|삽화|일러스트|갤러리|포트폴리오|룩북|전시|패션|여행|풍경|식물|반려|동물|요리|레시피|메뉴판|웹툰|동화|캐릭터|포스터|표지|미술|상품\s*(사진|카탈로그)|\b(?:photos?|gallery|portfolio|illustrations?|lookbook|recipes?|artwork|landscapes?|exhibition|storybook)\b/i.test(p.brief||'');}
@@ -32,8 +33,8 @@
   }
   function note(){return t('GPT Image 2 · 개인 실행기의 OpenAI API 사용료가 별도로 청구됩니다. 이 모델의 지원 종료 예정일은 2027년 2월 10일입니다.','GPT Image 2 uses separately billed OpenAI API credits on your launcher. The model is scheduled to retire on February 10, 2027.');}
   function settings(){return t('개인 실행기에 OPENAI_API_KEY를 설정하고 실행기를 다시 시작한 뒤 작업실에 다시 연결하세요.','Set OPENAI_API_KEY on your launcher, restart it, then reconnect to the studio.');}
-  function home(available,opted){
-    return '<details class="design-image-options"><summary>'+t('이미지 생성 설정','Image generation settings')+'</summary><label><input id="auto-design-images" type="checkbox" '+(opted?'checked ':'')+(available?'':'disabled')+'>'+t('시각 자료가 필요한 프로젝트에만 자동 생성','Generate automatically for visually oriented projects')+'</label><small>'+t('와이어프레임과 디자인 단계에서 각각 최대 한 장을 생성합니다.','Generates at most one image per wireframe and design stage.')+' '+note()+(available?'':' '+settings())+'</small></details>';
+  function home(available,opted,mock=false,canGuide=false){
+    return '<details class="design-image-options"><summary>'+t('이미지 생성 설정','Image generation settings')+'</summary><label><input id="auto-design-images" type="checkbox" '+(opted?'checked ':'')+(available?'':'disabled')+'>'+t('시각 자료가 필요한 프로젝트에만 자동 생성','Generate automatically for visually oriented projects')+'</label><small>'+t('와이어프레임과 디자인 단계에서 각각 최대 한 장을 생성합니다.','Generates at most one image per wireframe and design stage.')+' '+note()+(available?'':' '+settings())+'</small><label><input id="auto-ui-mock" type="checkbox" '+(mock?'checked ':'')+(available&&canGuide?'':'disabled')+'>'+t('최종 화면을 만들기 전에 UI 시안 한 장을 생성해요','Generate one UI mockup before building the final screens')+'</label><small>'+t('개인 OpenAI API 사용료가 별도로 들어요. 직접 첨부한 시안이 있으면 그 파일을 사용해요.','Uses a separately billed OpenAI image. An attached reference takes precedence.')+'</small></details>';
   }
   function panel(p,stage,available,working,locked=false){
     const asset=p.designImages?.[stage],attempt=p.imageAttempts?.[stage];

@@ -65,7 +65,8 @@ function ciphertext(body) {
 }
 const meta=({id,revision,tag,deleted})=>({id,revision,tag,...(deleted?{deleted:true}:{})});
 export function newWorkspaces(blobs, ownerSubject) {
-  const readDirectory=async()=> (await blobs.read(directoryKey))?.value || {ownerBackup:false,members:[]};
+  const newDirectory=()=>({ownerBackup:true,members:[]});
+  const readDirectory=async()=> (await blobs.read(directoryKey))?.value || newDirectory();
   async function change(pathname,fallback,edit) {
     for(let attempt=0;attempt<6;attempt++){
       const snapshot=await blobs.read(pathname);
@@ -93,7 +94,7 @@ export function newWorkspaces(blobs, ownerSubject) {
     if(body.expectedSubject!==undefined&&body.expectedSubject!==subject || action==='backup'&&body.expectedSubject!==subject)throw new WorkspaceError(409,'workspace_changed','다른 사용자가 로그인했습니다. 새로고침해 주세요.');
     if(action==='status')return status(subject,true);
     if(subject!==ownerSubject)throw new WorkspaceError(403,'owner_required','스튜디오 소유자만 변경할 수 있습니다.');
-    const dir=await change(directoryKey,()=>({ownerBackup:false,members:[]}),current=>{
+    const dir=await change(directoryKey,newDirectory,current=>{
       if(action==='backup'){
         if(typeof body.enabled!=='boolean')throw bad();
         if(current.ownerBackup===body.enabled)return false;

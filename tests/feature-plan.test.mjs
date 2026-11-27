@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import test from 'node:test';
+import vm from 'node:vm';
+import {cleanFeatureSpec} from '../bridge/feature-spec.mjs';
+import {job} from '../bridge/jobs.mjs';
+
+const actor='도서관 회원',name='대출 가능한 신간 확인',screen='신간 목록';
+const source={id:'catalog',name:'도서관 카탈로그',url:'',method:'unresolved',status:'sample',fields:['도서 ID','대출 상태'],policy:'제공처와 이용 조건을 확인한다.',refresh:'발행 주기 확인 전',dedup:'도서 ID로 중복 제거',validation:'도서 ID와 대출 상태 확인',fallback:'출처 연결 대기와 예시 목록을 표시한다.'};
+const feature={name,screen,actor,action:'신간을 선택한다.',precondition:'도서가 목록에 있다.',outcome:'대출 상태가 표시된다.',acceptance:['이용 가능한 책 한 권의 상태가 표시된다.'],sourceIds:['catalog']};
+const spec={name:'동네 도서관',audience:actor,description:'신간 대출 가능 여부 확인',screens:[screen],features:[name],userFlow:[{screen,action:feature.action},{screen,action:feature.outcome}],featureDetails:[feature],dataSources:[source]};
+const ctx=vm.createContext({});ctx.window=ctx;
+for(const file of ['feature-plan','engine'])vm.runInContext(await readFile(new URL('../dist/'+file+'.js',import.meta.url),'utf8'),ctx);
+
+test('planner returns detailed features and source plans and subsequent jobs use the complete saved spec',async()=>{
+  const result=await job('plan',{brief:spec.description},{runModel:async({schema,instructions})=>{
+    assert.ok(schema.properties.spec.required.includes('featureDetails'));assert.ok(schema.properties.spec.required.includes('dataSources'));assert.match(instructions,/robots/);
+    return {value:{spec,questions:[]}};
+  }});
+  const restored=JSON.parse(JSON.stringify(ctx.OfficeEngine.spec({brief:spec.description,generatedSpec:result.spec})));
+  assert.deepEqual(restored.featureDetails,spec.featureDetails);assert.deepEqual(restored.dataSources,spec.dataSources);
+  await job('specialist',{brief:spec.description,spec:restored,roleId:'sol',purpose:'검토',specialistStage:2},{runModel:async({input,instructions})=>{
+    assert.deepEqual(input.spec.featureDetails[0],feature);assert.equal(input.spec.dataSources[0].status,'sample');assert.match(instructions,/외부 수집/);
+    return {value:{deliverable:'인계',recommendations:['예시 상태를 표시한다.']}};
+  }});
+  assert.throws(()=>cleanFeatureSpec({...spec,dataSources:[{...source,status:'live'}]},spec,()=>Error('bad')));
+  assert.equal(cleanFeatureSpec({...spec,dataSources:[{...source,method:'manual',status:'sample'}]},spec,()=>Error('bad')).dataSources[0].status,'sample');
+  assert.throws(()=>cleanFeatureSpec({...spec,featureDetails:[{...feature,sourceIds:['unknown']}]},spec,()=>Error('bad')));
+  assert.throws(()=>cleanFeatureSpec({...spec,dataSources:[{...source,url:'https://example.invalid/?api_key=demo'}]},spec,()=>Error('bad')));
+  assert.deepEqual(cleanFeatureSpec({},spec,()=>Error('bad')),{}); // Saved legacy projects can keep building.
+});
+
+test('Dosik Mermaid flow uses trusted syntax and safe labels even for imported projects',()=>{
+  const label='제목"]\nclick F0 "javascript:foo()"\n%%{init}<img src=x> &quot;';
+  const hostile={...spec,featureDetails:[{...feature,name:label}],dataSources:[{...source,name:'<script>alert(1)</script>'}]};
+  const mmd=ctx.OfficeFeaturePlan.diagram(hostile);
+  assert.match(mmd,/^flowchart LR\n/);assert.match(mmd,/V0 --> F0/);
+  assert.ok(mmd.split('\n').filter(Boolean).slice(1).every(line=>/^  [A-Z]\d+\["[^"<>\n]*"\]$|^  [A-Z]\d+(?: --> [A-Z]\d+)+$/.test(line)));
+  const html=ctx.OfficeFeaturePlan.render(hostile);
+  assert.doesNotMatch(html,/<script>|<img src=x>/i);assert.match(html,/예시 데이터/);assert.match(html,/Dosik v0.1.0/);
+  assert.match(html,/대출 상태/);assert.match(html,/공급|제공처/);
+});

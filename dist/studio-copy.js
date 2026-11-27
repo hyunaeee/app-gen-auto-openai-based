@@ -33,7 +33,7 @@
     '선택한 디자인 시스템':'Selected design system','프로젝트 키컬러':'Project accent color','내가 고르기':'Choose color',
     '기획 확정':'Approve plan','와이어프레임 승인':'Approve wireframe','검수 확인':'Confirm review','이 디자인으로 제작':'Build this design',
     '최종 검수 실행':'Run final review','제작 계속 진행':'Continue production','다시 시도':'Retry','계속 진행':'Resume','단계 후 일시정지':'Pause after this stage',
-    '개인 실행기에서 처리 중입니다.':'Running on your local launcher.','작업을 이어가려면 확인이 필요합니다':'Review required to continue',
+    '연결한 컴퓨터에서 작업하고 있어요.':'Running on your local launcher.','이 단계에서 멈췄어요':'Review required to continue',
     '확인':'Passed','수정 필요':'Changes required','확인 필요':'Needs review','수정 요청 확인':'Review changes','최종 미리보기':'Final preview',
     '배포 인계':'Deployment handoff','패키지 다운로드':'Download package','인계 기록 저장':'Save handoff details','배포 계정 또는 프로젝트 주소':'Deployment account or project URL',
     '출시 자료 조사':'Release research','남은 출시 항목':'Remaining release items','모든 단계 종료':'All stages complete',

@@ -28,6 +28,9 @@ function fixtures() {
   const supervised=fixtureMode.startsWith('supervisor-');
   const specialists=fixtureMode==='specialist-demo';
   if(specialists)seed.stage=1;
+  if(fixtureMode==='ui-mock')seed.stage=3;
+  const generatedMock=['ui-mock-auto','ui-mock-generated'].includes(fixtureMode);
+  if(generatedMock)Object.assign(seed,{stage:3,mode:fixtureMode==='ui-mock-auto'?'auto':'guided',automaticUIMock:fixtureMode==='ui-mock-auto'});
   if(fixtureMode==='crew-directory')seed.specialistRuns=[{roleId:'danbi',stage:2,status:'done',purpose:'회귀 검토',deliverable:'저장 후 목록에 표시되는지 확인했습니다.',at:Date.now()}];
   const imageFixture=fixtureMode.startsWith('images-');
   if(imageFixture){
@@ -55,8 +58,23 @@ function fixtures() {
   window.OfficeProjectVault=Vault;
   window.record=async()=>store.decode(await store.read(id));
   window.OfficeConnection={
-    workspace:{subject:'A'.repeat(43),isOwner:true,imageGenerationAvailable:imageFixture,specialistWorkflowVersion:specialists?1:0,...(supervised?{agentWorkflowVersion:1}:{})},async ensure(force){if(force)fixture.reconnections++;return {...this.workspace,vaultKey:btoa('0'.repeat(32))};},
+    workspace:{subject:'A'.repeat(43),isOwner:true,uiMockReferenceVersion:1,imageGenerationAvailable:imageFixture||generatedMock,specialistWorkflowVersion:specialists?1:0,...(supervised?{agentWorkflowVersion:1}:{})},async ensure(force){if(force)fixture.reconnections++;return {...this.workspace,vaultKey:btoa('0'.repeat(32))};},
     async api(name,data){
+      if(fixtureMode==='ui-mock'&&name==='build')fixture.referenceSent=data.phase==='final'&&OfficeUIMock.valid(data.uiMockReference);
+      if(generatedMock && name==='design-image'){
+        if(data.stage!=='ui-mock'||!data.screen||data.target!=='web')throw Error('Unexpected UI mock request');
+        sessionStorage.setItem('mock-generations',String(Number(sessionStorage.getItem('mock-generations'))+1));
+        const canvas=document.createElement('canvas');canvas.width=64;canvas.height=32;
+        canvas.getContext('2d').fillRect(1,1,20,10);
+        return {model:'gpt-image-2',stage:'ui-mock',alt:'화면 시안',dataUrl:canvas.toDataURL('image/jpeg')};
+      }
+      if(generatedMock&&name==='build'){
+        fixture.referenceSent=data.phase==='final'&&OfficeUIMock.valid(data.uiMockReference);
+        if(!fixture.referenceSent)throw Error('Generated UI reference missing');
+        if(fixtureMode==='ui-mock-auto'&&!sessionStorage.getItem('build-started')){
+          sessionStorage.setItem('build-started','1');await new Promise(()=>{});
+        }
+      }
       const last=data.stageRequests?.at(-1), state=await record();
       fixture.calls.push({name,stage:last?.stage,text:last?.text,designId:data.design?.id,handoffStage:data.handoffStage,durable:state.stageRequests?.find(r=>r.text===last?.text)?.state});
       if(specialists){
@@ -161,6 +179,15 @@ function fixtures() {
     assert.match(await firstChoice.innerText(),/플로우/);
     assert.equal(await firstChoice.getAttribute('data-index'),'8');
     assert.equal(await checked(activePage).count(),0);
+    // A vault refresh may replace the in-memory project while someone browses a later batch.
+    await activePage.evaluate(async()=>{
+      const updated=await window.record();
+      updated.name='동네책방 새 기록';
+      await window.store.save(updated);
+      window.dispatchEvent(new Event('focus'));
+    });
+    await activePage.getByRole('heading',{name:'동네책방 새 기록',exact:true}).waitFor();
+    assert.equal(await firstChoice.getAttribute('data-index'),'8');
     await activePage.getByRole('button',{name:'선택한 후보 보기'}).click();
     await activePage.setViewportSize({width:1440,height:960});
     const layouts=['grid','editorial','index','sidebar','focus'];
@@ -228,6 +255,40 @@ function fixtures() {
     await activePage.reload();await fonts.waitFor();assert.ok(await fonts.getByRole('radio',{name:'고운바탕'}).isChecked());
     await fonts.getByRole('radio',{name:'시안 기본 글꼴'}).check();await until(async()=>!(await state(activePage)).fontId);
     await active.context.close();
+    const mock=await setup('ui-mock'),mockPage=mock.page;
+    const upload=mockPage.getByLabel('시안 파일 · PNG, JPEG');
+    const file=await mockPage.evaluate(()=>{
+      const canvas=document.createElement('canvas');canvas.width=1800;canvas.height=900;
+      const ctx=canvas.getContext('2d');ctx.fillStyle='#edddca';ctx.fillRect(0,0,1800,900);ctx.fillStyle='#333';ctx.fillRect(60,70,320,400);
+      return canvas.toDataURL('image/png').split(',')[1];
+    });
+    const attach=async()=>upload.setInputFiles({name:'mock.png',mimeType:'image/png',buffer:Buffer.from(file,'base64')});
+    await attach();
+    await until(async()=>(await state(mockPage)).uiMockReference?.width===1600);
+    await mockPage.reload();await mockPage.getByAltText('프로젝트에 첨부한 UI 시안').waitFor();
+    await mockPage.getByRole('button',{name:'시안 제거'}).click();
+    await until(async()=>!(await state(mockPage)).uiMockReference);
+    await attach();await mockPage.getByAltText('프로젝트에 첨부한 UI 시안').waitFor();
+    await mockPage.locator('[data-act="advance"]').click();
+    await until(async()=>await mockPage.evaluate(()=>fixture.referenceSent===true));
+    await mock.context.close();
+    const generated=await setup('ui-mock-generated');
+    await generated.page.locator('.ui-mock-picker summary').click();
+    await generated.page.getByRole('button',{name:'GPT Image로 UI 시안 만들기'}).click();
+    await until(async()=>(await state(generated.page)).imageAttempts?.['ui-mock']?.status==='saved');
+    await generated.page.reload();await generated.page.getByAltText('프로젝트에 첨부한 UI 시안').waitFor();
+    await generated.page.locator('[data-act="advance"]').click();
+    await until(async()=>generated.page.evaluate(()=>fixture.referenceSent===true));
+    assert.equal(await generated.page.evaluate(()=>sessionStorage.getItem('mock-generations')),'1');
+    await generated.context.close();
+    const generatedAuto=await setup('ui-mock-auto');
+    await until(async()=>generatedAuto.page.evaluate(()=>sessionStorage.getItem('build-started')==='1'));
+    assert.equal((await state(generatedAuto.page)).imageAttempts['ui-mock'].status,'saved');
+    await generatedAuto.page.reload();
+    await until(async()=>generatedAuto.page.evaluate(()=>fixture.referenceSent===true));
+    await until(async()=>(await state(generatedAuto.page)).stage>=4);
+    assert.equal(await generatedAuto.page.evaluate(()=>sessionStorage.getItem('mock-generations')),'1');
+    await generatedAuto.context.close();
     const actual=await setup('specialist-demo'),activePanel=actual.page.locator('.specialist-panel');
     assert.equal(await activePanel.locator('[data-specialist-role] option').count(),15);
     await activePanel.getByLabel('호출할 직무').selectOption('sol');

@@ -77,7 +77,9 @@ test('permanent deletion removes the cloud payload while backup is off and rejec
 test('cloud enrollment requires owner, signed enrolled installation and current challenge',async()=>{
   const {owner,login,api}=fixture(),guest=account(),stranger=account();
   const auth=await login(owner,null);
-  assert.equal(auth.status,200);assert.equal(auth.data.isOwner,true);assert.equal(auth.data.backupEnabled,false);
+  assert.equal(auth.status,200);assert.equal(auth.data.isOwner,true);assert.equal(auth.data.backupEnabled,true);
+  assert.equal((await api('vault','list',auth.cookie,{expectedSubject:owner.subject})).status,200);
+  await api('account','backup',auth.cookie,{expectedSubject:owner.subject,enabled:false});
   assert.equal((await login(guest)).status,403);
   assert.equal((await api('account','invite','',{publicKey:guest.pem,label:'친구'})).status,401);
   assert.equal((await api('account','invite',auth.cookie,{publicKey:guest.pem,label:'친구'},'POST','https://other.example')).status,403);
@@ -91,6 +93,7 @@ test('cloud enrollment requires owner, signed enrolled installation and current 
   assert.equal((await api('account','invite',signed.cookie,{publicKey:stranger.pem,label:'test'})).status,403);
   assert.equal((await api('account','status',signed.cookie)).data.members,undefined);
   assert.equal((await api('vault','list',auth.cookie,{expectedSubject:owner.subject})).data.code,'backup_disabled');
+  assert.equal((await login(owner)).data.backupEnabled,false);
   assert.equal((await api('account','backup',auth.cookie,{enabled:true})).data.code,'workspace_changed');
   assert.equal((await api('account','backup',auth.cookie,{enabled:true,expectedSubject:owner.subject})).data.cloudEnabled,true);
   assert.equal((await api('vault','list',signed.cookie,{expectedSubject:owner.subject})).data.code,'workspace_changed');

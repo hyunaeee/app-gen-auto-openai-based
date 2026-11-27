@@ -1,0 +1,2 @@
+# Preserve the exact downloadable model output on Windows and macOS.
+dist/samples/design-methods/app-*.txt text eol=lf

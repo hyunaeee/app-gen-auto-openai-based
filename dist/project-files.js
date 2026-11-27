@@ -8,8 +8,8 @@
   const fields=new Set(('name brief target mode stage createdAt planned generatedSpec generatedQuestions recommendations answers '+
     'wireLayout designIndex designBatch designKit keyColor colorPalette colorMode fontId designDraft composition '+
     'generatedHtml prototypeHtml previousArtifact acceptanceTests prototypeAcceptanceTests browserReview poChecks research releaseReview '+
-    'stageRequests agentReviews specialistRuns log figmaUrl figmaReference destination modelUsage designImages imageAttempts automaticImages error errorCode').split(' '));
-  const lists=['generatedQuestions','acceptanceTests','prototypeAcceptanceTests','poChecks','stageRequests','specialistRuns','log','modelUsage'];
+    'stageRequests agentReviews specialistRuns log workflowHistory figmaUrl figmaReference destination modelUsage designImages imageAttempts automaticUIMock automaticImages uiMockReference error errorCode').split(' '));
+  const lists=['generatedQuestions','acceptanceTests','prototypeAcceptanceTests','poChecks','stageRequests','specialistRuns','log','workflowHistory','modelUsage'];
   const dictionaries=['generatedSpec','recommendations','answers','designDraft','composition','browserReview','research','releaseReview','agentReviews','previousArtifact','designImages','imageAttempts','figmaReference'];
   const stringFields=['name','generatedHtml','prototypeHtml','figmaUrl','destination','colorPalette','colorMode','fontId','error','errorCode'];
   const isObject=value=>Boolean(value&&typeof value==='object'&&!Array.isArray(value));
@@ -28,6 +28,10 @@
       if(!isObject(row)||typeof row.id!=='string'||typeof row.text!=='string'||!Number.isInteger(row.stage)||row.stage<0||row.stage>4||!['applied','pending','failed','cancelled'].includes(row.state))throw invalid();
     }
     if([p.log,p.modelUsage,p.specialistRuns].some(rows=>rows?.some(row=>!isObject(row))))throw invalid();
+    if(p.uiMockReference!=null && !globalThis.OfficeUIMock?.valid(p.uiMockReference))throw invalid();
+    if(p.workflowHistory?.some(row=>!isObject(row)||typeof row.id!=='string'||typeof row.key!=='string'||
+      !Number.isInteger(row.stage)||row.stage<0||row.stage>4||!Number.isFinite(row.at)||
+      !['working','waiting','failed','done'].includes(row.state)))throw invalid();
     return Object.fromEntries(Object.entries(p).filter(([key])=>fields.has(key)));
   }
   async function exportProject(id,vault){
@@ -64,6 +68,10 @@
     const resume=localized('백업에서 복원했습니다. 이 요청을 다시 시도할 수 있습니다.','Restored from backup. Retry this request to resume it.');
     if(project.stageRequests)project.stageRequests=project.stageRequests.map(row=>row.state==='pending'?{...row,state:'failed',error:resume}:row);
     if(project.specialistRuns)project.specialistRuns=project.specialistRuns.map(row=>row.status==='pending'?{...row,status:'failed',error:resume}:row);
+    // A restored copy can be run independently of the source project's live operation.
+    for(const row of project.workflowHistory||[])if(row.state==='working'||row.resumePending){
+      row.state='waiting';row.detail=resume;row.endedAt=Date.now();delete row.resumePending;
+    }
     if(encoder.encode(JSON.stringify(project)).length+tagSize+96>cipherLimit)throw tooLarge();
     await vault.save(project);
     return project;

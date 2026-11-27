@@ -47,6 +47,8 @@ test('owner enrollment, gate, signed challenge, origin-bound credentials and pri
   assert.equal(auth.specialistWorkflowVersion,1);
   assert.equal(auth.designReferenceVersion,1);
   assert.equal(auth.screenComponentVersion,1);
+  assert.equal(auth.stageSkillsVersion,1);
+  assert.equal(auth.uiMockReferenceVersion,1);
   assert.equal((await post('/api/specialist',{})).status,401);
   assert.equal(auth.imageGenerationAvailable,true);
   assert.equal((await post('/api/design-image',{})).status,401);
@@ -104,7 +106,7 @@ test('stage model policy binds both requests to Standard and accounts for the en
   assert.deepEqual(stageModels.build,{model:'gpt-6.2-sol',effort:'medium'});
   assert.equal(stageModels.build,stageModels.review);
   const totals={inputTokens:270,cachedInputTokens:90,outputTokens:34,totalTokens:304};
-  async function run(kind,{threadTier='default',reroute=false,report=true}={}){
+  async function run(kind,{threadTier='default',reroute=false,report=true,imageInput}={}){
     const rpc=new EventEmitter(),calls=[];
     const {model,effort}=stageModels[kind];
     rpc.request=async(method,params)=>{
@@ -116,6 +118,7 @@ test('stage model policy binds both requests to Standard and accounts for the en
           assert.deepEqual([params.model,params.serviceTier,params.config.model_reasoning_effort],[model,'default',effort]);
           return {thread:{id:'thread'},model,modelProvider:'openai',serviceTier:threadTier,reasoningEffort:effort};
         case 'turn/start':{
+          assert.deepEqual(params.input,[{type:'text',text:'{}'},...(imageInput?[{type:'image',url:imageInput}]:[])]);
           assert.deepEqual([params.model,params.effort,params.serviceTier,params.serviceTierForTurn],[model,effort,'default','default']);
           const notice=(name,value)=>rpc.emit('notice',{method:name,params:{threadId:'thread',turnId:'turn-1',...value}});
           if(reroute)notice('model/rerouted',{toModel:'unexpected'});
@@ -127,7 +130,7 @@ test('stage model policy binds both requests to Standard and accounts for the en
         default:throw Error('Unexpected request '+method);
       }
     };
-    const generation=generate({route:stageModels[kind],instructions:'test',input:{},schema:{},ownerCheck:()=>{}},
+    const generation=generate({route:stageModels[kind],instructions:'test',input:{},imageInput,schema:{},ownerCheck:()=>{}},
       async()=>({cwd:tmpdir(),rpc,close:async()=>{}}));
     if(threadTier!=='default'||reroute){
       await assert.rejects(generation,{code:'model_unavailable'});
@@ -140,6 +143,7 @@ test('stage model policy binds both requests to Standard and accounts for the en
   await run('plan');
   await run('supervise');
   await run('build',{report:false});
+  await run('build',{imageInput:'data:image/png;base64,cGl4ZWw='});
   await run('review',{reroute:true});
   await run('plan',{threadTier:'priority'});
 });

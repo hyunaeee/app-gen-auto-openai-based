@@ -345,7 +345,7 @@
     if(!asset||!window.OfficeDesignImages||frame.title!==(asset.screen||firstScreen))return frame;
     return {...frame,html:window.OfficeDesignImages.decorate(frame.html,asset)};
   }
-  function coverFor(project,spec,design) {
+  function coverFor(project,spec,design,{storedOnly=false}={}) {
     const proto=project.prototypeHtml;
     const primary=project.generatedHtml;
     const sources=[[primary,primary===proto && project.stage<4?'기능 초안':'저장된 화면']];
@@ -363,6 +363,7 @@
       return asset&&(!asset.screen||asset.screen===spec.screens?.[0]||asset.screen===title)&&window.OfficeDesignImages?
         {...frame,html:window.OfficeDesignImages.decorate(frame.html,asset)}:frame;
     }
+    if(storedOnly)return null;
     const title=spec.screens?.[0] || spec.name || '시작 화면';
     return frameWithImage({title,...draftScreen(title,0,spec,design)},project.designImages?.design,title);
   }
@@ -417,10 +418,10 @@
     return open;
   }
 
-  function mountCovers(host, cards) {
+  function mountCovers(host, cards, titleId='shelf-preview-title') {
     const stages=host.querySelectorAll('.mo-preview-stage');
     if(!stages.length)return;
-    const openFull=createFullPreview(host,'shelf-preview-title');
+    const openFull=createFullPreview(host,titleId);
     const layout=new Map();
     const resize=new ResizeObserver(entries=>{
       for(const {target,contentRect} of entries){
@@ -428,8 +429,8 @@
       }
     });
     stages.forEach((stage,index)=>{
-      const {project,spec,design}=cards[index];
-      const frame=coverFor(project,spec,design), mobile=project.target==='ios'||project.target==='android';
+      const {project,spec,design,storedFrame}=cards[index];
+      const frame=storedFrame||coverFor(project,spec,design), mobile=project.target==='ios'||project.target==='android';
       frame.fontId=project.fontId;
       const width=mobile?390:1024, height=mobile?844:680;
       const cover=stage.parentElement, preview=document.createElement('iframe');

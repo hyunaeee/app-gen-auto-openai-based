@@ -172,10 +172,30 @@ async function run() {
       }
     }
 
-    const guided = await open('guided');
+    const richSpec={...plan.spec,featureDetails:plan.spec.features.map((name,i)=>({name,screen:screens[i],actor:'독자',action:actions[i],precondition:'목록을 열었다',outcome:'결과를 확인한다',acceptance:['결과가 표시된다'],sourceIds:i?[]:['books']})),
+      dataSources:[{id:'books',name:'공공 도서 목록',method:'feed',status:'sample',url:'',fields:['도서 번호'],policy:'피드 제공 조건 확인',refresh:'매일',dedup:'도서 번호',validation:'식별 번호 대조',fallback:'예시 정보 표시'}]};
+    const guided = await open('guided',{...plan,spec:richSpec});
     await assertFlow(guided.page, actions);
     await checkLayout(guided.page,1280,'mo-planning-desktop');
     await checkLayout(guided.page,390,'mo-planning-mobile');
+    const featureGraph=guided.page.locator('[data-feature-graph]');
+    assert.match(await featureGraph.innerText(),/공공 도서 목록/);
+    assert.match(await featureGraph.innerText(),/예시 데이터/);
+    assert.equal(await featureGraph.locator('li').count(),4);
+    const graphFits=await featureGraph.evaluate(el=>[...el.querySelectorAll('li')].every(n=>n.getBoundingClientRect().right<=innerWidth+1&&n.scrollWidth<=n.clientWidth+1));
+    assert.ok(graphFits,'The data route fits a mobile viewport');
+    await guided.page.locator('[data-feature-choice]').selectOption('1');
+    assert.equal(await featureGraph.locator('li').count(),3);
+    assert.match(await featureGraph.innerText(),new RegExp(actions[1]));
+    await guided.page.getByText('Dosik에서 흐름도 열기',{exact:true}).click();
+    const releaseLinks=guided.page.locator('.fp-downloads a');
+    assert.equal(await releaseLinks.count(),3);
+    assert.match(await releaseLinks.first().getAttribute('href'),/^https:\/\/github\.com\/79841\/dosik\/releases\/download\/v1\.0\.0\/.*\.exe$/);
+    const downloaded=guided.page.waitForEvent('download');
+    await guided.page.locator('[data-act=feature-diagram]').click();
+    const file=await downloaded;
+    assert.equal(file.suggestedFilename(),'feature-data-flow.mmd');
+    assert.match(await fs.readFile(await file.path(),'utf8'),/S0 --> M0 --> V0/);
     await checkLayout(guided.page,320);
     await guided.page.setViewportSize({width:1680,height:900});
     const flowNodes=guided.page.locator('.plan-flow-node');

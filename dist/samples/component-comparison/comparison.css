@@ -28,6 +28,7 @@ figcaption span { font-weight: 650; }
 figure img { display: block; width: 100%; height: auto; border-radius: 10px; }
 #home:checked ~ :is(.notes, .screens) .release, #release:checked ~ :is(.notes, .screens) .home { display: none; }
 footer { border-top: 1px solid #333735; padding: 17px 0 40px; margin-top: 32px; line-height: 1.7; }
+footer a { color: #a4f0d1; text-underline-offset: 3px; }
 @media (max-width: 620px) {
   h1 { margin-top: 36px; }
   .screens { grid-template-columns: minmax(0, 390px); justify-content: center; row-gap: 26px; }

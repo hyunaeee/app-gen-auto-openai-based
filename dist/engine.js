@@ -52,8 +52,10 @@
     const generated = project.generatedSpec || {};
     const answers = project.answers || {};
     const selected = text(answers.priority);
-    const features = list(generated.features);
-    const screens = list(generated.screens);
+    const detailed=Array.isArray(generated.featureDetails)&&generated.featureDetails.length>0;
+    const keepNames=raw=>detailed&&Array.isArray(raw)?raw.slice(0,20).map(name=>text(name,500)).filter(Boolean):list(raw);
+    const features = keepNames(generated.features);
+    const screens = keepNames(generated.screens);
     const userFlow = Array.isArray(generated.userFlow) ? generated.userFlow.slice(0, 6).map(step => ({
       screen: text(step?.screen, 200), action: text(step?.action, 200)
     })) : [];
@@ -61,6 +63,7 @@
       audience: text(answers.audience) || text(generated.audience) || kind.audience[0],
       features: [...new Set([selected, ...(features.length ? features : kind.features)].filter(Boolean))],
       screens: screens.length ? screens : kind.screens.slice(),
+      ...(detailed?{featureDetails:generated.featureDetails,dataSources:Array.isArray(generated.dataSources)?generated.dataSources:[]}:{}),
       ...(userFlow.length >= 2 && userFlow.every(step => screens.includes(step.screen) && step.action) ? {userFlow} : {}),
       description: text(generated.description, 1200) || text(project.brief, 1200) };
   }
@@ -420,7 +423,8 @@
     const outbound = /<script\b[^>]*\bsrc\s*=|<(?:iframe|object|embed|base)\b|<meta\b[^>]*http-equiv\s*=\s*["']?refresh\b|\b(?:src|action|href)\s*=\s*["']?\s*javascript:/i.test(markup);
     const dep = /<(?:link\b[^>]*\bhref|(?:img|audio|video|source)\b[^>]*\bsrc)\s*=\s*["']?(?!data:|blob:|#)[^\s"'>]+/i.test(markup) || /@import\s|url\(\s*["']?(?:https?:|\/\/|\.\/)/i.test(css);
     const externalCode = /\b(?:fetch\s*\(|new\s+(?:XMLHttpRequest|WebSocket|EventSource)\s*\()/.test(code);
-    const sensitive = /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\b(?:sk-(?:proj-|live_)?[A-Za-z0-9_-]{25,}|gh[pousr]_[A-Za-z0-9]{24,}|AKIA[A-Z0-9]{16})\b/.test(raw);
+    const security=globalThis.OfficeArtifactSecurity;
+    const sensitive=security?security.redact(raw)!==raw:/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\b(?:sk-(?:proj-|live_)?[A-Za-z0-9_-]{25,}|gh[pousr]_[A-Za-z0-9]{24,}|AKIA[A-Z0-9]{16})\b/.test(raw);
     const inputs = markup.match(/<(?:input|textarea|select)\b[^>]*>/gi) || [];
     const labels = markup.match(/<label\b/gi) || [];
     const hrefs = markup.match(/\bhref\s*=\s*["']#[^"']+["']/gi) || [];
@@ -438,6 +442,7 @@
       check('키라인과 반응형 배치', /(?:padding|gap|margin|inset)\s*:/i.test(css) && /@media|clamp\(|auto-fit|auto-fill/i.test(css), '간격 규칙 및 화면 너비에 대응하는 스타일 선언을 검사했습니다.'),
       check('입력과 탐색 회귀', !anchorsMissing && (!inputs.length || labels.length > 0 || /aria-label(?:ledby)?=/i.test(markup)), '문서 내 이동 대상과 입력 레이블 선언을 점검했습니다. 동적으로 생성하는 항목은 실행 확인이 필요합니다.')
     ];
+    if(security)entries.push(...security.risks(markup,code));
     if (project.designKit) {
       const installed=markup.match(/<style\b[^>]*\bdata-mo-kit=["']([\w-]+)["']/i)?.[1];
       const kit=globalThis.OfficeDesignLibrary.get(installed);
@@ -481,7 +486,53 @@
     const wait = ms => new Promise(resolve => setTimeout(resolve,ms));
     const shown = el => el && el.getClientRects().length > 0 && (typeof el.checkVisibility === 'function' ? el.checkVisibility({visibilityProperty:true,opacityProperty:true}) : getComputedStyle(el).visibility !== 'hidden');
     const seenComponents=new Set();
+    const measuredLabels=new Set(),measuredGlyphs=new Set(),lowContrast=new Set(),smallGlyphs=new Set();
+    // Restrict contrast measurements to solid, opaque, sRGB surfaces. An image,
+    // gradient or transparency cannot be evaluated correctly from one CSS color.
+    function solidColor(value){
+      const match=/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/.exec(value);
+      return match?match.slice(1).map(Number):null;
+    }
+    function solidSurface(el){
+      let surface;
+      for(let parent=el;parent;parent=parent.parentElement){
+        const css=getComputedStyle(parent);
+        if(css.opacity!=='1'||css.mixBlendMode!=='normal'||css.filter!=='none')return null;
+        if(surface)continue;
+        if(css.backgroundImage!=='none')return null;
+        if(css.backgroundColor==='rgba(0, 0, 0, 0)')continue;
+        surface=solidColor(css.backgroundColor);
+        if(!surface)return null;
+      }
+      return surface;
+    }
+    function luminance(rgb){
+      const linear=rgb.map(byte=>{const n=byte/255;return n<=.04045?n/12.92:((n+.055)/1.055)**2.4;});
+      return .2126*linear[0]+.7152*linear[1]+.0722*linear[2];
+    }
+    function observeArtDirection(){
+      if(layoutOnly||!document.head.querySelector('meta[name="mo-art-direction"][content="1"]'))return;
+      const media=[...document.querySelectorAll('img,video,canvas')].filter(shown).map(e=>e.getBoundingClientRect());
+      for(const el of [...document.querySelectorAll('.mo-chip,label,button:not(:disabled),nav a[href]')].filter(shown).slice(0,80)){
+        const text=[...el.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent.trim()).join(' ').trim().slice(0,36);
+        if(!text||el.closest('[aria-disabled="true"],:disabled'))continue;
+        const css=getComputedStyle(el),ink=solidColor(css.color),bg=solidSurface(el);
+        if(!ink||!bg||css.textShadow!=='none')continue;
+        const box=el.getBoundingClientRect();
+        if(media.some(r=>r.left<box.right&&r.right>box.left&&r.top<box.bottom&&r.bottom>box.top))continue;
+        const size=parseFloat(css.fontSize),minimum=size>=24||(size>=18.67&&parseInt(css.fontWeight)>=700)?3:4.5;
+        const a=luminance(ink),b=luminance(bg),ratio=(Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+        measuredLabels.add(el);
+        if(ratio+.005<minimum)lowContrast.add(text+' '+ratio.toFixed(2)+':1 / '+minimum+':1');
+      }
+      for(const glyph of document.querySelectorAll('nav [data-mo-icon] svg,[role="tablist"] [data-mo-icon] svg,.mo-app-nav [data-mo-icon] svg')){
+        if(!shown(glyph)||!glyph.closest('a,button,[role="tab"]'))continue;
+        const {width,height}=glyph.getBoundingClientRect();measuredGlyphs.add(glyph);
+        if(Math.min(width,height)+.5<18)smallGlyphs.add((glyph.closest('[data-mo-icon]').getAttribute('data-mo-icon')||'icon')+' '+Math.round(width)+'×'+Math.round(height)+'px');
+      }
+    }
     function observeComponents(){
+      observeArtDirection();
       if(!componentLabels||layoutOnly)return;
       for(const el of document.querySelectorAll('[data-mo-rendered]')){
         const kind=el.dataset.moRendered;
@@ -666,6 +717,8 @@
           observeComponents();
           result('화면 컴포넌트 실행',seenComponents.size>0,seenComponents.size?'검수 중 화면에 표시된 유형 · '+[...seenComponents].join(', '):'이번 실행에서 데이터가 있는 컴포넌트의 표시를 확인하지 못했습니다.','note');
         }
+        if(measuredLabels.size)result('버튼·라벨 글자 대비',!lowContrast.size,'단색 배경의 텍스트 '+measuredLabels.size+'개 실측 · '+(lowContrast.size?[...lowContrast].slice(0,3).join(', '):'글자 크기별 대비 기준 충족'),'block');
+        if(measuredGlyphs.size)result('탐색 아이콘 크기',!smallGlyphs.size,'탐색 아이콘 '+measuredGlyphs.size+'개 실측 · '+(smallGlyphs.size?[...smallGlyphs].slice(0,3).join(', '):'모두 18px 이상'),'note');
         await verifyMap();
       } catch(e) { faults.push(String(e.message || e).slice(0,160)); }
       result('초기 실행 오류',faults.length === 0, faults.length ? faults.join(' · ').slice(0,340) : '초기 실행에서 JavaScript 예외와 처리되지 않은 비동기 오류가 관찰되지 않았습니다.', 'block');
@@ -822,6 +875,7 @@
     if(font)notices['licenses/'+font.id+'-OFL.txt']=fontAsset.license;
     if(project.agentReviews)reportData.agentReviews=project.agentReviews;
     const files = {'배포-안내.md':handoff(project,model,sources),'기획·디자인.json':json(plan),'검수.json':json(reportData),...notices};
+    if(model.featureDetails?.length&&globalThis.OfficeFeaturePlan)files['feature-data-flow.mmd']=globalThis.OfficeFeaturePlan.diagram(model);
     if (project.target === 'web') {
       files['public/index.html'] = html;
       files['vercel.json'] = json({framework:null,outputDirectory:'public',headers:[{source:'/(.*)',headers:[{key:'Content-Security-Policy',value:(globalThis.OfficeMaps?.policy(sourcePolicy,html)||sourcePolicy) + "; frame-ancestors 'none'"},{key:'X-Content-Type-Options',value:'nosniff'},{key:'Referrer-Policy',value:'no-referrer'}]}]});

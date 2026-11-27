@@ -17,12 +17,15 @@
     return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',combined)),b=>b.toString(16).padStart(2,'0')).join('');
   }
   class ProjectVault {
-    constructor(api, warn, changed) {
+    constructor(api, warn, changed, onReceipt) {
       this.pc = {field:'base',name:'개인 PC',api};
       this.cloud = null;
       this.notices = new Map();
       this.warn = warn;
       this.changed = changed;
+      this.onReceipt = onReceipt;
+      this.receipts = new Map();
+      this.retryIds = new Set();
       this.versions = new WeakMap();
       this.needsMerge = new Set();
       this.queue = Promise.resolve();
@@ -33,6 +36,19 @@
       return result;
     }
     get notice(){return [...this.notices.values()].join(' · ');}
+    status(id){
+      const receipt=this.receipts.get(id);
+      return {browser:receipt?'saved':'pending',pc:receipt?.pc?'saved':'pending',
+        cloud:this.cloud?(receipt?.cloud?'saved':'pending'):this.deletionCloud?'off':'unavailable'};
+    }
+    track(row){
+      if(!row)return;
+      const previous=this.receipts.get(row.id);
+      if(row.deleted){this.receipts.delete(row.id);return;}
+      const receipt={pc:!!row.tag&&row.base===row.tag,cloud:!!row.tag&&row.cloudBase===row.tag};
+      this.receipts.set(row.id,receipt);
+      if(!previous||previous.pc!==receipt.pc||previous.cloud!==receipt.cloud)this.onReceipt?.(row.id);
+    }
     setCloud(api,deletionApi){
       this.cloud=api?{field:'cloudBase',name:'계정 클라우드',api}:null;
       this.deletionCloud=!api&&deletionApi?{field:'cloudBase',name:'계정 클라우드',api:deletionApi}:null;
@@ -40,6 +56,7 @@
     }
     async open(key,guestId) {
       if(guestId!==undefined&&!/^[A-Za-z0-9_-]{43}$/.test(guestId))throw new Error('계정의 작업 공간을 확인할 수 없습니다.');
+      this.subject=window.OfficeConnection?.workspace?.subject;
       const raw = binary(key.replace(/-/g,'+').replace(/_/g,'/'));
       this.key = await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
       this.db = await new Promise((resolve,reject)=>{
@@ -69,7 +86,10 @@
           store.put(next);
           applied = true;
         };
-        tx.oncomplete = () => resolve(applied);
+        tx.oncomplete = () => {
+          if(applied){this.track(next);if(copy)this.track(copy);}
+          resolve(applied);
+        };
         tx.onabort = tx.onerror = () => reject(tx.error || new Error('브라우저에 저장하지 못했습니다.'));
       });
     }
@@ -91,6 +111,7 @@
     async load(previous = [], skip = ()=>false) {
       const projects = [];
       for (const row of await this.read()) {
+        this.track(row);
         if(row.deleted)continue;
         const p = previous.find(item=>item.id===row.id);
         if (p && (skip(row.id) || same(row,this.versions.get(p)))) projects.push(p);
@@ -107,6 +128,47 @@
       if(row.deleted&&!alreadyDeleted)throw new Error('새 실행기를 연결하면 이전 백업 파일의 삭제까지 마칩니다.');
       if (record?.id !== row.id || (!alreadyDeleted && (record.tag!==tag || record.revision!==row.revision))) throw new Error('실행기가 백업 완료를 확인하지 못했습니다.');
       await this.compareAndPut(row.id,row,{...row,tag,[backend.field]:tag});
+    }
+    retryLater(id,error){
+      if(!error?.transport&&error?.code!=='storage_unavailable')return;
+      this.retryIds.add(id);
+      if(this.retryTimer)return;
+      this.retryDelay=Math.min((this.retryDelay||2500)*2,60000);
+      this.retryTimer=setTimeout(()=>{
+        this.retryTimer=null;
+        void this.retryBackups().catch(error=>this.warn(error.message));
+      },this.retryDelay);
+    }
+    async retryBackups(){
+      // A transmission retry only publishes the last encrypted local revision.
+      // Remote divergence is resolved by the usual sync, outside active generation.
+      const ids=[...this.retryIds];
+      this.retryIds.clear();
+      if(this.subject&&window.OfficeConnection?.workspace?.subject!==this.subject)return;
+      await this.sequence(async()=>{
+        const confirmed=new Set();
+        for(const id of ids){
+          for(const backend of [this.pc,this.cloud||this.deletionCloud].filter(Boolean)){
+            const row=await this.read(id);
+            if(!row||backend!==this.pc&&backend!==(this.cloud||this.deletionCloud)||
+              (!row.deleted&&backend===this.deletionCloud)||row.tag&&row[backend.field]===row.tag)continue;
+            if(this.subject&&window.OfficeConnection?.workspace?.subject!==this.subject)return;
+            try{await this.push(backend,row,row.tag||await digest(row));confirmed.add(backend);}
+            catch(error){
+              if(error.code==='vault_conflict'){this.needsMerge.add(id);this.changed(id);}
+              else this.retryLater(id,error);
+            }
+          }
+        }
+        if(confirmed.size){
+          const rows=await this.read();
+          for(const backend of confirmed){
+            const scope=backend===this.deletionCloud?rows.filter(row=>row.deleted):rows;
+            if(scope.every(row=>row.tag&&row[backend.field]===row.tag))this.notices.delete(backend.field);
+          }
+        }
+      });
+      if(!this.retryIds.size)this.retryDelay=0;
     }
     save(p, requestChange) {
       return this.write(p,requestChange && (project=>{project.stageRequests=requestChange(project.stageRequests || []);}));
@@ -136,7 +198,7 @@
         let backupPending=false;
         for(const backend of [this.pc,this.cloud||this.deletionCloud].filter(Boolean)){
           try{await this.push(backend,await this.read(p.id),marker.tag);}
-          catch(error){backupPending=true;this.needsMerge.add(p.id);this.backupWarning(backend,error,true);}
+          catch(error){backupPending=true;this.needsMerge.add(p.id);this.backupWarning(backend,error,true);this.retryLater(p.id,error);}
         }
         return {backupPending};
       });
@@ -164,7 +226,7 @@
           try {
             const current=await this.read(p.id);
             if(same(current,row))await this.push(backend,current,row.tag);
-          }catch(e){backupPending=true;this.backupWarning(backend,e);if(e.code==='vault_conflict')this.needsMerge.add(p.id);}
+          }catch(e){backupPending=true;this.backupWarning(backend,e);this.retryLater(p.id,e);if(e.code==='vault_conflict')this.needsMerge.add(p.id);}
         }
         this.changed(p.id);
         return {backupPending};

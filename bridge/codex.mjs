@@ -150,7 +150,7 @@ function exactSource(value) {
   return null;
 }
 
-export async function generate({instructions,input,schema,review,route,ownerCheck,signal},connect=openRpc) {
+export async function generate({instructions,input,imageInput,schema,review,route,ownerCheck,signal},connect=openRpc) {
   const {model,effort}=route;
   const {rpc,cwd,close}=await connect(review);
   try {
@@ -206,7 +206,9 @@ export async function generate({instructions,input,schema,review,route,ownerChec
       }
       rpc.on('notice',onNotice);rpc.once('disconnect',onClose);signal?.addEventListener('abort',onAbort,{once:true});
       if(signal?.aborted)return onAbort();
-      rpc.request('turn/start',{threadId,input:[{type:'text',text:JSON.stringify(input)}],model,effort,serviceTier:standardTier,serviceTierForTurn:standardTier,outputSchema:schema,approvalPolicy:'never',sandboxPolicy:{type:'readOnly',networkAccess:false}},60000).catch(finish);
+      const content=[{type:'text',text:JSON.stringify(input)}];
+      if(imageInput)content.push({type:'image',url:imageInput});
+      rpc.request('turn/start',{threadId,input:content,model,effort,serviceTier:standardTier,serviceTierForTurn:standardTier,outputSchema:schema,approvalPolicy:'never',sandboxPolicy:{type:'readOnly',networkAccess:false}},60000).catch(finish);
     });
   } finally {await close();}
 }

@@ -21,7 +21,7 @@ createServer(async (req,res)=>{
       }
       return await handler(req,res);
     }
-    const sample=/^\/samples\/(?:bookshop|component-comparison)\/(?:assets\/)?[a-zA-Z0-9_-]+\.(?:html|js|css|svg|png|webp|woff2)$/.test(url.pathname);
+    const sample=/^\/samples\/(?:bookshop|component-comparison|design-methods)\/(?:assets\/)?[a-zA-Z0-9_-]+\.(?:html|js|css|svg|png|webp|jpe?g|txt|woff2)$/.test(url.pathname);
     if(!sample&&!/^\/(?:assets\/[a-zA-Z0-9_.-]+|[a-z-]+\.(?:js|css|svg))$/.test(url.pathname)) {res.writeHead(404);return res.end();}
     const data=await readFile(path.join(root,'dist',url.pathname));
     res.writeHead(200,{'Content-Type':mime[path.extname(url.pathname)]||'application/octet-stream','X-Content-Type-Options':'nosniff'});

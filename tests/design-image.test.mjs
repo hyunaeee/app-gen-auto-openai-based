@@ -34,3 +34,22 @@ test('invalid, overly large and sensitive image requests never reach the network
     await assert.rejects(designImage(input,{apiKey:'unit-test-key',fetchImpl:async()=>response}),{code:'invalid_image_output'});
   }
 });
+
+test('UI reference generation follows the project viewport and keeps screenshot instructions out of content assets',async()=>{
+  for(const [target,size] of [['web','1536x1024'],['ios','1024x1536'],['android','1024x1536']]){
+    const image=await designImage({...input,stage:'ui-mock',target},{apiKey:'unit-test-key',async fetchImpl(url,options){
+      const request=JSON.parse(options.body);
+      assert.equal(request.size,size);
+      assert.equal(request.quality,'medium');
+      assert.match(request.prompt,/edge-to-edge screenshot/);
+      assert.match(request.prompt,/omit unknown factual details/);
+      return Response.json(result);
+    }});
+    assert.equal(image.stage,'ui-mock');
+  }
+  await assert.rejects(designImage({...input,stage:'ui-mock',target:'unknown'},{apiKey:'unit-test-key',fetchImpl:()=>assert.fail('unexpected provider call')}),{code:'invalid_image_input'});
+  await designImage(input,{apiKey:'unit-test-key',async fetchImpl(url,options){
+    assert.match(JSON.parse(options.body).prompt,/Do not draw a screenshot/);
+    return Response.json(result);
+  }});
+});
