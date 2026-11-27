@@ -15,10 +15,11 @@
 
   function mount(host,{beforeConnect,callback,building}){
     host.innerHTML=`<div class="title"><div><h1>${t('Figma 계정 연결','Figma account')}</h1>
-      <p>${t('내 Figma 프레임을 프로젝트의 디자인 기준으로 사용할 수 있습니다.','Use a frame from your Figma account as a design reference for a project.')}</p></div></div>
+      <p>${t('내 프로젝트의 화면 보드에서 Figma 시안 만들기를 누르면 기획한 화면을 내 팀에 저장합니다.','Open a project’s screen board and choose Create Figma prototype to save its planned screens to your team.')}</p>
+      <a href="#library">${t('내 프로젝트 열기','Open my projects')}</a></div></div>
       <section class="figma-account-card" aria-labelledby="figma-account-title">
         <div class="figma-account-heading"><span class="figma-glyph" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-          <div><h2 id="figma-account-title">Figma</h2><p data-figma-summary></p></div></div>
+          <div><h2 id="figma-account-title">${t('기존 Figma 프레임을 참고할 계정','Account for importing existing frames')}</h2><p data-figma-summary></p></div></div>
         <p data-figma-message role="status" aria-live="polite"></p><div class="actions" data-figma-actions></div>
         <details data-figma-setup hidden><summary>${t('운영자 연결 설정','Set up this integration')}</summary>
           <p>${t('Figma에서 나오너용 OAuth 앱을 등록하고 아래 콜백 주소를 추가하세요. 계정과 파일 내용의 읽기 권한을 선택하세요.','Register an OAuth app for me owner with the callback below and read access to the current user and file content.')}</p>
@@ -46,7 +47,7 @@
         button('connect',t('Figma로 로그인','Sign in with Figma'),true);
       }else{
         summary.textContent=t('운영자 설정 대기 중','Awaiting operator setup');
-        message.textContent=t('나오너의 Figma 앱 등록이 끝나면 여기서 내 계정으로 로그인할 수 있습니다.','Sign-in will be available here after the studio operator finishes setting up the Figma app.');
+        message.textContent=t('외부 파일의 색상과 그리드를 가져오려면 운영자의 Figma OAuth 설정이 필요합니다. 새 시안은 화면 보드에서 만들 수 있습니다.','Importing colors and grids from an external file requires a configured OAuth app. New designs can be created from the screen board.');
         setup.hidden=!window.OfficeConnection.workspace?.isOwner;
         button('refresh',t('상태 다시 확인','Check again'));
       }

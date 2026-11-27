@@ -302,8 +302,8 @@ select { min-height: 2.45rem; padding: .42rem 1.8rem .42rem .65rem; font-size: .
 .delivery .actions, .actions { margin-top: .9rem; }
 .disclosure summary { font-size: .93rem; font-weight: 600; cursor: pointer; }
 .disclosure[open] .frame-slot { margin-top: .7rem; }
-.frame-slot { overflow: hidden; border-radius: .55rem; border: 1px solid #504b59; }
-.frame-slot iframe { display: block; width: 100%; height: clamp(22rem, 55vh, 42rem); border: 0; background: #fff; }
+.frame-slot { margin-inline: auto; }
+.frame-slot.board-runtime-web { overflow: hidden; border-radius: .55rem; border: 1px solid #414a45; }
 .advance { margin-top: 1.35rem; padding-top: 1rem; border-top: 1px solid var(--stroke); display: flex; justify-content: flex-end; }
 .mono { color: var(--dim); }
 .muted { margin-top: .62rem; font-size: .9rem; }
@@ -331,6 +331,8 @@ select { min-height: 2.45rem; padding: .42rem 1.8rem .42rem .65rem; font-size: .
 .w2 .wire-cards i { width: 1.5rem; height: 1.5rem; border-radius: .3rem; }
 .design-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13.5rem),1fr));gap:.65rem}
 .design-option {position:relative;min-width:0;display:grid}
+.board-candidate-picker {display:flex;align-items:center;gap:.7rem;padding:.65rem .8rem;color:#f0f2f1;font-size:.85rem;font-weight:650;background:#202322}
+.board-candidate-picker select {flex:1;min-width:0;max-width:21rem;min-height:2.6rem;padding:.35rem .65rem;border:1px solid #686e6c;border-radius:.38rem;background:#141716;color:#f2f5f4;font:inherit}
 .design {
   display:flex;flex-direction:column;min-width:0;width:100%;padding:.42rem;
   border:1px solid var(--stroke);border-radius:.65rem;background:var(--panel);color:var(--ink);text-align:start;

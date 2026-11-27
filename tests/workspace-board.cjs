@@ -8,7 +8,7 @@ const root = path.join(__dirname, '..');
 const origin = 'http://127.0.0.1:4318';
 
 function fixture() {
-  const session = {isOwner:true, subject:'A'.repeat(43), vaultKey:btoa('1'.repeat(32)),modelPolicyVersion:1,designReferenceVersion:1};
+  const session = {isOwner:true, subject:'A'.repeat(43), vaultKey:btoa('1'.repeat(32)),modelPolicyVersion:1,designReferenceVersion:1,figmaDraftVersion:1};
   const planUsage={id:'turn-fixture-plan',model:'gpt-6.2-astra',effort:'high',elapsedMs:92000,inputTokens:10000,cachedInputTokens:2000,outputTokens:3000,totalTokens:13000};
   const spec = {name:'동네책방', description:'우리 동네 독립서점을 찾고 다음에 읽을 책을 담습니다.',
     audience:'동네 독자', features:['서점 탐색','신간 확인','읽을 책 저장'], screens:['우리 동네 서점','서점의 신간','내 책장'],
@@ -25,6 +25,12 @@ function fixture() {
       return result;
     }, async api(name,data) {
     workspaceCalls.push({name,colors:data.design?.colors,figmaReference:data.figmaReference});
+    if(name==='figma-draft'){
+      const history=JSON.parse(sessionStorage.getItem('fixture-figma-drafts')||'[]');
+      history.push(data);sessionStorage.setItem('fixture-figma-drafts',JSON.stringify(history));
+      if(data.action==='plans')return {userId:'author1',plans:[{key:'studio',name:'공동 작업실'},{key:'personal',name:'개인 작업실'}]};
+      if(data.action==='create')return {url:'https://www.figma.com/design/FixtureNewFile?node-id=10-2'};
+    }
     if(name==='plan')return {spec, questions:[], recommendations:{wireLayout:0},usage:planUsage};
     if(name==='build')return {html, acceptanceTests:[]};
     throw Error('Unexpected fixture endpoint '+name);
@@ -283,6 +289,9 @@ async function run() {
     const useFrame=page.locator('[data-use-frame]');
     const removeFrame=page.locator('[data-remove-frame]');
     const savedDesign='https://www.figma.com/design/BookshopFixture?node-id=4-7';
+    assert.ok(await page.getByRole('button',{name:'Figma 시안 만들기',exact:true}).isVisible());
+    assert.ok(!await page.getByRole('textbox',{name:'Figma 공유 링크'}).isVisible());
+    await page.getByRole('button',{name:'이미 있는 Figma 파일 연결'}).click();
     await page.getByRole('textbox',{name:'Figma 공유 링크'}).fill(savedDesign);
     await page.getByRole('button',{name:'링크 연결'}).click();
     await useFrame.click();
@@ -355,11 +364,14 @@ async function run() {
     const iframe=page.locator('.board-figma-screen iframe');
     assert.equal(await iframe.getAttribute('src'),original.replace('www.','embed.')+'&embed-host=me-owner');
     assert.ok(await page.getByRole('button',{name:'링크 변경'}).evaluate(el=>el===document.activeElement));
-    await page.reload();await iframe.waitFor();
+    await page.reload();await figmaTab.click();await iframe.waitFor();
     assert.equal(await originalLink.getAttribute('href'),original);
     await page.evaluate(id=>location.hash='board/'+id,id);
     await page.locator('.board-workspace .board-figma-screen iframe').waitFor();
-    await nativeTab.click();assert.ok(await page.locator('.board-viewport').isVisible());
+    await nativeTab.click();
+    await page.locator('.board-workspace .board-runtime-screen iframe').waitFor();
+    await page.locator('.board-workspace [data-board-mode="screens"]').click();
+    assert.ok(await page.locator('.board-workspace .board-viewport').isVisible());
     await page.setViewportSize({width:1440,height:960});
     await page.locator('.board-heading a').click();
     await page.getByRole('button',{name:'스튜디오 홈',exact:true}).click();
@@ -370,7 +382,7 @@ async function run() {
     await toggle.waitFor();
     if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click();
     await figmaTab.click();
-    assert.equal(await urlField.inputValue(),'');assert.equal(await iframe.count(),0);
+    assert.ok(!await urlField.isVisible());assert.equal(await iframe.count(),0);
     await page.evaluate(id=>location.hash='project/'+id,id);
     await figmaTab.click();
     assert.equal(await originalLink.getAttribute('href'),original);
@@ -378,6 +390,26 @@ async function run() {
     await page.getByRole('button',{name:'연결 해제'}).click();
     await page.getByText('연결을 해제했습니다.',{exact:true}).waitFor();
     assert.equal((await stored()).figmaUrl,'');assert.equal(await iframe.count(),0);
+    const draftCalls=()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem('fixture-figma-drafts')||'[]'));
+    await page.getByRole('button',{name:'Figma 시안 만들기',exact:true}).click();
+    const team=page.getByRole('combobox',{name:'저장할 Figma 팀'});
+    await team.waitFor();
+    assert.deepEqual(await team.locator('option').allTextContents(),['공동 작업실','개인 작업실']);
+    assert.deepEqual((await draftCalls()).map(row=>row.action),['plans'],'A team choice must precede file creation');
+    await team.selectOption({label:'개인 작업실'});await page.getByRole('button',{name:'이 팀에 시안 만들기'}).click();
+    const created='https://www.figma.com/design/FixtureNewFile?node-id=10-2';
+    await page.waitForFunction(async({id,created})=>(await readWorkspace(id)).figmaUrl===created,{id,created});
+    const draft=(await draftCalls())[1];
+    assert.equal(draft.action,'create');assert.equal(draft.userId,'author1');assert.equal(draft.planKey,'personal');assert.equal(draft.projectId,id);
+    assert.deepEqual(draft.spec.screens,['우리 동네 서점','서점의 신간','내 책장']);
+    assert.deepEqual(draft.spec.userFlow.map(row=>row.screen),['우리 동네 서점','서점의 신간','내 책장','우리 동네 서점']);
+    const play=page.getByRole('link',{name:'프로토타입 재생'});
+    assert.equal(await play.getAttribute('href'),created.replace('/design/','/proto/'));
+    await page.reload();await figmaTab.click();
+    assert.equal(await originalLink.getAttribute('href'),created);
+    assert.equal(await play.getAttribute('href'),created.replace('/design/','/proto/'));
+    assert.match(await iframe.getAttribute('src'),/^https:\/\/embed\.figma\.com\/design\/FixtureNewFile\?/);
+    assert.equal((await draftCalls()).length,2,'Opening a saved file must not create another file');
     const generationCount=()=>page.evaluate(()=>workspaceCalls.filter(({name})=>['plan','build','review','specialist','supervise','design-image'].includes(name)).length);
     const beforeWalk=await stored(),callsBeforeWalk=await generationCount();
     await page.getByRole('button',{name:'내 프로젝트',exact:true}).click();

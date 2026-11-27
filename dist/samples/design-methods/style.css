@@ -53,3 +53,4 @@ h1,h2,h3,p{margin:0}h1{margin:56px 0 15px;font-size:clamp(28px,4.7vw,54px);line-
   .demo-choices .primary-demo{font-size:14px;padding:8px 10px;gap:5px}
 }
 @media(max-width:420px){.metrics th:first-child{max-width:86px}}
+.demo>.board-runtime-device {margin-inline:auto}

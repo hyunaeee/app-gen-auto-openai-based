@@ -208,10 +208,11 @@
     // A proposed design uses the design-stage kit selection. The installed kit in the published HTML belongs to its previous design.
     return hasFinalDesign(p)&&p.designDraft?{...p,...p.designDraft,stage:3}:p;
   }
-  function canChangeDesign(p){return p.stage>=3 && !runId && !busy && !imageWork.has(p.id) && !window.OfficeStageEdits.pending(p);}
-  async function setDesignChoice(p,fields){
+  function canChangeDesign(p){return p.stage>=3 && runId!==p.id && !imageWork.has(p.id) && !window.OfficeStageEdits.pending(p);}
+  async function setDesignChoice(p,fields,followCard=false){
     if(!canChangeDesign(p))return;
     const wasFocused=document.activeElement?.closest('.design[data-index]')?.dataset.index;
+    const fromBoard=document.activeElement?.matches('[data-board-candidate]');
     const fromFont=document.activeElement?.matches('input[name="project-font"]');
     if(hasFinalDesign(p)){
       const draft={...p.designDraft,...fields};
@@ -228,9 +229,16 @@
       navigator.locks.request('little-office-'+p.id,{ifAvailable:true},save):save(true));
     designWrites.set(p,write);
     render();
-    if(fields.designIndex!=null)root.querySelector('#project-board:not([hidden]) [data-board-view="native"][aria-selected="false"]')?.click();
+    if(fields.designIndex!=null){
+      let host=root.querySelector('#project-board,.board-workspace');
+      if(host?.id==='project-board'&&host.hidden)showBoard(p,3,true,true);
+      host?.querySelector('[data-board-view="native"][aria-selected="false"]')?.click();
+      host?.querySelector('[data-board-mode="screens"][aria-pressed="false"]')?.click();
+      if(host&&followCard&&matchMedia('(max-width:999px)').matches)host.scrollIntoView({block:'start'});
+    }
     if(wasFocused!=null)root.querySelector('.design[data-index="'+wasFocused+'"]')?.focus({preventScroll:true});
     else if(fromFont)root.querySelector('input[name="project-font"]:checked')?.focus({preventScroll:true});
+    else if(fromBoard)root.querySelector('[data-board-candidate]')?.focus({preventScroll:true});
     try{await write;}catch(error){
       if(designWrites.get(p)===write){
         const saved=await storage.decode(await storage.read(p.id));
@@ -509,12 +517,40 @@
     }
     if(view==='board'){
       shell('<div class="board-workspace"></div>','디자인 보드');
-      releaseBoard=window.OfficeBoard.mount(root.querySelector('.board-workspace'),p,getSpec(p),design(designPreview(p)),{wireframe:p.stage===1,candidate:previewCandidate(p),...figmaBoardActions(p)});
+      releaseBoard=mountProjectBoard(root.querySelector('.board-workspace'),p,Math.min(p.stage,4));
       return;
     }
     detail(p);
   }
-  function previewCandidate(p){return (p.stage===3&&!hasFinalDesign(p))||Boolean(p.designDraft);}
+  function mountProjectBoard(host,p,step,embedded=false){
+    const candidate=step===3;
+    const preview=savedPreview(p,step===2);
+    const runApp=step>=2&&preview?screen=>mountArtifactFrame(screen,preview):undefined;
+    const projectDesign=designPreview(p),selected=design(projectDesign);
+    const release=window.OfficeBoard.mount(host,p,getSpec(p),selected,{embedded,wireframe:step===1||(!runApp&&!candidate&&hasWirePlan(p)),candidate,runApp,...figmaBoardActions(p)});
+    if(candidate){
+      const toolbar=(host.querySelector('[data-board-panel="screens"]')||host).querySelector('.board-toolbar');
+      if(toolbar){
+        const picker=document.createElement('label'),select=document.createElement('select');
+        picker.className='board-candidate-picker';select.dataset.boardCandidate='';
+        picker.append(t('디자인 후보','Design option'),select);
+        const batch=designPages.get(p.id)??Math.floor(selected.id/5);
+        const choices=E.designCandidates(projectDesign,batch);
+        if(!choices.some(option=>option.id===selected.id))choices.unshift(selected);
+        for(const option of choices)select.add(new Option(option.name, String(option.id)));
+        select.value=String(selected.id);select.disabled=!canChangeDesign(p);
+        select.onchange=async()=>{
+          const id=Number(select.value);
+          try{
+            designPages.set(p.id,Math.floor(id/5));
+            await setDesignChoice(p,{designIndex:id,designBatch:Math.floor(id/5)});
+          }catch(error){say(error.message);}
+        };
+        toolbar.before(picker);
+      }
+    }
+    return release;
+  }
   function figmaBoardActions(p){
     if(p.stage<1)return {};
     const updated=async operation=>{
@@ -522,7 +558,7 @@
       if(view==='project'&&project()===p)updateDesignEvidence(p);
       return result;
     };
-    return {saveFigmaUrl:url=>updated(storage.saveFigmaUrl(p,url)),saveFigmaReference:(url,ref)=>updated(storage.saveFigmaReference(p,url,ref))};
+    return {saveFigmaUrl:(url,kind)=>updated(storage.saveFigmaUrl(p,url,kind)),saveFigmaReference:(url,ref)=>updated(storage.saveFigmaReference(p,url,ref))};
   }
   function designEvidence(p,step){
     const source=step===2?{...p,generatedHtml:p.prototypeHtml||p.generatedHtml}:p;
@@ -638,14 +674,30 @@
     const dest={web:['Vercel','https://vercel.com/login'],ios:['App Store Connect','https://appstoreconnect.apple.com/'],android:['Google Play Console','https://play.google.com/console/']}[p.target];
     return '<div class="delivery"><h3>배포 인계</h3><p>'+h(p.target==='web'?'패키지를 내려받은 뒤 본인의 Vercel 계정에서 프로젝트를 연결하세요.':'개발자 계정에서 번들 식별자, 서명과 심사 정보를 등록하세요.')+'</p><div class="actions">'+btn('export',icon('download')+' 패키지 다운로드','primary')+'<a class="quiet" href="'+dest[1]+'" target="_blank" rel="noopener">'+dest[0]+' 로그인</a></div><label>배포 계정 또는 프로젝트 주소 <input id="destination" value="'+h(p.destination||'')+'" maxlength="250" placeholder="'+(p.target==='web'?'https://vercel.com/내-계정':'개발자 팀 또는 앱 식별자')+'"></label>'+btn('destination','인계 기록 저장','quiet')+'</div>';
   }
-  function frame(slot,p){
-    const f=document.createElement('iframe');f.setAttribute('sandbox','allow-scripts allow-forms');f.title='생성한 서비스 미리보기';f.referrerPolicy='no-referrer';
-    const preview=slot.dataset.version==='prototype'&&p.prototypeHtml?{...p,stage:2,generatedHtml:p.prototypeHtml}:p;
+  function savedPreview(p,preferPrototype){
+    if((preferPrototype||!p.generatedHtml?.trim())&&p.prototypeHtml?.trim())
+      return {...p,stage:2,generatedHtml:p.prototypeHtml};
+    return p.generatedHtml?.trim()?p:null;
+  }
+  function mountArtifactFrame(screen,preview){
+    const f=document.createElement('iframe');f.setAttribute('sandbox','allow-scripts allow-forms');f.title=t('생성한 서비스 미리보기','Generated app preview');f.referrerPolicy='no-referrer';
     const source=E.renderArtifact(preview)||(window.OfficeMaps?.prepare(preview.generatedHtml||'',preview)??preview.generatedHtml??'');
     const policy='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; connect-src \'none\'; frame-src \'none\'; form-action \'none\'; base-uri \'none\'">';
     // Legacy artifacts may omit a head. Apply the preview policy before any project markup.
     const secured=source.replace(/^\s*(?:<!doctype\s+html\s*>)?/i,opening=>opening+(window.OfficeMaps?.policy(policy,source)||policy));
-    window.OfficeProjectFonts.frame(f,secured,p.fontId);slot.replaceChildren(f);
+    window.OfficeProjectFonts.frame(f,secured,preview.fontId);screen.replaceChildren(f);
+  }
+  function frame(slot,p){
+    const preview=savedPreview(p,slot.dataset.version==='prototype');
+    if(!preview){
+      slot.textContent=t('제작을 마치면 여기에서 앱을 열어볼 수 있습니다.','Your app will appear here after the build.');
+      return;
+    }
+    const screen=document.createElement('div');
+    screen.className='board-runtime-screen';
+    slot.classList.add(p.target==='web'?'board-runtime-web':'board-runtime-device');
+    slot.replaceChildren(screen);
+    mountArtifactFrame(screen,preview);
   }
   function connectionIssue(p){
     if(!p.error)return '';
@@ -685,7 +737,7 @@
     button.innerHTML=icon('screen',16)+' '+label;
     grid.classList.toggle('with-board',open); host.hidden=!open;
     if(open&&!host.childElementCount){
-      releaseBoard=window.OfficeBoard.mount(host,p,getSpec(p),design(designPreview(p)),{embedded:true,wireframe:step===1,candidate:step===3&&previewCandidate(p),...figmaBoardActions(p)});
+      releaseBoard=mountProjectBoard(host,p,step,true);
     }else if(!open&&host.childElementCount){
       releaseBoard?.();releaseBoard=undefined;host.replaceChildren();
     }
@@ -1615,7 +1667,7 @@
         const id=Number(b.dataset.index);
         if(Number.isSafeInteger(id) && id>=0 && id<=50000004){
           designPages.set(p.id,Math.floor(id/5));
-          await setDesignChoice(p,{designIndex:id,designBatch:Math.floor(id/5)});
+          await setDesignChoice(p,{designIndex:id,designBatch:Math.floor(id/5)},e.detail>0);
         }
         return;
       }

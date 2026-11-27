@@ -105,6 +105,14 @@ export function createHandler(options={}) {
   }
   if(view==='figma'){
     const action=req.query?.action || url.searchParams.get('action');
+    if(action==='capture'&&req.method==='GET'){
+      // This opaque frame only receives the chosen design. The external capture script
+      // cannot read the parent, its project vault, cookies or launcher connection.
+      res.setHeader('X-Frame-Options','SAMEORIGIN');
+      res.setHeader('Content-Security-Policy',"sandbox allow-scripts; default-src 'none'; script-src "+origin+" https://mcp.figma.com/mcp/html-to-design/capture.js; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://mcp.figma.com; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
+      res.setHeader('Content-Type','text/html; charset=utf-8');
+      return res.end(await readFile(path.join(process.cwd(),'views','figma-capture.html')));
+    }
     if(action==='callback' && req.method==='GET'){
       // A new same-origin document restores the Strict session cookie on its POST.
       res.setHeader('Content-Type','text/html; charset=utf-8');

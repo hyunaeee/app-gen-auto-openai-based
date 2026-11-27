@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { allowedOrigins, enroll, getOwner, readNickname, saveNickname } from './owner.mjs';
 import { readAccount, startLogin, StudioError } from './codex.mjs';
 import { job } from './jobs.mjs';
+import {figmaDraft} from './figma-draft.mjs';
 import { vaultRequest, vaultBodyLimit } from './vault.mjs';
 import { exportWithPassword } from './recovery.mjs';
 import { designImage, imageGenerationAvailable } from './design-image.mjs';
@@ -59,6 +60,7 @@ export function createBridge({folder=root,read=readAccount,login=startLogin,runJ
     return status(res,200,entry.result);
   }
   async function perform(kind,payload,owner,signal){
+    if(kind==='figma-draft')return figmaDraft(payload,{folder,owner});
     if(kind==='design-image'){
       await checkAccount(owner);
       return renderImage(payload,{signal,folder});
@@ -81,7 +83,7 @@ export function createBridge({folder=root,read=readAccount,login=startLogin,runJ
       if(req.method==='GET'&&req.url==='/health')return status(res,200,{ok:true,vault:1});
       if(req.method!=='POST')throw new StudioError(405,'post_required','POST 요청이 필요합니다.');
       const vaultAction=/^\/api\/vault\/(list|get|put|usage)$/.exec(req.url)?.[1];
-      if(!vaultAction&&!['/connect','/api/plan','/api/build','/api/review','/api/supervise','/api/specialist','/api/design-image','/api/job-status','/api/profile/name','/api/personal-image-login'].includes(req.url))throw new StudioError(404,'not_found','경로를 찾을 수 없습니다.');
+      if(!vaultAction&&!['/connect','/api/plan','/api/build','/api/review','/api/supervise','/api/specialist','/api/figma-draft','/api/design-image','/api/job-status','/api/profile/name','/api/personal-image-login'].includes(req.url))throw new StudioError(404,'not_found','경로를 찾을 수 없습니다.');
       const now=Date.now();
       for(const [key,item] of tokens)if(item.expires<=now)tokens.delete(key);
       const owner=await getOwner(folder);
@@ -99,7 +101,7 @@ export function createBridge({folder=root,read=readAccount,login=startLogin,runJ
         tokens.set(token,{origin,installationId:owner.installationId,expires:now+ttl});
         return status(res,200,{
           assertion:owner.assertion(origin,body.nonce),publicKey:owner.publicPem,installationId:owner.installationId,
-          personalImageLoginVersion:1,sampleDataVersion:1,personalOAuthLinkVersion:2,
+          personalImageLoginVersion:1,sampleDataVersion:1,personalOAuthLinkVersion:2,figmaDraftVersion:1,
           token,vaultKey:owner.vaultKey,resumableJobs:true,modelPolicyVersion:1,agentWorkflowVersion:1,specialistWorkflowVersion:1,designReferenceVersion:1,screenComponentVersion:1,stageSkillsVersion:1,uiMockReferenceVersion:1,uiMockProviderVersion:1,visualAssetsVersion:1,imageGenerationAvailable:hasImageKey(),higgsfieldImageAvailable:await hasPersonalHiggsfield(folder),profile:{email:account.email.trim(),nickname:await readNickname(folder,owner)}
         });
       }

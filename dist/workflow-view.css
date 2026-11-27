@@ -98,7 +98,5 @@
 .finished-project { margin-block: .85rem; padding: clamp(.65rem, 2vw, 1.2rem); min-width: 0; background: #191c1a; border: 1px solid #383e3a; border-radius: .7rem; }
 .finished-project > header { display: flex; gap: .6rem; align-items: center; justify-content: space-between; margin-bottom: .7rem; }
 .finished-project h2 { margin: 0; font-size: clamp(1.05rem, 2vw, 1.28rem); letter-spacing: -.035em; }
-.finished-project .frame-slot { margin: 0 auto; border-color: #414a45; }
-.finished-project[data-device="phone"] .frame-slot { width: min(100%, 392px); }
-.finished-project[data-device="phone"] iframe { height: clamp(26rem, 74vh, 844px); }
-.finished-project[data-device="web"] iframe { height: clamp(24rem, 70vh, 56rem); }
+.finished-project[data-device="phone"] .board-runtime-screen { height: clamp(26rem, 74vh, 844px); }
+.finished-project[data-device="web"] .board-runtime-screen { height: clamp(24rem, 70vh, 56rem); }

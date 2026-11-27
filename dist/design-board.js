@@ -392,6 +392,9 @@
       body nav.mo-app-nav svg{width:18px;height:18px}
       body nav.mo-app-nav [aria-current] i{background:${design.platform==='android'?'color-mix(in srgb,var(--accent) 25%,var(--paper))':'transparent'};color:var(--ink)}
       body nav.mo-app-nav [aria-current]{text-decoration:underline;text-underline-offset:2px;font-weight:700}
+      body .candidate-frame>nav.mo-app-nav [aria-current]{background:transparent;color:var(--ink)}
+      body{height:100dvh;display:flex;flex-direction:column;overflow:hidden;padding-bottom:0}body>header{flex:none}
+      body .frame-body,body .candidate-frame{min-height:0;flex:1;overflow:auto;align-content:start;margin-bottom:calc(8px + ${mobile.touchTarget}px + env(safe-area-inset-bottom,0px))}
     }`:'';
     if(candidate){
       const direction=design.layout;
@@ -423,6 +426,9 @@
         [data-mo-region=collection]>article{margin:0;min-width:0;padding:clamp(14px,2.5vw,28px);background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius)}
         .candidate-item h2{font-weight:680;line-height:1.25;letter-spacing:-.04em;font-size:clamp(17px,2.8vw,29px);margin:0}
         .candidate-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px}
+        .candidate-item,nav span{position:relative}
+        [data-candidate-screen]{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;border-radius:inherit;background:transparent;cursor:pointer}
+        [data-candidate-screen]:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
         .candidate-item-icon,.candidate-item-open{display:inline-grid;place-items:center}
         .candidate-item-icon{width:34px;height:34px;border-radius:var(--mo-radius,9px);background:color-mix(in srgb,var(--accent) 13%,var(--paper));color:var(--ink)}
         .candidate-item-icon svg,.candidate-item-open svg,.candidate-lead .search svg{width:18px;height:18px}
@@ -548,12 +554,18 @@
     return frames.map(frame=>frameWithImage(frame,asset,titles[0]));
   }
 
-  function createFullPreview(host, titleId, render=(preview,frame)=>showFrame(preview,frame.html,frame.fontId)) {
+  function createFullPreview(host, titleId, render=(preview,frame)=>showFrame(preview,frame.html,frame.fontId),device=false) {
     const dialog=document.createElement('dialog');
     dialog.className='board-full mo-preview-dialog';
     dialog.setAttribute('aria-labelledby',titleId);
     dialog.innerHTML='<div class="board-full-bar"><div><strong></strong><small></small></div><button type="button" class="quiet" data-close>닫기</button></div><div class="board-full-view"><div><iframe referrerpolicy="no-referrer" sandbox></iframe></div></div>';
     const title=dialog.querySelector('strong'), preview=dialog.querySelector('iframe'), wrap=preview.parentElement;
+    if(device){
+      dialog.classList.add('board-device-dialog');
+      wrap.className='board-runtime-device';
+      const screen=document.createElement('div');screen.className='board-runtime-screen';
+      wrap.append(screen);screen.append(preview);
+    }
     title.id=titleId;
     dialog.querySelector('[data-close]').onclick=()=>dialog.close();
     host.append(dialog);
@@ -567,6 +579,7 @@
       preview.title=en()?label+' preview':label+' 확대 보기';
       render(preview,frame);
       if(!dialog.open)dialog.showModal();
+      if(device)return;
       resize?.disconnect();
       function sizeFull(){
         const rect=wrap.parentElement.getBoundingClientRect();
@@ -730,8 +743,7 @@
     return {update,go,showOverview,dispose:()=>previewSize.disconnect()};
   }
 
-  // Only our own script-free wire templates reach this controller. Saved HTML,
-  // design candidates and thumbnail frames keep their opaque sandbox origin.
+  // Only our own script-free wire templates reach this controller.
   function wirePlayer(spec,steps,state,advance){
     const originals=new WeakMap(),choices=new Map(),saved=new Map();
     const collections=spec.sampleData?.collections||[];
@@ -873,15 +885,18 @@
     return paint;
   }
 
-  function mount(host, project, spec, design, {embedded=false,wireframe=false,candidate=false,saveFigmaUrl,saveFigmaReference}={}) {
+  function mountCanvas(host, project, spec, design, {embedded=false,wireframe=false,candidate=false,saveFigmaUrl,saveFigmaReference,insideBoard=false}={}) {
     const frames = framesFor(project,spec,design,wireframe,candidate);
     const steps=spec.userFlow;
     const liveWire=wireframe&&!candidate&&Array.isArray(steps)&&steps.length>=2&&
       steps.every(step=>step&&typeof step.action==='string'&&step.action.trim()&&frames.some(frame=>frame.title===step.screen&&frame.kind==='흑백 설계안'));
     const grid=wireframe&&window.OfficeDesignLibrary?.layoutGrid;
-    const stateKey=(embedded?'embedded:':'standalone:')+project.id;
+    const phone=(wireframe||candidate)&&['ios','android'].includes(project.target),single=embedded||wireframe||candidate;
+    const boardKey=(embedded?'embedded:':'standalone:')+project.id;
+    const stateKey=boardKey+(wireframe?':wire':candidate?':candidate':'');
     const startIndex=wireframe?frames.findIndex(frame=>frame.title===spec.userFlow?.[0]?.screen):0;
-    const state = session.get(stateKey) || {size:project.target==='web'?'desktop':'mobile',zoom:1,index:Math.max(0,startIndex),left:0,top:0};
+    const initialIndex=!wireframe&&!candidate?session.get(boardKey+':wire')?.index:undefined;
+    const state = session.get(stateKey) || {size:project.target==='web'?'desktop':'mobile',zoom:1,index:initialIndex??Math.max(0,startIndex),left:0,top:0};
     session.set(stateKey,state);
     let wireFlow,openFull,focusNext=false;
     const paint=liveWire&&wirePlayer(spec,steps,state,step=>{
@@ -889,8 +904,29 @@
       wireFlow.go(step,false);
       focusNext=false;
     });
+    function connectCandidate(preview,frame,index){
+      const doc=preview.contentDocument;
+      if(!candidate||frame.kind!=='디자인 후보'||!doc||doc.URL!=='about:srcdoc')return;
+      for(const target of doc.querySelectorAll('.candidate-item,nav span')){
+        if(target.querySelector('[data-candidate-screen]'))continue;
+        const title=(target.querySelector('h2')||target).textContent.trim();
+        const destination=frames.findIndex(f=>f.title===title);
+        if(destination<0||destination===index)continue;
+        const button=doc.createElement('button');button.type='button';button.dataset.candidateScreen=destination;
+        button.setAttribute('aria-label',title);
+        button.onclick=()=>{
+          if(state.index!==index||preview.contentDocument!==doc||!preview.isConnected)return;
+          select(destination,true);
+          const visible=openFull?.isOpen()?host.querySelector('dialog[open] iframe'):slots[destination].preview;
+          const heading=visible?.contentDocument?.querySelector('h1');
+          if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
+        };
+        target.append(button);
+      }
+    }
     function showWire(preview,frame,index){
-      if(!paint||!steps.some(step=>step.screen===frame.title)){
+      const candidateFrame=candidate&&frame.kind==='디자인 후보';
+      if(!candidateFrame&&(!paint||!steps.some(step=>step.screen===frame.title))){
         preview.onload=null;preview.setAttribute('sandbox','');preview.tabIndex=-1;
       }else{
         // The parent supplies the listeners. The wire document cannot run scripts,
@@ -903,7 +939,8 @@
               if(e.key==='Escape'){e.preventDefault();dialog.close();}
             });
           }
-          paint(preview,index,dialog?.open===true);
+          if(candidateFrame)connectCandidate(preview,frame,index);
+          else paint(preview,index,dialog?.open===true);
         };
       }
       showFrame(preview,frame.html,frame.fontId);
@@ -915,11 +952,13 @@
       const guide='<div class="mo-screen-grid wire-guides" aria-hidden="true">'+'<i></i>'.repeat(grid.desktop.columns)+'</div>';
       return frame.html.replace('</head>',guideCSS+'</head>').replace('</body>',guide+'</body>');
     }
-    host.classList.toggle('board-embedded',embedded);
+    host.classList.toggle('board-embedded',single);
     host.classList.toggle('board-wireframe',wireframe);
+    host.classList.toggle('board-phone-wire',phone);
+    host.classList.toggle('board-candidate',candidate);
     state.index = Math.min(state.index,Math.max(0,frames.length - 1));
     const options = frames.map((frame, i) => '<button type="button" data-layer="' + i + '" data-screen-title="'+escape(frame.title)+'"><span aria-hidden="true">▦</span>' + escape(frame.title) + '</button>').join('');
-    const heading=embedded
+    const heading=insideBoard?'':embedded
       ? '<header class="board-embed-heading"><h3>'+ (wireframe?ui('흑백 와이어프레임','Wireframes'):ui('화면 미리보기','Screen previews'))+'</h3></header>'
       : '<div class="board-heading"><div><a href="#project/'+encodeURIComponent(project.id)+'">‹ '+ui('프로젝트 작업실','Project workspace')+'</a><h1>'+ui('디자인 보드','Design board')+'</h1><p>'+escape(spec.name)+'</p></div></div>';
     host.innerHTML=heading+'<div class="design-board"><div class="board-toolbar"><div role="group" aria-label="'+ui('프레임 크기','Frame size')+'"><button type="button" data-size="desktop">'+ui('데스크톱','Desktop')+'</button><button type="button" data-size="mobile">'+ui('모바일','Mobile')+'</button></div><div role="group" aria-label="'+ui('캔버스 배율','Canvas zoom')+'"><button type="button" data-zoom="out" aria-label="'+ui('축소','Zoom out')+'">−</button><output data-scale></output><button type="button" data-zoom="in" aria-label="'+ui('확대','Zoom in')+'">＋</button><button type="button" data-zoom="fit">'+ui(embedded?'화면 맞춤':'전체 맞춤',embedded?'Fit screen':'Fit all')+'</button></div></div>'+
@@ -937,7 +976,12 @@
       preview.referrerPolicy = 'no-referrer';
       frame.fontId=wireframe?undefined:project.fontId;
       showWire(preview,{...frame,html:previewSource(frame)},index);
-      element.querySelector('.board-surface').append(preview);
+      const surface=element.querySelector('.board-surface');
+      if(phone){
+        const device=document.createElement('div');device.className='board-runtime-device';
+        surface.before(device);device.append(surface);surface.classList.add('board-runtime-screen');
+      }
+      surface.append(preview);
       sheet.append(element);
       return {element, preview};
     });
@@ -951,19 +995,20 @@
     }
     function layout(columnOverride) {
       const available = viewport.clientWidth;
-      if(embedded && !state.sizeChosen && project.target==='web' && available)state.size=available<490?'mobile':'desktop';
+      if(single && !state.sizeChosen && project.target==='web' && available)state.size=available<490?'mobile':'desktop';
+      if(phone)state.size='mobile';
       const mobile = state.size === 'mobile';
-      width = mobile ? 390 : embedded&&wireframe?Math.min(960,Math.max(640,available-32)):1280;
-      height = mobile ? 844 : embedded&&wireframe?610:800;
+      width = phone?Math.max(180,Math.min(390,available-48)):mobile?390:single&&wireframe?Math.min(960,Math.max(640,available-32)):1280;
+      height = phone?Math.max(230,Math.min(Math.round(width*2),viewport.clientHeight-100)):mobile?844:single&&wireframe?610:800;
       const preferredCols = mobile ? (available >= 640 ? 3 : available >= 300 ? 2 : 1) : (available >= 560 ? 2 : 1);
       const defaultCols = Math.min(preferredCols,frames.length || 1);
-      thumb = embedded?Math.max(90,Math.min(width,available-32)):Math.min(mobile ? 180 : 352, Math.max(90, Math.floor((available - 16)/defaultCols) - 32));
-      cols = embedded?1:columnOverride || defaultCols;
+      thumb = single?Math.max(90,Math.min(width,available-32)):Math.min(mobile ? 180 : 352, Math.max(90, Math.floor((available - 16)/defaultCols) - 32));
+      cols = single?1:columnOverride || defaultCols;
       gapX = thumb + 32; gapY = Math.ceil(height * thumb / width) + 72;
-      sheetW = embedded?thumb+32:16+cols*gapX; sheetH = embedded?gapY+8:16 + Math.ceil(frames.length / cols) * gapY;
+      sheetW = single?thumb+(phone?48:32):16+cols*gapX; sheetH = single?gapY+(phone?28:8):16 + Math.ceil(frames.length / cols) * gapY;
       slots.forEach(({element, preview}, i) => {
-        element.style.left = (embedded?16:24+i%cols*gapX)+'px'; element.style.top = (embedded?12:20+Math.floor(i/cols)*gapY)+'px';
-        element.style.width = thumb + 'px';
+        element.style.left = (single?16:24+i%cols*gapX)+'px'; element.style.top = (single?12:20+Math.floor(i/cols)*gapY)+'px';
+        element.style.width = thumb+(phone?16:0) + 'px';
         element.querySelector('.board-surface').style.height = (height * thumb / width) + 'px';
         Object.assign(preview.style,{width:width+'px',height:height+'px', transform:'scale(' + thumb / width + ')'});
       });
@@ -975,7 +1020,7 @@
       const frame = frames[index]; if (!frame) return;
       state.index = index;
       wireFlow?.update(index,routeStep);
-      if(embedded)slots.forEach(({element},i)=>{element.hidden=i!==index;});
+      if(single)slots.forEach(({element},i)=>{element.hidden=i!==index;});
       for (const b of host.querySelectorAll('[data-layer],[data-frame]')) b.setAttribute('aria-pressed', String(Number(b.dataset.frame ?? b.dataset.layer) === index));
       if(paint){
         slots.forEach(({element,preview},i)=>{
@@ -985,7 +1030,11 @@
         if(state.routeStep>=0)paint(slots[index].preview,index,focusNext&&!openFull?.isOpen());
         if(openFull?.isOpen())showSelectedFull();
       }
-      if(embedded){
+      if(candidate){
+        slots.forEach(({element,preview},i)=>{element.classList.toggle('wire-live',i===index);preview.tabIndex=i===index?0:-1;});
+        if(openFull?.isOpen())showSelectedFull();
+      }
+      if(single){
         inspector.innerHTML='<strong>'+escape(frame.title)+'</strong><span class="board-kind">'+kindLabel(frame.kind)+'</span><p>'+escape(frame.note)+'</p>';
         if(center)viewport.scrollTo(0,0);
         return;
@@ -998,7 +1047,7 @@
       }
     }
     function fit() {
-      if(embedded){
+      if(single){
         layout();zoom(Math.min((viewport.clientWidth-2)/sheetW,(viewport.clientHeight-2)/sheetH,1));
         viewport.scrollTo(0,0);return;
       }
@@ -1017,7 +1066,7 @@
     openFull=createFullPreview(host,'board-full-title',(preview,frame)=>{
       showWire(preview,frame,state.index);
       if(paint&&steps[state.routeStep]?.screen===frame.title)preview.tabIndex=0;
-    });
+    },phone);
     function showSelectedFull(){
       const frame=frames[state.index];
       openFull({...frame,html:previewSource(frame)},width,height);
@@ -1062,13 +1111,55 @@
     viewport.onscroll = () => {state.left=viewport.scrollLeft; state.top=viewport.scrollTop;};
     layout(); select(state.index,false); viewport.scrollTo(state.left,state.top);
     const releaseFigma=saveFigmaUrl&&window.OfficeFigmaBoard.mount(host.querySelector('.design-board'),project,saveFigmaUrl,saveFigmaReference);
-    let lastWidth=viewport.clientWidth;
+    let lastWidth=viewport.clientWidth,lastHeight=viewport.clientHeight;
     const resize = new ResizeObserver(() => {
       if (!host.isConnected) {resize.disconnect(); return;}
-      if (viewport.clientWidth && viewport.clientWidth !== lastWidth) {lastWidth=viewport.clientWidth;layout();}
+      if (viewport.clientWidth && (viewport.clientWidth!==lastWidth||phone&&viewport.clientHeight!==lastHeight)) {
+        lastWidth=viewport.clientWidth;lastHeight=viewport.clientHeight;layout();
+      }
     });
     resize.observe(viewport);
     return ()=>{wireFlow?.dispose();releaseFigma?.();resize.disconnect();openFull.dispose();host.onclick=null;viewport.onscroll=null;viewport.onpointerdown=viewport.onpointermove=viewport.onlostpointercapture=null;};
+  }
+
+  function mount(host,project,spec,design,options={}){
+    const {runApp,embedded=false,wireframe=false,candidate=false,saveFigmaUrl,saveFigmaReference}=options;
+    if(wireframe||typeof runApp!=='function'&&(!candidate||!spec.userFlow?.length))return mountCanvas(host,project,spec,design,options);
+    const modes=[];
+    if(runApp)modes.push(['app',ui('앱 실행','Run app')]);
+    modes.push(['screens',candidate?ui('디자인 후보','Design candidate'):ui('화면 목록','Screen gallery')]);
+    if(spec.screens?.length)modes.push(['wire',ui('와이어프레임','Wireframe')]);
+    host.classList.toggle('board-embedded',embedded);
+    host.classList.remove('board-wireframe','board-phone-wire');
+    host.innerHTML=(embedded?'':'<div class="board-heading"><a href="#project/'+encodeURIComponent(project.id)+'">‹ '+ui('프로젝트 작업실','Project workspace')+'</a><h1>'+ui('디자인 보드','Design board')+'</h1><p>'+escape(spec.name)+'</p></div>')+
+      '<div class="design-board board-modes"><div class="board-mode-bar" role="group" aria-label="'+ui('미리보기 방식','Preview mode')+'"></div></div>';
+    const board=host.querySelector('.board-modes'),bar=board.querySelector('.board-mode-bar'),panels=new Map(),releases=[];
+    for(const [key,label] of modes){
+      const button=document.createElement('button');button.type='button';button.dataset.boardMode=key;button.textContent=label;
+      const panel=document.createElement('section');panel.className='board-mode-panel';panel.dataset.boardPanel=key;panel.hidden=true;
+      bar.append(button);board.append(panel);panels.set(key,{button,panel});button.onclick=()=>show(key);
+    }
+    function show(key){
+      for(const [mode,{button,panel}] of panels){button.setAttribute('aria-pressed',String(key===mode));panel.hidden=key!==mode;}
+      const {panel}=panels.get(key);
+      if(panel.childElementCount)return;
+      if(key==='app'){
+        const phone=['ios','android'].includes(project.target);
+        panel.innerHTML='<dialog open class="board-runtime-player" aria-label="'+ui('앱 실행','Run app')+'"><div class="board-run-tools"><span></span><button type="button" data-expand-app></button></div><div class="board-run-canvas"><div class="'+(phone?'board-runtime-device':'board-runtime-web')+'"><div class="board-runtime-screen"></div></div></div></dialog>';
+        const player=panel.querySelector('dialog'),expand=player.querySelector('[data-expand-app]');
+        player.querySelector('.board-run-tools span').textContent=phone?(project.target==='ios'?'iOS':'Android')+' · '+ui('앱 미리보기','App preview'):ui('웹 미리보기','Web preview');
+        const expandText=()=>{const large=player.matches(':modal');expand.setAttribute('aria-expanded',String(large));expand.textContent=large?ui('닫기','Close'):ui('크게 보기','Expand');};
+        const collapse=()=>{player.close();player.setAttribute('open','');expandText();expand.focus({preventScroll:true});};
+        expand.onclick=()=>{if(player.matches(':modal'))collapse();else{player.removeAttribute('open');player.showModal();expandText();}};
+        player.oncancel=event=>{event.preventDefault();collapse();};expandText();
+        runApp(player.querySelector('.board-runtime-screen'));
+      }else{
+        releases.push(mountCanvas(panel,project,spec,design,{embedded,wireframe:key==='wire',candidate:key==='screens'&&candidate,insideBoard:true}));
+      }
+    }
+    show(candidate?'screens':runApp?'app':'wire');
+    const releaseFigma=saveFigmaUrl&&window.OfficeFigmaBoard.mount(board,project,saveFigmaUrl,saveFigmaReference);
+    return ()=>{releaseFigma?.();for(const release of releases)release();host.replaceChildren();};
   }
 
   window.OfficeBoard = Object.freeze({mount,coverFor,mountCovers,mountCandidates});

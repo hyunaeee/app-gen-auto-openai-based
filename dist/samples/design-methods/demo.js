@@ -10,7 +10,7 @@
   };
   const id=new URLSearchParams(location.search).get('app');
   const frame=document.getElementById('app'),notice=document.getElementById('notice');
-  if(!Object.hasOwn(variants,id)){frame.remove();notice.textContent='비교 페이지에서 실행할 앱을 선택해 주세요.';return;}
+  if(!Object.hasOwn(variants,id)){frame.closest('.board-runtime-device').remove();notice.textContent='비교 페이지에서 실행할 앱을 선택해 주세요.';return;}
   const [name,shelfKey]=variants[id],source='app-'+id+'.txt';
   const title='동네책방 '+id.toUpperCase()+' · '+name;
   document.getElementById('title').textContent=frame.title=title;

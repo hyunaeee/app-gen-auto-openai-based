@@ -50,13 +50,14 @@ test('launcher capabilities reach the workspace and a specialist attaches to its
   const fetch=async(url,options={})=>{
     if(url==='/api/session')return Response.json(options.method==='POST'?{subject:'owner'}:{nonce:'nonce'});
     const path=new URL(url).pathname;
-    if(path==='/connect')return Response.json({token:'t',assertion:'s',resumableJobs:true,agentWorkflowVersion:1,specialistWorkflowVersion:currentVersion,imageGenerationAvailable:true});
+    if(path==='/connect')return Response.json({token:'t',assertion:'s',resumableJobs:true,agentWorkflowVersion:1,specialistWorkflowVersion:currentVersion,imageGenerationAvailable:true,figmaDraftVersion:1});
     const body=JSON.parse(options.body);requests.push({path,operationId:body.operationId});
     return Response.json(path==='/api/specialist'?{pending:true}:{worker:'specialist',roleId:'danbi'});
   };
   const window={};vm.runInNewContext(script,{window,fetch,URL,AbortSignal,setTimeout:fn=>queueMicrotask(fn)});
   const connection=window.OfficeConnection;await connection.ensure();
   assert.equal(connection.workspace.specialistWorkflowVersion,1);assert.equal(connection.workspace.imageGenerationAvailable,true);
+  assert.equal(connection.workspace.figmaDraftVersion,1,'The Figma board reads capabilities through the public workspace getter');
   const op=webcrypto.randomUUID();
   await connection.api('specialist',{roleId:'danbi'},'local',false,op);
   await connection.api('specialist',{roleId:'danbi'},'local',true,op);

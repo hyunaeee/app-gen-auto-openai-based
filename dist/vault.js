@@ -173,10 +173,11 @@
     save(p, requestChange) {
       return this.write(p,requestChange && (project=>{project.stageRequests=requestChange(project.stageRequests || []);}));
     }
-    saveFigmaUrl(p, url) {
+    saveFigmaUrl(p, url, kind) {
       return this.write(p,project=>{
         if(project.figmaUrl!==url)delete project.figmaReference;
         project.figmaUrl=url;
+        if(kind==='screens'||kind==='prototype')project.figmaDraftKind=kind;else delete project.figmaDraftKind;
       });
     }
     saveFigmaReference(p, url, reference) {

@@ -1,4 +1,10 @@
 .figma-account-card{max-width:40rem;padding:clamp(1.15rem,3vw,1.8rem);border:1px solid var(--stroke);border-radius:1rem;background:var(--panel)}
+.figma-create-panel{display:grid;justify-items:start;gap:.65rem;padding:1rem;border:1px solid var(--stroke);border-radius:12px;background:var(--panel)}
+.figma-create-panel p{margin:0;color:var(--dim);line-height:1.55;font-size:.85rem}.figma-create-panel label{display:grid;gap:.3rem;max-width:100%}
+.figma-create-panel [data-create-figma]{background:var(--key);color:#151918;border:0;padding:.65em 1.1em;font-weight:700}
+.figma-create-panel [hidden],.board-figma-tools [hidden]{display:none}
+.figma-transfer-preview{position:fixed;z-index:100;inset:auto 12px 12px auto;width:min(310px,calc(100vw - 24px));padding:10px;background:var(--panel,#17191a);border:1px solid var(--stroke,#424448);border-radius:12px;box-shadow:0 5px 24px #0006;pointer-events:none}
+.figma-transfer-preview strong{display:block;margin:0 0 6px;font-size:.8rem}.figma-transfer-preview iframe{display:block;width:100%;height:min(160px,25vh);border:0;border-radius:6px}
 .figma-account-heading{display:flex;align-items:center;gap:1rem}.figma-account-heading h2{margin:0;font-size:1.15rem}
 .figma-account-card p,.figma-next{margin:.55rem 0;color:var(--dim);line-height:1.65;font-size:.9rem;overflow-wrap:anywhere}
 .figma-account-card [role=status]:empty{display:none}.figma-account-card .actions{margin-top:1.1rem}

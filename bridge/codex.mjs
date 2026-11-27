@@ -29,11 +29,14 @@ const config = [
 ];
 
 class Rpc extends EventEmitter {
-  constructor(cwd,review) {
+  constructor(cwd,review,figma=false) {
     super();
     this.pending = new Map();
     this.sequence = 0;
     const runtimeConfig=[...config,'web_search="'+(review?'live':'disabled')+'"','features.standalone_web_search='+Boolean(review)];
+    // Only this explicit path calls the official Figma app on the user's Codex account.
+    // It starts no model turn and never enumerates tools to a model.
+    if(figma)runtimeConfig.push('features.apps=true');
     const args = ['app-server', '--listen', 'stdio://', ...runtimeConfig.flatMap(value => ['-c', value])];
     const childEnv = { ...process.env };
     for (const key of ['OPENAI_API_KEY','CODEX_API_KEY','OPENAI_BASE_URL','OPENAI_ORG_ID','OPENAI_PROJECT_ID']) delete childEnv[key];
@@ -82,8 +85,8 @@ class Rpc extends EventEmitter {
     this.pending.clear(); this.emit('disconnect');
   }
   close() { this.failed(); this.child.stdin.end(); this.child.kill(); }
-  async initialize() {
-    await this.request('initialize', {clientInfo:{name:'little_office',title:'나오너',version:'1.0.0'},capabilities:{experimentalApi:false}});
+  async initialize(figma=false) {
+    await this.request('initialize', {clientInfo:{name:'little_office',title:'나오너',version:'1.0.0'},capabilities:{experimentalApi:figma}});
     this.write({method:'initialized',params:{}});
   }
 }
@@ -97,13 +100,15 @@ function rpcError(error) {
   return new StudioError(502,'codex_failed','Codex가 이 작업을 완료하지 못했습니다. 현재 프로젝트에서 다시 시도할 수 있습니다.');
 }
 
-async function openRpc(review=false) {
+async function openRpc(review=false,figma=false) {
   const cwd = await mkdtemp(join(tmpdir(),'little-office-turn-'));
-  const rpc = new Rpc(cwd,review);
+  const rpc = new Rpc(cwd,review,figma);
   const close = async () => { rpc.close(); await rm(cwd,{recursive:true,force:true,maxRetries:3,retryDelay:100}).catch(()=>{}); };
-  try { await rpc.initialize(); return {rpc,cwd,close}; }
+  try { await rpc.initialize(figma); return {rpc,cwd,close}; }
   catch(error) { await close(); throw error; }
 }
+
+export const openFigmaRpc=()=>openRpc(false,true);
 
 export function validateAccount(account) {
   if (account?.type !== 'chatgpt') throw signedInError();

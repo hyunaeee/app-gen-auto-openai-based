@@ -364,10 +364,16 @@ function fixtures() {
       await activePage.screenshot({path:path.join(process.env.CANDIDATE_SCREENSHOT_DIR,'mo-design-candidates-desktop.png'),animations:'disabled'});
     }
     await activePage.setViewportSize({width:390,height:844});
-    await activePage.locator('.design[data-index="3"]').click();
     const boardToggle=activePage.locator('[data-act="toggle-board"]');
-    if(await boardToggle.getAttribute('aria-expanded')==='false')await boardToggle.click();
+    if(await boardToggle.getAttribute('aria-expanded')==='true')await boardToggle.click();
+    await activePage.locator('.design[data-index="3"] .design-thumb-space').click();
+    assert.equal(await boardToggle.getAttribute('aria-expanded'),'true','Selecting a design should reveal the preview on a phone');
     await selectedPreview.locator('[data-mo-composition="sidebar"]').waitFor();
+    const picker=activePage.getByRole('combobox',{name:'디자인 후보',exact:true});
+    assert.equal(await picker.inputValue(),'3');
+    await picker.selectOption('1');
+    await selectedPreview.locator('[data-mo-composition="editorial"]').waitFor();
+    assert.equal(await checked(activePage).getAttribute('data-index'),'1');
     assert.ok(await activePage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     if(process.env.CANDIDATE_SCREENSHOT_DIR){
       await activePage.locator('.design-grid').screenshot({path:path.join(process.env.CANDIDATE_SCREENSHOT_DIR,'mo-design-candidates-mobile.png'),animations:'disabled'});
@@ -387,6 +393,12 @@ function fixtures() {
     await activePage.reload();await checked(activePage).waitFor();
     assert.equal(await checked(activePage).getAttribute('data-index'),'2');
     await selectedPreview.locator('[data-mo-composition="index"]').waitFor();
+    await activePage.evaluate(id=>{location.hash='board/'+id;},projectId);
+    await picker.selectOption('3');
+    await until(async()=>(await state(activePage)).designIndex===3);
+    await activePage.locator('.board-workspace .board-frame iframe').first().contentFrame().locator('[data-mo-composition="sidebar"]').waitFor();
+    await activePage.locator('.board-heading a').click();
+    assert.equal(await checked(activePage).getAttribute('data-index'),'3');
     const fonts=activePage.locator('.project-fonts');
     assert.equal(await fonts.getByRole('radio').count(),4);
     await fonts.getByRole('radio',{name:'고운바탕'}).check();
