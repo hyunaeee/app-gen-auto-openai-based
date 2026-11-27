@@ -132,3 +132,69 @@
 .board-figma-screen iframe {display:block;width:100%;height:clamp(360px,60vh,760px);border:0}
 @media(max-width:550px){.board-figma-screen iframe {height:clamp(320px,54vh,540px)}}
 @media(pointer:coarse){.board-view-tabs button,.board-figma button {min-height:44px}}
+
+.board-wireframe .design-board {background:#202120;border-color:#414341}
+.wire-view-bar {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 14px;border-bottom:1px solid #424442}
+.wire-view-bar>div {display:flex;gap:15px}
+.wire-view-bar button {min-height:41px;padding:4px 0 2px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:#afb4b1;font-family:inherit;font-size:.84rem;font-weight:600;line-height:1.35;cursor:pointer}
+.wire-view-bar button[aria-pressed=true] {color:#f1f5f2;border-bottom-color:#86d9c0}
+.wire-view-bar>span,.wire-counter {color:#b8bdb9;font: .74rem var(--mono,monospace);white-space:nowrap}
+.wire-view-bar button:focus-visible,.wire-walk button:focus-visible {outline:2px solid #87ddc5;outline-offset:-2px}
+.board-wireframe .board-toolbar {border-color:#424442}
+.board-wireframe.board-embedded .board-toolbar {order:3;border-top:1px solid #414341;border-bottom:0}
+.board-wireframe.board-embedded .design-board:not([hidden]) {display:flex;flex-direction:column}
+.board-wireframe.board-embedded .board-layout {order:1}
+.board-wireframe.board-embedded .board-viewport {background-color:#181a19;background-image:radial-gradient(#333633 1px,transparent 1px)}
+.board-wireframe.board-embedded .board-layers>div {flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+.board-wireframe.board-embedded .board-layers button {flex:none;white-space:nowrap}
+.board-wireframe.board-embedded .board-layout:has(.wire-walk:not([hidden])) .board-inspector {display:none}
+.wire-walk {display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;padding:10px 13px;background:#252725;border-top:1px solid #414341}
+.wire-walk p {flex:1 1 11rem;margin:0;color:#ededed;font-size:.85rem;line-height:1.5;overflow-wrap:anywhere}
+.wire-walk>div {display:flex;align-items:center;gap:4px;margin-inline-start:auto}
+.wire-walk button {font:inherit;font-size:.77rem;padding:6px 10px;min-height:34px;border:1px solid #525652;border-radius:5px;background:#2c302e;color:#eef2ee;cursor:pointer}
+.wire-walk button:disabled {opacity:.43;cursor:default}
+.wire-walk[hidden],.wire-flow-map[hidden],.wire-overview>.board-layout,.wire-overview>.board-toolbar,.wire-overview>.wire-walk {display:none!important}
+.wire-flow-map {container:wiremap / inline-size;background:#191b1a;background-image:radial-gradient(#303331 1px,transparent 1px);background-size:15px 15px;padding:clamp(12px,2vw,24px);max-height:68vh;overflow:auto}
+.wire-flow-map ol {max-width:780px;list-style:none;padding:0;margin:0 auto}
+.wire-flow-map li {position:relative;display:grid;grid-template-columns:26px minmax(0,1fr);align-items:center;gap:10px;min-width:0;padding:6px 0}
+.wire-flow-map li:not(:last-child)::after {content:"";position:absolute;top:50%;height:100%;left:12px;border-left:1px solid #666c67}
+.wire-step-number {position:relative;z-index:1;width:26px;height:26px;display:grid;place-items:center;border:1px solid #6b716c;color:#e7ebe7;border-radius:50%;background:#232623;font: .7rem var(--mono,monospace)}
+.wire-flow-map li:has([aria-current=step]) .wire-step-number {color:#15372c;border-color:#9de6cd;background:#9de6cd}
+.wire-route-card {position:relative;display:grid;grid-template-columns:minmax(88px,28%) minmax(0,1fr) auto;align-items:center;gap:12px;min-width:0;padding:10px 14px 10px 10px;background:#262826;border:1px solid #4a4e4a;border-radius:8px}
+.wire-route-card:has(button:focus-visible) {outline:2px solid #9de6cd;outline-offset:2px}
+.wire-route-card:has(button:hover) {border-color:#97b0a4}
+.wire-route-card>button {position:absolute;inset:0;width:100%;height:100%;background:transparent;border:0;cursor:pointer}
+.wire-route-label {min-width:0;overflow-wrap:anywhere}
+.wire-route-label strong {font-size:clamp(.9rem,1.5vw,1.1rem);font-weight:650;color:#f2f4f2}
+.wire-route-label p {margin:.3rem 0 0;color:#c5cbc5;font-size:.82rem;line-height:1.55}
+.wire-open-mark {font:1rem var(--mono,monospace);color:#bfc9c1}
+.wire-tiny-device {display:grid;place-items:center;min-width:0;height:108px;overflow:hidden;border-radius:4px;background:#1b1d1c;border:1px solid #434743}
+.wire-tiny-device>div {position:relative;overflow:hidden;background:#fafafa;pointer-events:none}
+.wire-tiny-device.wire-phone>div {width:61px;height:99px;border-radius:4px;border:2px solid #a7ada7}
+.wire-tiny-device.wire-web>div {width:90%;max-width:145px;aspect-ratio:960/610;border-top:3px solid #a7ada7}
+.wire-tiny-device iframe {position:absolute;top:0;left:0;border:0;max-width:none;max-height:none;transform-origin:top left;pointer-events:none}
+@container wiremap (min-width:31rem) {
+  .wire-flow-map ol {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(142px,1fr);gap:22px;max-width:none;margin:0;padding:5px 2px 8px}
+  .wire-flow-map li {display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:0}
+  .wire-flow-map li:not(:last-child)::after {content:'→';left:auto;right:-19px;top:calc(50% - 15px);height:auto;border:0;color:#a8b7ae;font:16px/1 var(--mono,monospace)}
+  .wire-step-number {align-self:flex-start;width:auto;height:auto;border:0;border-radius:0;color:#abb6ae;font-size:.75rem;background:none}
+  .wire-flow-map li:has([aria-current=step]) .wire-step-number {color:#a2e3cd;background:none}
+  .wire-route-card {height:100%;grid-template-columns:minmax(0,1fr);align-content:start;gap:0;padding:0;overflow:hidden}
+  .wire-tiny-device {height:186px;border:0;border-bottom:1px solid #4a4e4a;border-radius:0;background:#353936}
+  .wire-tiny-device.wire-phone>div {width:91px;height:165px;border:3px solid #8c948f;border-radius:7px}
+  .wire-tiny-device.wire-web>div {width:94%;max-width:260px}
+  .wire-route-label {padding:12px 10px 14px}
+  .wire-route-label strong {font-size:.92rem}
+  .wire-route-label p {font-size:.78rem}
+  .wire-open-mark {display:none}
+}
+@media(pointer:coarse){.wire-view-bar button,.wire-walk button {min-height:44px}}
+@container embedded-board (max-width:24rem) {
+  .wire-flow-map {padding:8px}
+  .wire-flow-map li {grid-template-columns:22px minmax(0,1fr);gap:7px}
+  .wire-flow-map li:not(:last-child)::after {left:10px}
+  .wire-step-number {width:22px;height:22px}
+  .wire-route-card {grid-template-columns:62px minmax(0,1fr);gap:8px;padding:7px}
+  .wire-tiny-device.wire-phone>div {width:53px;max-width:calc(100% - 6px);height:98px}
+  .wire-open-mark {display:none}
+}

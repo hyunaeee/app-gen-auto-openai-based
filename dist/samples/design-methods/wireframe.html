@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#151515">
+  <title>동네책방 와이어프레임 | 나오너</title>
+  <link rel="icon" href="/assets/mark.svg">
+  <link rel="stylesheet" href="/studio.css">
+  <link rel="stylesheet" href="/design-board.css">
+  <style>
+    :root { --canvas:#151515; --ink:#f0f0ee; --secondary:#b6b8b6; --dim:#969996; --mo-mint:#85dbc0 }
+    body > main { max-width:72rem; margin:auto; padding:0 clamp(.75rem,3vw,2rem) 2rem }
+    .sample-nav { display:flex; align-items:center; justify-content:space-between; gap:1rem; border-bottom:1px solid #393b3a }
+    .sample-nav a { display:inline-flex; align-items:center; gap:.55rem; min-height:3rem; color:var(--mint); font-size:.87rem; text-decoration:none }
+    .sample-nav a:hover { text-decoration:underline }
+    .sample-head { padding:clamp(1rem,3vw,2rem) 0 1rem }
+    .sample-head h1 { font-size:clamp(1.45rem,3vw,2.1rem); letter-spacing:-.045em }
+    .sample-head p { margin-top:.45rem; font-size:.92rem; color:var(--secondary); word-break:keep-all }
+    :where(button,a):focus-visible { outline-color:var(--mint) }
+  </style>
+  <script defer src="/ui-kit-data.js"></script>
+  <script defer src="/ui-kits.js"></script>
+  <script defer src="/design-board.js"></script>
+  <script defer src="wireframe.js"></script>
+</head>
+<body>
+  <main>
+    <nav class="sample-nav" aria-label="동네책방 둘러보기">
+      <a href="/"><img src="/assets/mark.svg" width="24" height="24" alt="">나오너 작업실</a>
+      <a href="demo.html?app=f">완성 앱 열기 <span aria-hidden="true">→</span></a>
+    </nav>
+    <header class="sample-head">
+      <h1>동네책방 와이어프레임</h1>
+      <p>서점을 고르고 신간을 책장에 담는 과정을 살펴보세요. 서점과 책은 시연용 예시입니다.</p>
+    </header>
+    <section id="sample-board" aria-label="동네책방 화면 보드"></section>
+    <noscript>화면 보드를 보려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>
+  </main>
+</body>
+</html>

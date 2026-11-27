@@ -12,7 +12,7 @@ function fixture() {
   const planUsage={id:'turn-fixture-plan',model:'gpt-6.2-astra',effort:'high',elapsedMs:92000,inputTokens:10000,cachedInputTokens:2000,outputTokens:3000,totalTokens:13000};
   const spec = {name:'동네책방', description:'우리 동네 독립서점을 찾고 다음에 읽을 책을 담습니다.',
     audience:'동네 독자', features:['서점 탐색','신간 확인','읽을 책 저장'], screens:['우리 동네 서점','서점의 신간','내 책장'],
-    userFlow:[{screen:'우리 동네 서점',action:'가까운 독립서점을 고릅니다.'},{screen:'서점의 신간',action:'관심 있는 신간을 담습니다.'},{screen:'내 책장',action:'다음에 읽을 책을 확인합니다.'}]};
+    userFlow:[{screen:'우리 동네 서점',action:'가까운 독립서점을 고릅니다.'},{screen:'서점의 신간',action:'관심 있는 신간을 담습니다.'},{screen:'내 책장',action:'다음에 읽을 책을 확인합니다.'},{screen:'우리 동네 서점',action:'다른 서점을 고릅니다.'}]};
   const html = '<!doctype html><html lang="ko"><head><title>동네책방</title><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><main>'+
     spec.screens.map((s,i)=>'<section data-office-screen="'+i+'" class="mo-card mo-ref-summary"><h1>'+s+'</h1></section>').join('')+'</main></body></html>';
   window.workspaceCalls = [];
@@ -141,13 +141,13 @@ async function run() {
     assert.match(await openColor.textContent(),/키컬러\s*·\s*흑백/);
     const forecast=page.locator('[data-usage-forecast]');
     const estimate=page.locator('.mo-model-estimate');
-    assert.match(await estimate.innerText(),/기획 GPT-6\.2 Astra.*제작·검수 GPT-6\.2 Sol/);
     const smallForecast=await forecast.innerText();
     assert.match(smallForecast,/크레딧 상당.*분/);
     await page.locator('#brief').fill('원격 근무자가 실시간으로 협업하는 공간을 만듭니다.');
     assert.notEqual(await forecast.innerText(),smallForecast);
     const estimateDetails=estimate.locator('summary');
     await estimateDetails.focus();await estimateDetails.press('Enter');
+    assert.match(await estimate.innerText(),/기획 GPT-6\.2 Astra.*제작·검수 GPT-6\.2 Sol/);
     assert.ok(await estimate.getByRole('link',{name:/크레딧 기준/}).isVisible());
     if(process.env.USAGE_FORECAST_SCREENSHOT)await estimate.screenshot({path:process.env.USAGE_FORECAST_SCREENSHOT,animations:'disabled'});
     await page.setViewportSize({width:320,height:568});
@@ -205,6 +205,7 @@ async function run() {
     assert.equal(await page.evaluate(()=>workspaceCalls.find(c=>c.name==='plan').colors[2]),'#d55a35');
     const toggle=page.locator('[data-act="toggle-board"]');
     assert.equal(await toggle.count(),0);
+    await page.setViewportSize({width:390,height:844});
     await page.getByRole('button',{name:'기획 확정',exact:true}).click();
     await toggle.waitFor();
     const target=await toggle.getAttribute('aria-controls');
@@ -214,11 +215,39 @@ async function run() {
     const url=page.url();
     assert.equal(await toggle.getAttribute('aria-expanded'),'true');
     assert.ok(await panel.isVisible());
+    await page.setViewportSize({width:1440,height:960});
+    const flowView=panel.locator('[data-wire-view="flow"]');
+    await flowView.focus();await page.keyboard.press('Enter');
+    const flowSteps=panel.locator('button[data-wire-step]');
+    assert.equal(await flowSteps.count(),4,'A return visit should keep its own step');
+    assert.match(await flowSteps.first().getAttribute('aria-label'),/우리 동네 서점/);
+    assert.match(await flowSteps.last().getAttribute('aria-label'),/우리 동네 서점/);
+    const routeCards=panel.locator('.wire-route-card');
+    assert.equal(await routeCards.first().locator('strong').innerText(),'우리 동네 서점');
+    assert.equal(await routeCards.first().locator('p').innerText(),'가까운 독립서점을 고릅니다.');
+    assert.equal(await routeCards.last().locator('p').innerText(),'다른 서점을 고릅니다.');
+    await flowSteps.last().focus();await page.keyboard.press('Enter');
+    const selectedTitle=panel.locator('.board-frame:visible .board-caption');
+    assert.equal(await selectedTitle.innerText(),'우리 동네 서점');
+    await panel.locator('[data-wire-prev]').click();
+    assert.equal(await selectedTitle.innerText(),'내 책장');
+    await panel.locator('[data-wire-next]').click();
+    assert.equal(await selectedTitle.innerText(),'우리 동네 서점');
+    assert.equal(await panel.locator('[data-wire-next]').isDisabled(),true);
+    await page.evaluate(()=>OfficeLocale.setLang('en'));
+    await panel.getByRole('button',{name:'User flow',exact:true}).click();
+    assert.equal(await flowSteps.last().getAttribute('aria-current'),'step');
+    assert.match(await flowSteps.last().getAttribute('aria-label'),/View step 4/);
+    await panel.getByRole('button',{name:'Screens',exact:true}).click();
+    await page.evaluate(()=>OfficeLocale.setLang('ko'));
     await editor.fill('신간 목록에 서점 이름도 표시해 주세요.');
     await toggle.click();
     assert.equal(await page.url(),url);
     assert.ok(!await panel.isVisible());
     assert.equal(await editor.inputValue(),'신간 목록에 서점 이름도 표시해 주세요.');
+    const outline=page.locator('[data-wire-section="outline"]');
+    assert.equal(await outline.evaluate(el=>el.open),false);
+    await outline.locator('summary').click();
     await page.locator('[data-act="wire-screen"][data-screen-index="1"]').click();
     assert.equal(await panel.locator('[data-layer="1"]').getAttribute('aria-pressed'),'true');
     assert.equal(await editor.inputValue(),'신간 목록에 서점 이름도 표시해 주세요.');

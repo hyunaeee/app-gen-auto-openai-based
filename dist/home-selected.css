@@ -531,16 +531,34 @@ body.mo-entry {background:var(--mo-paper);color:var(--mo-text)}
 .wire-screen svg {color:var(--mo-sub)}
 .project-grid > #project-board {min-width:0}
 .project-grid > #project-board[hidden] {display:none}
+.body main:has(.wire-workspace) {padding-top:clamp(.85rem,2vw,1.45rem)}
+main:has(.wire-workspace) > .title {margin-bottom:.8rem}
+main:has(.wire-workspace) > .title .eyebrow {display:none}
+main:has(.wire-workspace) > .title h1 {font-size:clamp(1.3rem,2vw,1.8rem);line-height:1.2;overflow-wrap:anywhere}
+main:has(.wire-workspace) > .title p {margin-top:.24rem;font-size:.83rem}
+.wire-workspace .stage-panel > header {margin-bottom:.85rem;padding-bottom:.75rem}
+.wire-workspace .wire-brief h3 {margin:.3rem 0 .65rem}
+.wire-workspace .wire-brief .options {margin:0 0 .75rem}
+.wire-fold {min-width:0;border:1px solid var(--mo-edge);border-radius:.65rem;background:var(--mo-face)}
+.wire-fold > summary {padding:.68rem .85rem;cursor:pointer;color:var(--mo-text);font-size:.88rem;font-weight:600;line-height:1.5}
+.wire-fold > summary::marker {color:var(--mo-sub);font-size:.78em}
+.wire-fold > summary:focus-visible {outline:2px solid var(--mo-mint);outline-offset:-2px;border-radius:.6rem}
+.wire-fold[open] > summary {border-bottom:1px solid var(--mo-edge)}
+.wire-fold > :is(.specialist-panel,.stage-collabs,.work-supervision,.office-mini,.timeline,.design-evidence,.wf-panel) {margin:.65rem;min-width:0}
+.wire-fold > ol {padding:.1rem .65rem;margin:0}
+.wire-workspace .side-panels {gap:.5rem}
 @media(min-width:1000px){
   .body main:has(.project-grid.with-board) {width:100%;max-width:110rem;padding-inline:clamp(1rem,2.2vw,2.6rem)}
   .project-grid.with-board {grid-template-columns:minmax(0,.93fr) minmax(0,1.07fr);grid-template-areas:"stage board" "extra board"}
   .project-grid.with-board > .stage-panel {grid-area:stage}
   .project-grid.with-board > #project-board {grid-area:board;position:sticky;top:.75rem;align-self:start;max-height:calc(100dvh - 1.5rem);overflow:auto}
   .project-grid.with-board > .side-panels {grid-area:extra;grid-template-columns:1fr}
+  .project-grid.wire-workspace.with-board {grid-template-columns:minmax(16rem,.48fr) minmax(0,1fr)}
 }
 @media(max-width:999px){
   .project-grid.with-board {grid-template-columns:minmax(0,1fr)}
   .project-grid.with-board > #project-board {order:-1;scroll-margin-top:.5rem}
+  .wire-workspace > .side-panels {grid-template-columns:minmax(0,1fr)}
 }
 
 /* A light reading surface inside the charcoal workspace. */

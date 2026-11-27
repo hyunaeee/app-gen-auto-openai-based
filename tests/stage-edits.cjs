@@ -453,7 +453,12 @@ function fixtures() {
     assert((await state(pro.page)).workflowHistory.some(row=>row.title.includes('시안에서 규칙 읽기')&&row.state==='done'));
     assert((await state(pro.page)).workflowHistory.some(row=>row.title.includes('Nano Banana Pro')&&row.state==='done'));
     await pro.context.close();
+    const openWireTeam=async page=>{
+      const fold=page.locator('[data-wire-section="team"]');
+      if(!await fold.evaluate(el=>el.open))await fold.locator(':scope > summary').click();
+    };
     const actual=await setup('specialist-demo'),activePanel=actual.page.locator('.specialist-panel');
+    await openWireTeam(actual.page);
     assert.equal(await activePanel.locator('[data-specialist-role] option').count(),15);
     await activePanel.getByLabel('호출할 직무').selectOption('sol');
     await activePanel.getByLabel('맡길 일').fill('기록 입력 검토');
@@ -469,7 +474,8 @@ function fixtures() {
     await held.page.locator('[data-act="advance"]').click();
     await until(async()=>Boolean((await state(held.page)).error));
     assert.equal((await state(held.page)).stage,1,'A supervisor hold must keep the project on the reviewed stage');
-    await held.page.getByText(/목록에서 책 정보를 더 확인해야 합니다/).first().waitFor();
+    await openWireTeam(held.page);
+    await held.page.locator('.work-supervision').getByText(/목록에서 책 정보를 더 확인해야 합니다/).waitFor();
     assert.ok(await held.page.locator('[data-step="2"]').isDisabled());
     assert.equal(await held.page.evaluate(()=>fixture.notices.length),0);
     if(process.env.CANDIDATE_SCREENSHOT_DIR){
@@ -489,7 +495,8 @@ function fixtures() {
     assert.deepEqual(supervisedCalls.map(call=>call.name),['build','supervise','supervise'],'A supervisor retry must reuse the completed worker output');
     assert.ok(supervisedCalls.filter(call=>call.name==='supervise').every(call=>call.handoffStage===1));
     await retry.page.locator('[data-step="1"]').click();
-    await retry.page.getByText(/사용자 동선 인계를 확인했습니다/).first().waitFor();
+    await openWireTeam(retry.page);
+    await retry.page.locator('.work-supervision').getByText(/사용자 동선 인계를 확인했습니다/).waitFor();
     await retry.context.close();
     const layout=await setup('supervisor-layout');
     await layout.page.locator('[data-act="advance"]').click();

@@ -530,6 +530,15 @@
     panel.outerHTML=designEvidence(p,focused??Math.min(p.stage,4));
     for(const detail of root.querySelectorAll('[data-design-evidence] details'))detail.open=open.has(detail.hasAttribute('data-component-plan')?'components':'sources');
   }
+  const wireSections={
+    outline:['화면별 기획 메모','Screen notes'],
+    references:['디자인 참고 자료','Design references'],
+    team:['담당 팀과 검토 결과','Team and review'],
+    history:['작업 기록','Activity history']
+  };
+  function wireFold(section,body=''){
+    return '<details class="wire-fold" data-wire-section="'+section+'"><summary>'+t(...wireSections[section])+'</summary>'+body+'</details>';
+  }
   function wire(p,editable){
     const spec=getSpec(p),screens=[...new Set(spec.screens)];
     const names=[t('상단 탐색','Top navigation'),t('사이드 탐색','Side navigation'),t('카드 중심','Card navigation')];
@@ -542,7 +551,7 @@
       return '<li>'+btn('wire-screen','<span class="wire-screen-index" aria-hidden="true">'+String(index+1).padStart(2,'0')+'</span><span><strong>'+h(name)+'</strong>'+
         (actions.length?'<small>'+actions.join('<br>')+'</small>':'')+'</span>'+icon('screen',16),'wire-screen','data-screen-index="'+index+'" aria-controls="project-board"')+'</li>';
     }).join('');
-    return '<div class="wire-brief"><h3>'+t('화면별 구성','Screen outline')+'</h3><ol>'+rows+'</ol><h3>'+t('화면 탐색 방식','Navigation layout')+'</h3><div class="options">'+choices+'</div></div>';
+    return '<div class="wire-brief"><h3>'+t('화면 탐색 방식','Navigation layout')+'</h3><div class="options">'+choices+'</div>'+wireFold('outline','<ol>'+rows+'</ol>')+'</div>';
   }
   function checks(p,rows=E.checks(p)){return '<div class="check-list">'+rows.map(c=>'<div><span class="check-icon '+(c.ok?'pass':'pending')+'">'+(c.ok?icon('check',15):'!')+'</span><div><b>'+h(c.label)+'</b><p>'+h(c.detail)+'</p></div>'+badge(c.ok?'확인':c.severity==='block'?'수정 필요':'확인 필요',c.ok?'green':'amber')+'</div>').join('')+'</div>';}
   function sources(p){
@@ -588,7 +597,7 @@
     const s=getSpec(p);
     if(step===0)return planningContent(p,editable);
     const evidence=()=>designEvidence(p,step);
-    if(step===1)return wire(p,editable)+evidence();
+    if(step===1)return wire(p,editable);
     const recheck = btn('recheck','현재 소스로 다시 검수','quiet','data-review="'+(step===2?'prototype':'final')+'" '+(runId?'disabled':''));
     if(step===2)return checks(p,p.poChecks||E.checks(p))+evidence()+(p.prototypeHtml||p.generatedHtml?'<div class="actions">'+recheck+'</div><details class="disclosure"><summary>기능 초안 미리보기</summary><div class="frame-slot" data-version="prototype"></div></details>':'');
     if(step===3){
@@ -650,11 +659,12 @@
     const selected=root.querySelector('#project-board [data-layer][aria-pressed="true"]')?.dataset.layer;
     for(const row of root.querySelectorAll('[data-act="wire-screen"]'))row.setAttribute('aria-pressed',String(row.dataset.screenIndex===selected));
   }
-  function boardOpen(id){
+  root.addEventListener('mo-wire-selection',syncWireSelection);
+  function boardOpen(id,step){
     if(boardPreferences.has(id))return boardPreferences.get(id);
     let saved;
     try{saved=sessionStorage.getItem('mo.board.open.'+id);}catch{}
-    return saved===null||saved===undefined?matchMedia('(min-width: 1000px)').matches:saved==='yes';
+    return saved===null||saved===undefined?step===1||matchMedia('(min-width: 1000px)').matches:saved==='yes';
   }
   function showBoard(p,step,open,remember=false){
     const grid=root.querySelector('.project-grid'),host=document.getElementById('project-board'),button=root.querySelector('[data-act="toggle-board"]');
@@ -664,7 +674,8 @@
       try{sessionStorage.setItem('mo.board.open.'+p.id,open?'yes':'no');}catch{}
     }
     button.setAttribute('aria-expanded',String(open));
-    button.innerHTML=icon('screen',16)+' '+(open?t('디자인 보드 접기','Hide design board'):t('디자인 보드 보기','Show design board'));
+    const label=step===1?(open?t('와이어프레임 접기','Hide wireframes'):t('와이어프레임 보기','Show wireframes')):(open?t('디자인 보드 접기','Hide design board'):t('디자인 보드 보기','Show design board'));
+    button.innerHTML=icon('screen',16)+' '+label;
     grid.classList.toggle('with-board',open); host.hidden=!open;
     if(open&&!host.childElementCount){
       releaseBoard=window.OfficeBoard.mount(host,p,getSpec(p),design(designPreview(p)),{embedded:true,wireframe:step===1,candidate:step===3&&previewCandidate(p),...figmaBoardActions(p)});
@@ -675,6 +686,7 @@
   }
   function detail(p){
     const workflowFocus=window.OfficeWorkflowView.capture(root,p.id);
+    const wireSectionsOpen=workflowFocus?[...root.querySelectorAll('[data-wire-section][open]')].map(row=>row.dataset.wireSection):[];
     const showArtwork=root.querySelector('[data-workflow-project]')?.dataset.workflowProject===p.id&&root.querySelector('[data-visual-items]')?.open;
     const current=Math.min(p.stage,4),step=focused===null?current:Math.min(focused,current),active=p.stage<5,editable=active&&step===current&&p.mode==='guided'&&!busy;
     const issue=p.error&&!oldAnswerWarning(p);
@@ -684,7 +696,17 @@
     const guidedAction=step===0?'<span>'+planningButton(p)+'</span>':['','와이어프레임 승인','검수 확인','이 디자인으로 제작','최종 검수 실행'][step];
     const actions=canAdvance||canResume?'<div class="advance">'+btn('advance',canResume?'제작 계속 진행':icon('check',16)+guidedAction,'primary')+'</div>':'';
     shell('<div class="title"><div><div class="eyebrow">PROJECT WORKSPACE</div><h1>'+h(p.name||p.brief)+'</h1><p>'+h(labels[p.target])+' · '+(p.mode==='auto'?'질문 없이 자동 진행':'질문하며 진행')+'</p></div>'+(p.stage===5?badge('패키지 준비 완료','green'):p.mode==='auto'?btn('pause',icon(paused?'play':'pause',15)+(paused?' 계속 진행':' 단계 후 일시정지'),'quiet'):'')+'</div><div class="steps">'+short.map((s,i)=>'<button class="'+(step===i?'here ':'')+(i<p.stage?'done':'')+'" data-act="step" data-step="'+i+'" '+(i>current?'disabled':'')+'><i>'+(i<p.stage?icon('check',13):i+1)+'</i>'+s+'</button>').join('')+'</div><div class="project-grid"><section class="stage-panel"><header>'+avatar(step)+'<div><small>'+roles[step]+'</small><h2>'+stages[step]+'</h2></div>'+badge(p.stage===5||step<p.stage?'완료':busy?'작업 중':p.mode==='guided'?'확인 대기':paused?'일시정지':'진행 중')+'</header>'+banner+content(p,step,editable)+actions+'</section><div class="side-panels"><section class="office-mini"><div class="section-heading"><h3>팀 작업실</h3><i class="lamp"></i></div><div class="office-role-portrait">'+avatar(current,true)+'</div><small>'+h(active?roles[current]+' 담당 단계':'모든 단계 종료')+'</small></section><section class="timeline"><h3>'+icon('log')+' 작업 기록</h3>'+(p.log||[]).slice().reverse().map(l=>'<article><i style="background:'+colors[Math.min(4,l.stage)]+'"></i><small>'+time(l.at)+'</small><b>'+h(l.title)+'</b><p>'+h(l.detail)+'</p></article>').join('')+'</section></div></div>','프로젝트 작업실');
-    root.querySelector('.steps').insertAdjacentHTML('afterend',window.OfficeWorkflowView.render(p,{lang:locale.lang,busy:runId===p.id?busy:'',storage:storage.status?.(p.id)}));
+    const workflow=window.OfficeWorkflowView.render(p,{lang:locale.lang,busy:runId===p.id?busy:'',storage:storage.status?.(p.id)});
+    if(step===1){
+      const grid=root.querySelector('.project-grid'),side=grid.querySelector('.side-panels');
+      grid.classList.add('wire-workspace');
+      side.insertAdjacentHTML('afterbegin',wireFold('history',workflow)+wireFold('team')+wireFold('references',designEvidence(p,step)));
+      side.querySelector('[data-wire-section="history"]').append(side.querySelector('.timeline'));
+      side.querySelector('[data-wire-section="team"]').append(side.querySelector('.office-mini'));
+      for(const key of wireSectionsOpen)grid.querySelector('[data-wire-section="'+key+'"]').open=true;
+    }else{
+      root.querySelector('.steps').insertAdjacentHTML('afterend',workflow);
+    }
     if(finalAppFirst(p,step)){
       const workflow=root.querySelector('[data-workflow-history]');
       workflow.id='project-workflow-history';workflow.tabIndex=-1;
@@ -704,9 +726,9 @@
       if(otherAction)boardActions.append(otherAction);
       title.append(boardActions);
       const host=document.createElement('section');
-      host.id='project-board';host.setAttribute('aria-label',t('디자인 보드','Design board'));
-      root.querySelector('.side-panels').before(host);
-      showBoard(p,step,boardOpen(p.id));
+      host.id='project-board';host.setAttribute('aria-label',step===1?t('와이어프레임','Wireframes'):t('디자인 보드','Design board'));
+      root.querySelector(step===1?'.stage-panel':'.side-panels').before(host);
+      showBoard(p,step,boardOpen(p.id,step));
     }
     root.querySelector('.timeline').insertAdjacentHTML('afterbegin',window.OfficeModelUsage.receipts(p));
     const editor=document.createElement('section');
@@ -734,8 +756,11 @@
     }
     for(const slot of root.querySelectorAll('.frame-slot'))frame(slot,p);
     const stageHeader=root.querySelector('.stage-panel > header');
-    stageHeader.insertAdjacentHTML('afterend',stageCrew(p,step)+window.OfficeSupervisor.report(p,step,h,C.workspace?.agentWorkflowVersion));
-    stageHeader.insertAdjacentHTML('afterend',window.OfficeSpecialists.panel(p,step,C.workspace?.specialistWorkflowVersion===1,!runId&&!busy&&!imageWork.has(p.id),h));
+    const team=root.querySelector('[data-wire-section="team"]');
+    const crew=window.OfficeSpecialists.panel(p,step,C.workspace?.specialistWorkflowVersion===1,!runId&&!busy&&!imageWork.has(p.id),h)
+      +stageCrew(p,step)+window.OfficeSupervisor.report(p,step,h,C.workspace?.agentWorkflowVersion);
+    if(team)team.insertAdjacentHTML('beforeend',crew);
+    else stageHeader.insertAdjacentHTML('afterend',crew);
     if(step===3){
       const system=root.querySelector('.tokens');
       const candidate=designPreview(p);
@@ -1673,6 +1698,15 @@
         globalThis.OfficeWorkflowGuide.restore(root,state);
       }
       if(view==='project'&&flow)flow.outerHTML=renderPlanningFlow(project());
+      const brief=root.querySelector('.wire-brief');
+      if(view==='project'&&brief){
+        const open=brief.querySelector('details').open,p=project();
+        brief.outerHTML=wire(p,p.stage===1&&p.mode==='guided'&&!busy);
+        root.querySelector('.wire-brief details').open=open;
+        for(const section of root.querySelectorAll('[data-wire-section]')){
+          section.querySelector('summary').textContent=t(...wireSections[section.dataset.wireSection]);
+        }
+      }
       if(view==='project')updateDesignEvidence(project());
       const supervisor=root.querySelector('.work-supervision'),submission=root.querySelector('.store-submission');
       const imagePanel=root.querySelector('.project-image-panel');
