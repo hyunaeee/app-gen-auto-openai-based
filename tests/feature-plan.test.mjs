@@ -12,6 +12,18 @@ const spec={name:'동네 도서관',audience:actor,description:'신간 대출 �
 const ctx=vm.createContext({});ctx.window=ctx;
 for(const file of ['feature-plan','engine'])vm.runInContext(await readFile(new URL('../dist/'+file+'.js',import.meta.url),'utf8'),ctx);
 
+test('a versioned plan returns the complete per-screen inventory, including an intentionally empty one',async()=>{
+  const slots=Array.from({length:9},(_,i)=>({id:'cover-'+i,screen,kind:'illustration',subject:'표지 '+i,alt:'신간 표지 '+i,aspect:'portrait'}));
+  const plan=visualAssets=>job('plan',{brief:spec.description,visualAssetsVersion:1},{runModel:async({schema,instructions})=>{
+    assert.ok(schema.properties.spec.required.includes('visualAssets'));assert.match(instructions,/48px/);
+    return {value:{spec:{...spec,visualAssets},questions:[]}};
+  }});
+  assert.deepEqual((await plan(slots)).spec.visualAssets,slots);
+  assert.deepEqual((await plan([])).spec.visualAssets,[]);
+  await assert.rejects(plan(undefined));await assert.rejects(plan([slots[0],slots[0]]));
+  await assert.rejects(plan([...slots,{...slots[0],id:'foreign',screen:'없음'}]));
+});
+
 test('planner returns detailed features and source plans and subsequent jobs use the complete saved spec',async()=>{
   const result=await job('plan',{brief:spec.description},{runModel:async({schema,instructions})=>{
     assert.ok(schema.properties.spec.required.includes('featureDetails'));assert.ok(schema.properties.spec.required.includes('dataSources'));assert.match(instructions,/robots/);

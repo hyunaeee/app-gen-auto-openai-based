@@ -31,11 +31,15 @@
   const failed = p => p.stageRequests?.some(row => row.state === 'failed');
   const applied = rows => (rows || []).filter(row => !row.state || row.state === 'applied')
     .sort((a,b)=>(a.at||a.created||0)-(b.at||b.created||0));
-  function backup(p) {
+  function backup(p,nextFiles=p.visualAssetFiles) {
     const snapshot = {at:Date.now(),brief:p.brief,target:p.target,designIndex:p.designIndex,designBatch:p.designBatch,
       designKit:p.designKit,keyColor:p.keyColor,colorPalette:p.colorPalette,colorMode:p.colorMode,fontId:p.fontId,
       mode:p.mode,stageRequests:applied(p.stageRequests).map(({stage,text})=>({stage,text}))};
     for (const key of artifactKeys) if (p[key] !== undefined) snapshot[key] = structuredClone(p[key]);
+    if(p.visualAssetsVersion===1&&p.visualAssetFiles){
+      snapshot.visualAssetDigests=Object.fromEntries(Object.entries(p.visualAssetFiles).map(([id,file])=>[id,file.digest]));
+      snapshot.visualAssetFiles=Object.fromEntries(Object.entries(p.visualAssetFiles).filter(([id,file])=>nextFiles?.[id]?.digest!==file.digest));
+    }
     return snapshot;
   }
   async function regenerate(p, row, {api,input,build,verify,review}) {
@@ -70,7 +74,7 @@
       const prototype = row.stage === 2, phase = prototype ? 'prototype' : 'final';
       const previous = (prototype && p.prototypeHtml) || p.generatedHtml || '';
       target.generatedHtml = previous;
-      const result = await api('build',{...input(target),phase});
+      const result = await api('build',{...input(target),phase},target);
       if (!result.html?.trim()) throw new Error('요청을 반영한 실행 화면을 받지 못했습니다.');
       build(target,result,prototype);
       if (target.generatedHtml === previous) throw new Error('실행 화면의 변경을 확인할 수 없습니다. 요청을 다시 반영해 주세요.');
@@ -79,6 +83,11 @@
       if (target.generatedHtml === previous) throw new Error('검수된 화면에서 변경을 확인할 수 없습니다.');
     }
     const updated=Object.fromEntries(artifactKeys.map(key => [key,target[key]]));
+    if(target.visualAssetsVersion===1){
+      const ids=new Set((target.generatedSpec?.visualAssets||[]).map(slot=>slot.id));
+      updated.visualAssetFiles=Object.fromEntries(Object.entries(target.visualAssetFiles||{}).filter(([id])=>ids.has(id)));
+      if(redesign||row.stage<=1)updated.visualAssetDraftFiles={};
+    }
     if(redesign){
       for(const key of designKeys)updated[key]=target[key];
       updated.designDraft=null;
@@ -87,12 +96,15 @@
     return updated;
   }
 
-  async function download(snapshot) {
-    const {generatedHtml,prototypeHtml,...plan} = snapshot;
+  async function download(snapshot,currentFiles) {
+    const {generatedHtml,prototypeHtml,visualAssetFiles,visualAssetDigests,...plan} = snapshot;
     const files = {'project.json':JSON.stringify(plan,null,2)};
     const fonts=window.OfficeProjectFonts,asset=await fonts?.load(snapshot.fontId);
     const decorate=html=>asset?fonts.decorate(html,snapshot.fontId,asset):html;
-    if (generatedHtml) files['index.html'] = decorate(generatedHtml);
+    if (generatedHtml){
+      const media=Object.fromEntries(Object.entries(visualAssetDigests||{}).map(([id,digest])=>[id,visualAssetFiles?.[id]||(currentFiles?.[id]?.digest===digest?currentFiles[id]:null)]));
+      files['index.html']=decorate(visualAssetDigests&&plan.generatedSpec?.visualAssets?window.OfficeVisualAssets.decorate(generatedHtml,plan.generatedSpec.visualAssets,media):generatedHtml);
+    }
     if (prototypeHtml) files['prototype.html'] = decorate(prototypeHtml);
     if(asset)files['licenses/'+snapshot.fontId+'-OFL.txt']=asset.license;
     for (const source of [generatedHtml,prototypeHtml].filter(Boolean))
@@ -151,7 +163,7 @@
     }
     if (p.previousArtifact) {
       const button = element('button','수정 전 버전 다운로드'); button.type='button';button.className='quiet';
-      button.onclick=async()=>{button.disabled=true;try{await download(p.previousArtifact);}catch(error){report(error.message);}finally{button.disabled=false;}};
+      button.onclick=async()=>{button.disabled=true;try{await download(p.previousArtifact,p.visualAssetFiles);}catch(error){report(error.message);}finally{button.disabled=false;}};
       host.append(button);
     }
   }

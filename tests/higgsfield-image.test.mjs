@@ -1,12 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {generatePersonalMock} from '../bridge/higgsfield-image.mjs';
+import {generatePersonalMock,higgsfieldImageAvailable} from '../bridge/higgsfield-image.mjs';
+import {mkdtemp,mkdir,writeFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {designImage} from '../bridge/design-image.mjs';
 
 const input={stage:'ui-mock',target:'ios',screen:'서점',brief:'신간 보기',projectName:'책방',palette:[],provider:'higgsfield'};
 const image=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a4LsAAAAASUVORK5CYII=','base64');
 const cdn='https://d8j0ntlcm91z4.cloudfront.net/example.png';
 const personalId='00000000-0000-4000-8000-000000000001';
+const catalog=JSON.stringify({items:[{name:'Nano Banana 2',job_type:'nano_banana_v2'},{name:' Nano  BANANA Pro ',job_type:'nano_banana_2'}]});
 function fixture(status='No workspace selected.',result={status:'completed',result_url:cdn}){
   const calls=[];
   const run=async(folder,args,options)=>{
@@ -14,6 +18,7 @@ function fixture(status='No workspace selected.',result={status:'completed',resu
     if(args[0]==='workspace'&&args[1]==='status')return status;
     if(args[0]==='workspace'&&args[1]==='list')return JSON.stringify({workspaces:[{type:'shared',user_role:'owner',id:'team'},{type:'private',user_role:'owner',id:personalId}]});
     assert.equal(options.workspaceId,personalId);
+    if(args[0]==='model')return catalog;
     return JSON.stringify(result);
   };
   return {calls,run};
@@ -33,7 +38,7 @@ test('no image is sent or charged for a shared, selected or unrecognized workspa
     await assert.rejects(generatePersonalMock({folder:'installation-dir',prompt:'test',run}),{code:'higgsfield_workspace_denied'});
   }
 });
-test('only UI mockups use Nano Banana Pro; content images and provider fallbacks stay separate',async()=>{
+test('personal Nano Banana Pro UI mockups retain their intended ratio and provider',async()=>{
   const {calls,run}=fixture();
   const fetchImpl=async(url,options)=>{
     assert.equal(url.href,cdn);assert.equal(options.credentials,'omit');
@@ -62,7 +67,7 @@ test('a queued Pro image is polled in the same private workspace with no second 
   const operations=[];
   const id='11111111-1111-4111-8111-111111111111';
   const run=(folder,args,options)=>{
-    if(args[0]==='workspace')return scoped.run(folder,args,options);
+    if(args[0]==='workspace'||args[0]==='model')return scoped.run(folder,args,options);
     assert.equal(options.workspaceId,personalId);
     operations.push(args[1]);
     if(args[1]==='create')return JSON.stringify({jobs:[{id,status:'queued'}]});
@@ -74,17 +79,56 @@ test('a queued Pro image is polled in the same private workspace with no second 
   assert.deepEqual(operations,['create','wait','get']);
 });
 
-test('the official CLI display format uses a fresh default-personal context, never a listed team ID',async()=>{
-  let verifiedPath;
+test('an untyped CLI requires the local private receipt, owner membership and a verified Pro catalog',async t=>{
+  const folder=await mkdtemp(join(tmpdir(),'mo-private-image-'));
+  t.after(()=>rm(folder,{recursive:true,force:true}));
+  const profile=join(folder,'.private','higgsfield-personal');await mkdir(profile,{recursive:true});
+  await writeFile(join(profile,'connected'),'personal');
+  let items=[{id:personalId,name:'Private',user_role:'owner'}],models=catalog;
   const run=async(_folder,args,options={})=>{
-    if(args[0]==='workspace'&&args[1]==='status'){
-      if(options.configPath)verifiedPath=options.configPath;
-      return 'No workspace selected.';
-    }
-    if(args[0]==='workspace')return JSON.stringify({items:[{id:'team',name:'Shared',user_role:'owner',is_selected:false}]});
-    if(args[0]==='account')return '{"id":"authenticated"}';
-    assert(verifiedPath);assert.equal(options.configPath,verifiedPath);assert.equal(options.workspaceId,undefined);
+    if(args[0]==='workspace'&&args[1]==='status')return 'No workspace selected.';
+    if(args[0]==='workspace')return JSON.stringify({items});
+    assert.equal(options.workspaceId,personalId);assert.ok(options.configPath);
+    if(args[0]==='model')return models;
     return JSON.stringify({status:'completed',result_url:cdn});
   };
-  await generatePersonalMock({folder:'installation-dir',prompt:'mock',run,fetchImpl:async()=>new Response(image)});
+  assert.equal(await higgsfieldImageAvailable(folder,run),false);
+  await writeFile(join(profile,'private-workspace.json'),JSON.stringify({version:1,source:'higgsfield-private-owner',workspaceId:personalId}));
+  assert.equal(await higgsfieldImageAvailable(folder,run),true);
+  await generatePersonalMock({folder,prompt:'mock',run,fetchImpl:async()=>new Response(image)});
+  models='[]';assert.equal(await higgsfieldImageAvailable(folder,run),false);
+  models=catalog;items[0].user_role='member';assert.equal(await higgsfieldImageAvailable(folder,run),false);
+  items[0]={id:personalId,user_role:'owner',type:'shared'};assert.equal(await higgsfieldImageAvailable(folder,run),false);
+});
+
+test('one planned icon uses the verified CLI Pro job type and square design rules',async()=>{
+  const {calls,run}=fixture();
+  const asset={id:'reading-icon',screen:input.screen,kind:'icon',aspect:'square',subject:'독서 노트와 연필',alt:'독서 기록'};
+  const args={...input,stage:'visual-asset',asset,palette:['#000000','#99FFDD']};
+  const result=await designImage(args,{folder:'installation-dir',apiKey:'',fetchImpl:async()=>new Response(image),personalMock:options=>generatePersonalMock({...options,run})});
+  assert.equal(result.assetId,asset.id);assert.equal(result.screen,asset.screen);assert.equal(result.alt,asset.alt);
+  assert.equal(result.stage,'visual-asset');assert.equal(result.workspaceType,'private');
+  const call=calls.find(a=>a[1]==='create');
+  assert.equal(call[2],'nano_banana_2');assert.equal(call[call.indexOf('--aspect_ratio')+1],'1:1');
+  assert.match(call[call.indexOf('--prompt')+1],/48px/);assert.match(call[4],/99FFDD/);
+  for(const bad of [{...args,provider:undefined},{...args,asset:{...asset,aspect:'portrait'}},{...args,asset:{...asset,subject:'me@example.org'}}])
+    await assert.rejects(designImage(bad,{personalMock:()=>assert.fail()}));
+});
+
+test('catalog labels distinguish Nano Banana 2 from Pro and fail closed when ambiguous',async()=>{
+  const {run}=fixture();
+  for(const [items,expected] of [
+    [[{name:'Nano Banana 2',job_type:'nano_banana_2'},{name:'Nano Banana Pro',job_type:'nano_banana_pro'}],'nano_banana_pro'],
+    [[{name:'Nano Banana 2',job_type:'nano_banana_2'}],null],
+    [[{name:'Nano Banana Pro',job_type:'nano_banana_2'},{name:'Nano Banana Pro',job_type:'nano_banana_pro'}],null]
+  ]){
+    let created;
+    const operation=generatePersonalMock({folder:'installation-dir',run:async(f,a,o)=>{
+      if(a[0]==='model')return JSON.stringify(items);
+      if(a[1]==='create')created=a[2];
+      return run(f,a,o);
+    },fetchImpl:async()=>new Response(image)});
+    if(expected){await operation;assert.equal(created,expected);}
+    else{await assert.rejects(operation,{code:'higgsfield_pro_unavailable'});assert.equal(created,undefined);}
+  }
 });

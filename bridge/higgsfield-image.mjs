@@ -1,7 +1,7 @@
 import {execFile} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import {existsSync} from 'node:fs';
-import {mkdir,unlink,writeFile} from 'node:fs/promises';
+import {mkdir,readFile,unlink,writeFile} from 'node:fs/promises';
 import {delimiter,isAbsolute,join} from 'node:path';
 import {promisify} from 'node:util';
 import {StudioError} from './codex.mjs';
@@ -9,6 +9,8 @@ import '../dist/ui-mock-reference.js';
 
 const execute=promisify(execFile);
 const privateProfile=folder=>join(folder,'.private','higgsfield-personal');
+const receiptPath=folder=>join(privateProfile(folder),'private-workspace.json');
+const uuid=/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 const setup=()=>new StudioError(409,'higgsfield_login_needed','개인 실행기의 --higgsfield-login 옵션으로 Higgsfield에 연결해 주세요.');
 const wrongScope=()=>new StudioError(409,'higgsfield_workspace_denied','개인 기본 워크스페이스를 확인할 수 없어 이미지 생성을 중지했습니다. 개인 실행기에서 Higgsfield를 다시 연결해 주세요.');
 const incomplete=()=>new StudioError(502,'higgsfield_image_failed','시안을 확인하지 못했습니다. 재생성하기 전에 Higgsfield 개인 작업 기록을 확인해 주세요.');
@@ -22,12 +24,12 @@ function executable(){
     const file=candidates.find(existsSync);
     if(file)return file;
   }
-  throw setup();
+  throw new StudioError(409,'higgsfield_cli_missing','이 컴퓨터에 공식 Higgsfield CLI를 설치한 뒤 개인 계정 연결을 다시 눌러 주세요.');
 }
 
 // The CLI's credentials and workspace preferences live in an installation-specific
 // profile. Other shells can change their own workspace while an MO job is running.
-async function cli(folder,args,{signal,timeout=15000,workspaceId,configPath,loginOutput=false}={}){
+async function cli(folder,args,{signal,timeout=15000,workspaceId,configPath,onAuthorize}={}){
   const dir=privateProfile(folder);
   // Keep the user's normal browser profile for the OAuth UI. Only the CLI's
   // profile paths are isolated and no ambient billing workspace is inherited.
@@ -39,7 +41,7 @@ async function cli(folder,args,{signal,timeout=15000,workspaceId,configPath,logi
   env.HIGGSFIELD_CREDENTIALS_PATH=join(dir,'credentials.json');
   if(workspaceId)env.HIGGSFIELD_WORKSPACE_ID=workspaceId;
   const pending=execute(executable(),args,{shell:false,windowsHide:true,encoding:'utf8',env,signal,timeout,maxBuffer:2*1024*1024});
-  if(loginOutput){
+  if(onAuthorize){
     // Some hosts cannot open the browser automatically. Only relay the public
     // authorization URL, never the credential response, callback or CLI account output.
     let shown=false;
@@ -50,7 +52,7 @@ async function cli(folder,args,{signal,timeout=15000,workspaceId,configPath,logi
           const url=new URL(match[0]);
           if(!(url.hostname==='higgsfield.ai'||url.hostname.endsWith('.higgsfield.ai'))||url.username||url.password||url.hash)continue;
           if(!url.searchParams.has('code_challenge')||[...url.searchParams.keys()].some(k=>/^(code|token|access_token|refresh_token|client_secret)$/i.test(k)))continue;
-          console.log('공식 로그인 주소: '+url.href);shown=true;return;
+          onAuthorize(url.href);shown=true;return;
         }catch{}
       }
     };
@@ -60,38 +62,54 @@ async function cli(folder,args,{signal,timeout=15000,workspaceId,configPath,logi
   return stdout.trim();
 }
 
-async function requirePersonal(folder,run){
-  // The CLI documents an unset workspace as its private account context. A
-  // selected workspace, malformed output or a new CLI format must fail closed.
+async function requirePersonal(folder,run,explicitId){
   if(await run(folder,['workspace','status','--json'])!=='No workspace selected.')throw wrongScope();
   const payload=JSON.parse(await run(folder,['workspace','list','--json']));
   const list=[payload,payload?.items,payload?.workspaces,payload?.data,payload?.data?.items,payload?.data?.workspaces].find(Array.isArray)||[];
-  // The v1.2.2 CLI's display DTO omits 'type'. Do not choose a workspace
-  // from its name, credits or owner role. The CLI's documented unset/default
-  // context bills the personal account. Generation supplies a fresh empty
-  // settings path even if a different shell switches workspaces mid-job.
-  if(list.length&&list.every(w=>w&&typeof w.id==='string'&&typeof w.user_role==='string'&&w.type===undefined&&w.workspace_type===undefined)){
-    const account=JSON.parse(await run(folder,['account','status','--json']));
-    if(!account||typeof account!=='object'||Array.isArray(account)||!Object.keys(account).length||account.error)throw setup();
-    return undefined;
+  let pinned=explicitId;
+  if(pinned===undefined){
+    try{
+      const receipt=JSON.parse(await readFile(receiptPath(folder),'utf8'));
+      if(receipt.version!==1||!['higgsfield-private-owner','owner-confirmed-private'].includes(receipt.source)||!uuid.test(receipt.workspaceId))throw wrongScope();
+      pinned=receipt.workspaceId;
+    }catch(e){if(e.code!=='ENOENT')throw wrongScope();}
   }
-  const personal=list.filter(item=>(item?.type??item?.workspace_type)==='private'&&(item.user_role??item.role)==='owner');
-  if(personal.length!==1||!/^([a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12})$/i.test(personal[0].id))throw wrongScope();
+  // The v1.2.2 CLI workspace list can omit type. Only the verified local
+  // private-space receipt (or the owner's explicit terminal selection) can
+  // identify a personal workspace in that format. Team names are arbitrary.
+  const personal=list.filter(item=>{
+    if(!item||!uuid.test(item.id)||String(item.user_role??item.role).toLowerCase()!=='owner')return false;
+    const type=item.type??item.workspace_type;
+    return pinned?item.id===pinned&&(type==='private'||type===undefined):type==='private';
+  });
+  if(personal.length!==1)throw new StudioError(409,'higgsfield_workspace_denied','개인 워크스페이스를 확인할 수 없습니다. Higgsfield의 개인 공간에서 ID를 복사해 실행기의 --higgsfield-login 뒤에 붙여 주세요.');
   return personal[0].id;
 }
 
-export async function loginPersonalHiggsfield(folder){
+async function checkConnection(folder,run,explicitId){
+  const workspaceId=await requirePersonal(folder,run,explicitId);
+  const configPath=join(privateProfile(folder),'scope-'+randomUUID()+'.json');
+  try{
+    if(await run(folder,['workspace','status','--json'],{configPath})!=='No workspace selected.')throw wrongScope();
+    proJobType(await run(folder,['model','list','--image','--json'],{configPath,workspaceId}));
+    return workspaceId;
+  }finally{await unlink(configPath).catch(()=>{});}
+}
+
+export async function loginPersonalHiggsfield(folder,onAuthorize=url=>console.log('공식 로그인 주소: '+url),explicitId){
+  if(explicitId!==undefined&&!uuid.test(explicitId))throw wrongScope();
   await mkdir(privateProfile(folder),{recursive:true,mode:0o700});
   try{
     if(await cli(folder,['workspace','status','--json'])!=='No workspace selected.')throw wrongScope();
-    await cli(folder,['auth','login'],{timeout:5*60*1000,loginOutput:true});
-    await requirePersonal(folder,cli);
+    await cli(folder,['auth','login'],{timeout:5*60*1000,onAuthorize});
+    const id=await checkConnection(folder,cli,explicitId);
+    if(explicitId)await writeFile(receiptPath(folder),JSON.stringify({version:1,source:'owner-confirmed-private',workspaceId:id}),{mode:0o600});
     await writeFile(join(privateProfile(folder),'connected'),'personal\n',{mode:0o600});
   }catch(e){throw e instanceof StudioError?e:setup();}
 }
-export async function higgsfieldImageAvailable(folder){
+export async function higgsfieldImageAvailable(folder,run=cli){
   if(!existsSync(join(privateProfile(folder),'connected')))return false;
-  try{await requirePersonal(folder,cli);return true;}catch{return false;}
+  try{await checkConnection(folder,run);return true;}catch{return false;}
 }
 
 function jobObjects(value){
@@ -101,6 +119,19 @@ function jobObjects(value){
   if(Array.isArray(value?.results))return value.results;
   if(value?.data?.jobs&&Array.isArray(value.data.jobs))return value.data.jobs;
   return [value?.job||value?.data||value];
+}
+function proJobType(raw){
+  const catalog=JSON.parse(raw);
+  const models=[catalog,catalog?.items,catalog?.models,catalog?.data,catalog?.data?.models,catalog?.data?.items].find(Array.isArray)||[];
+  const matches=new Set();
+  for(const row of models){
+    const label=row?.name??row?.display_name??row?.model_name??row?.title;
+    if(typeof label!=='string'||label.trim().toLowerCase().replace(/\s+/g,' ')!=='nano banana pro')continue;
+    const id=row.job_type??row.id;
+    if(['nano_banana_pro','nano_banana_2'].includes(id))matches.add(id);
+  }
+  if(matches.size!==1)throw new StudioError(409,'higgsfield_pro_unavailable','개인 계정의 모델 목록에서 Nano Banana Pro를 확인할 수 없습니다. Higgsfield 연결과 모델 목록을 확인해 주세요.');
+  return [...matches][0];
 }
 function mediaUrl(job){
   const raw=job.result_url||job.results?.raw?.url||job.results?.rawUrl||job.results?.raw_url;
@@ -126,7 +157,7 @@ async function downloadImage(url,signal,fetchImpl){
   return 'data:'+type+';base64,'+bytes.toString('base64');
 }
 
-export async function generatePersonalMock({folder,prompt,target,signal,run=cli,fetchImpl=fetch}){
+export async function generatePersonalMock({folder,prompt,target,aspectRatio,signal,run=cli,fetchImpl=fetch}){
   let workspaceId;
   try{workspaceId=await requirePersonal(folder,run);}catch(e){throw e instanceof StudioError?e:setup();}
   const deadline=AbortSignal.timeout(9*60*1000);
@@ -135,7 +166,10 @@ export async function generatePersonalMock({folder,prompt,target,signal,run=cli,
   const context={workspaceId,configPath,signal:guard};
   try{
     if(await run(folder,['workspace','status','--json'],{configPath,signal:guard})!=='No workspace selected.')throw wrongScope();
-    const raw=await run(folder,['generate','create','nano_banana_2','--prompt',prompt,'--aspect_ratio',target==='web'?'16:9':'9:16','--resolution','1k','--json'],{...context,timeout:90000});
+    const ratio=aspectRatio??(target==='web'?'16:9':'9:16');
+    if(!['16:9','9:16','2:3','1:1'].includes(ratio))throw incomplete();
+    const modelId=proJobType(await run(folder,['model','list','--image','--json'],context));
+    const raw=await run(folder,['generate','create',modelId,'--prompt',prompt,'--aspect_ratio',ratio,'--resolution','1k','--json'],{...context,timeout:90000});
     const jobs=jobObjects(JSON.parse(raw));
     if(jobs.length!==1||!jobs[0])throw incomplete();
     let job=jobs[0];

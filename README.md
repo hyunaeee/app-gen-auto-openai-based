@@ -95,11 +95,13 @@ Vercel이 로그인에 사용하는 파일은 공개키입니다. `.private/`, �
 
 ### 지도와 이미지 시안
 
+**질문 없이 제작 → 규칙 먼저 · 디자인 전체 자동 제작**에서 이미지 모델을 한 번 선택하면 나오너가 프로젝트의 그리드와 키라인을 정하고 첫 화면 시안과 필요한 이미지를 생성합니다. 이어서 실제 화면을 구현하고 브라우저에서 검수합니다. 이미 시안을 첨부했다면 해당 시안을 재사용합니다. 전체 자동 제작은 한 프로젝트에서 첫 화면 시안 1장과 기획한 이미지 최대 48장까지 요청할 수 있습니다. 작업실의 **제작 과정**에서 이미지가 몇 장 저장됐는지, 구현과 검수가 어느 단계인지 확인할 수 있습니다.
+
 홈에서 **이미지 생성 설정**을 열고 첫 화면 시안 생성에 체크한 뒤 모델을 고릅니다. Nano Banana Pro는 Higgsfield 개인 워크스페이스 크레딧을 쓰고, GPT Image 2는 개인 OpenAI API로 결제합니다. 개발 모델은 그 이미지를 받아 실제 버튼, 텍스트, 화면 전환을 구현합니다. 그리드, 컴포넌트 키라인과 실제 화면 너비는 제작 기록의 브라우저 검사에서 확인합니다. [동네책방 완성 앱과 제작 과정](https://me-owner.vercel.app/samples/design-methods/index.html)
 
-**UI 시안 첨부 → 시안 제작 순서**에서 두 가지를 고를 수 있습니다. **규칙 먼저**는 프로젝트 그리드와 디자인 토큰을 이미지 모델에 전달합니다. **시안 먼저**는 이미지 모델이 화면을 구성한 뒤 Codex가 실제 이미지를 한 번 읽습니다. 첫 화면의 배치, 좌우 여백, 제목·버튼 크기와 사진 비율을 프로젝트에 기록하고 최종 제작·수정에서 재사용합니다. 화면에서 읽은 수치는 추정값이며, 추가 모델 호출의 토큰은 제작 기록에 표시됩니다.
+새 프로젝트의 기본 제작 순서는 **규칙 먼저**입니다. 화면별로 사진, 표지, 삽화와 48px 이상으로 쓰는 아이콘을 기획하고 선택한 시안의 팔레트·그리드·배치에 맞춰 이미지 모델로 각각 생성합니다. **디자인 → 화면에 쓸 아이콘과 이미지**에서 용도와 대체 텍스트, 생성 결과를 확인하고 원하는 그림만 다시 만들 수 있습니다. 저장한 이미지 파일은 앱과 다운로드 패키지에도 들어갑니다. **UI 시안 첨부 → 시안 제작 순서**에서 **시안 먼저**를 선택한 프로젝트는 이미지에서 읽은 규칙으로 제작을 이어갑니다. [동네책방의 아이콘·이미지 적용 전후](https://me-owner.vercel.app/samples/design-methods/index.html#assets)
 
-Nano Banana Pro를 연결하려면 Windows 또는 Mac에 Higgsfield CLI를 설치합니다. 내려받은 실행기 폴더에서 Windows는 `start-naoner.cmd --higgsfield-login`, Mac은 `./start-naoner.command --higgsfield-login`을 실행하세요. 저장소에서 운영할 때는 `node bridge/run.mjs --higgsfield-login`을 사용합니다. 개인 워크스페이스로 로그인한 뒤 나오너 작업실을 다시 엽니다. 직접 이미지를 준비할 때는 홈이나 디자인 단계의 **UI 시안 첨부 → Nano Banana Pro 프롬프트 보기**에서 이 프로젝트의 화면, 기능, 팔레트와 그리드 규칙을 복사하세요. 받은 PNG 또는 JPEG를 첨부하면 자동 제작에서도 해당 파일을 사용합니다. [Higgsfield CLI 설치 안내](https://github.com/higgsfield-ai/cli#quickstart)
+Nano Banana Pro를 쓰려면 Windows 또는 Mac에 Higgsfield CLI를 설치한 뒤 작업실에서 **Higgsfield 개인 계정 연결**을 누르세요. 열린 공식 창에서 로그인을 마치면 개인 워크스페이스를 사용합니다. 터미널에서 연결하려면 실행기 폴더에서 Windows는 `start-naoner.cmd --higgsfield-login`, Mac은 `./start-naoner.command --higgsfield-login`을 실행하세요. [Higgsfield CLI 설치 안내](https://github.com/higgsfield-ai/cli#quickstart)
 
 - **지도**가 필요한 프로젝트는 API 키 없이 OpenStreetMap을 사용합니다. 생성한 화면에서 장소 이름과 위도·경도로 핀을 추가하고 선택하거나 삭제할 수 있습니다. **거리 지도 열기**를 누르면 선택한 범위를 공식 임베드에 보냅니다. 오프라인에서는 **좌표 보기**로 핀을 확인합니다. [OpenStreetMap 지도 공유](https://wiki.openstreetmap.org/wiki/Export#Embeddable_HTML) · [지도 저작권](https://www.openstreetmap.org/copyright)
 - **이미지 시안**은 와이어프레임·디자인 단계에서 선택해 생성합니다. 실행기가 장면 설명·화면명·배치·색상을 받아 GPT Image 2에 요청하고 JPEG 시안 한 장을 반환합니다. 같은 요청을 다시 누르면 별도 이미지 사용료가 생길 수 있습니다. 이 버전은 모델을 `gpt-image-2`로 고정하며 OpenAI가 공지한 API 종료 예정일은 2027년 2월 10일입니다. [모델 정보](https://developers.openai.com/api/docs/models/gpt-image-2) · [OpenAI 지원 종료 일정](https://developers.openai.com/api/docs/deprecations)

@@ -6,6 +6,27 @@ import vm from 'node:vm';
 
 const script=await readFile(new URL('../dist/connection.js',import.meta.url),'utf8');
 
+test('personal image sign-in polls one authorization then refreshes provider availability',async()=>{
+  const actions=[],events=[];
+  let connected=false;
+  const url='https://higgsfield.ai/oauth/authorize?code_challenge=fixture';
+  const fetch=async(target,options={})=>{
+    if(target==='/api/session')return Response.json(options.method==='POST'?{subject:'owner'}:{nonce:'nonce'});
+    if(new URL(target).pathname==='/connect')return Response.json({token:'t',assertion:'s',personalImageLoginVersion:1,uiMockProviderVersion:1,higgsfieldImageAvailable:connected});
+    assert.equal(new URL(target).pathname,'/api/personal-image-login');
+    const {action}=JSON.parse(options.body);actions.push(action);
+    if(action==='start')return Response.json({state:'pending',authorizeUrl:url});
+    connected=true;return Response.json({state:'connected'});
+  };
+  const window={dispatchEvent:e=>events.push(e.type)};
+  vm.runInNewContext(script,{window,fetch,URL,Event,AbortSignal,setTimeout:fn=>queueMicrotask(fn)});
+  const connection=window.OfficeConnection,links=[];
+  await connection.ensure();assert.equal(connection.workspace.higgsfieldImageAvailable,false);
+  await connection.connectPersonalImage(value=>links.push(value));
+  assert.deepEqual(actions,['start','status']);assert.deepEqual(links,[url]);
+  assert.ok(events.includes('mo-image-account-connected'));assert.equal(connection.workspace.higgsfieldImageAvailable,true);
+});
+
 test('launcher capabilities reach the workspace and a specialist attaches to its persisted operation',async()=>{
   const requests=[];let currentVersion=1;
   const fetch=async(url,options={})=>{

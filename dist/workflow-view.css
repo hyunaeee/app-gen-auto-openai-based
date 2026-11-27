@@ -20,6 +20,15 @@
 .wf-storage dt { color: #bbc1be; }
 .wf-storage dd { margin: 0; }
 .wf-working { margin: .5rem 0 0; color: var(--key-text,#85dbc0); font-size: .86rem; }
+.wf-artwork { margin-top: .8rem; padding: .65rem .8rem; background: #171818; border-radius: .5rem; }
+.wf-artwork > div { display: flex; gap: .25rem; align-items: center; }
+.wf-artwork h3 { margin: 0 auto 0 0; font-size: .82rem; }
+.wf-artwork img { width: 38px; height: 38px; object-fit: contain; border: 1px solid #424545; border-radius: .25rem; }
+.wf-artwork ol { display: flex; flex-wrap: wrap; gap: .6rem 1.3rem; padding: 0; margin: .55rem 0 0; list-style: none; }
+.wf-artwork li { display: grid; gap: .12rem; border-inline-start: 2px solid #4b4d4d; padding-inline-start: .5rem; }
+.wf-artwork li[data-ready] { border-color: var(--key-text,#85dbc0); }
+.wf-artwork b { font-size: .77rem; font-weight: 600; }
+.wf-artwork span { color: #b9c0bd; font-size: .73rem; }
 .wf-content { display: flex; align-items: flex-start; gap: 1.1rem; margin-top: .65rem; padding-top: .75rem; border-top: 1px solid #363a38; }
 .wf-content > * { min-width: 0; }
 .wf-entries { flex: 1 1 55%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #59605d transparent; margin: 0; padding: 0 .55rem 0 0; max-height: 10.8rem; list-style: none; }

@@ -14,7 +14,7 @@ const {chromium}=require('playwright');
     const page=await browser.newPage();
     await page.route('https://studio.test/',route=>route.fulfill({contentType:'text/html',body:'<title>Studio</title>'}));
     await page.goto('https://studio.test/');
-    for(const file of ['ui-kit-data','ui-kits','gallery-references','screen-components','map-runtime','engine']){
+    for(const file of ['ui-kit-data','ui-kits','gallery-references','screen-components','map-runtime','ui-mock-reference','visual-assets','engine']){
       await page.addScriptTag({path:path.join(__dirname,'../dist',file+'.js')});
     }
     const cases=await page.evaluate(async()=>{
@@ -34,6 +34,22 @@ const {chromium}=require('playwright');
       assert.equal(cases.poor.find(check=>check.label===name)?.ok,false);
       assert.equal(cases.good.find(check=>check.label===name)?.ok,true);
     }
+    const artChecks=await page.evaluate(async()=>{
+      const canvas=document.createElement('canvas');canvas.width=canvas.height=64;
+      const slot={id:'book-icon',kind:'icon',screen:'목록',subject:'책',alt:'책 아이콘',aspect:'square'};
+      const p=OfficeEngine.createProject('도서 목록','auto','ios');
+      Object.assign(p,{stage:4,visualAssetsVersion:1,designKit:null,generatedSpec:{screens:[slot.screen],visualAssets:[slot]},visualAssetFiles:{
+        [slot.id]:{assetId:slot.id,alt:slot.alt,provider:'higgsfield',model:'nano_banana_pro',workspaceType:'private',stage:'visual-asset',dataUrl:canvas.toDataURL()}}});
+      async function check(extra){
+        p.generatedHtml='<!doctype html><html><head><title>도서 목록</title><meta name="viewport" content="width=device-width"></head><body><section data-office-screen="0"><h1>도서 목록</h1><img width="64" height="64" data-mo-asset="book-icon">'+extra+'</section></body></html>';
+        const result=await OfficeEngine.verifyArtifact(p);return result.checks.find(r=>r.label==='실제 이미지 표시');
+      }
+      return {managed:await check('<button><svg width="24" height="24"></svg>찾기</button>'),chart:await check('<figure data-mo-data-chart><svg width="80" height="64"></svg></figure>'),
+        svg:await check('<svg width="64" height="64"></svg>'),css:await check('<div class="thumbnail" style="width:80px;height:60px;background:blue"></div>'),
+        emoji:await check('<span style="display:block;width:64px;height:64px;font-size:52px">📚</span>')};
+    });
+    for(const key of ['managed','chart'])assert.equal(artChecks[key]?.ok,true,JSON.stringify(artChecks[key]));
+    for(const key of ['svg','css','emoji'])assert.equal(artChecks[key]?.ok,false,JSON.stringify(artChecks[key]));
     const keylines=await page.evaluate(async()=>{
       const p=OfficeEngine.createProject('전시표 목록','auto','ios');
       const html=(offset)=>'<!doctype html><html><head><title>전시표</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="mo-ui-reference" content="1"><style>'+OfficeDesignLibrary.screenGridCSS+'body{margin:0}</style></head><body><main data-office-screen="0" class="mo-screen-grid"><h1 data-mo-keyline="content">전시표</h1><button data-mo-keyline="content" style="margin-inline-start:'+offset+'px">보관</button></main></body></html>';

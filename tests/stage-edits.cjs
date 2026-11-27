@@ -35,6 +35,14 @@ function fixtures() {
   if(fixtureMode==='ui-mock-pro')Object.assign(seed,{mode:'auto',automaticUIMock:true,uiMockProvider:'higgsfield',uiMockOrder:'image-first'});
   if(fixtureMode==='crew-directory')seed.specialistRuns=[{roleId:'danbi',stage:2,status:'done',purpose:'회귀 검토',deliverable:'저장 후 목록에 표시되는지 확인했습니다.',at:Date.now()}];
   const imageFixture=fixtureMode.startsWith('images-');
+  const visualFixture=fixtureMode.startsWith('visual-');
+  if(visualFixture){
+    const subjects=['골목 안 모퉁이책방','이달의 신간 표지','빈 책장 아이콘','서가 사이 통로','동네 서점 입구','추천 에세이 표지','책갈피가 걸린 책장'];
+    const slots=subjects.map((subject,i)=>({id:'art-'+i,screen:'목록',kind:['photo','illustration','icon','photo','photo','illustration','icon'][i],aspect:[2,6].includes(i)?'square':'landscape',subject,alt:subject}));
+    Object.assign(seed,{mode:fixtureMode==='visual-auto'?'auto':'guided',stage:3,visualAssetsVersion:1,uiMockOrder:'rules-first',
+      generatedSpec:{...spec,name:'동네책방',description:'주변 책방과 신간을 둘러보고 내 책장에 담습니다.',visualAssets:slots}});
+    if(fixtureMode==='visual-auto')seed.visualAssetApproval={provider:'higgsfield',remaining:6};
+  }
   if(imageFixture){
     Object.assign(seed,{stage:1,brief:'여행 사진 포트폴리오 전시',mode:fixtureMode==='images-auto'?'auto':'guided',automaticImages:fixtureMode==='images-auto'});
   }
@@ -61,7 +69,33 @@ function fixtures() {
   window.record=async()=>store.decode(await store.read(id));
   window.OfficeConnection={
     workspace:{subject:'A'.repeat(43),isOwner:true,uiMockReferenceVersion:1,imageGenerationAvailable:!proAvailable&&(imageFixture||generatedMock),uiMockProviderVersion:proAvailable?1:0,higgsfieldImageAvailable:proAvailable,specialistWorkflowVersion:specialists?1:0,...(supervised?{agentWorkflowVersion:1}:{})},async ensure(force){if(force)fixture.reconnections++;return {...this.workspace,vaultKey:btoa('0'.repeat(32))};},
-    async api(name,data){
+    async api(name,data,projectId,resume,operationId){
+      if(visualFixture&&name==='plan')return {spec:seed.generatedSpec,questions:[],recommendations:{wireLayout:1}};
+      if(visualFixture&&name==='design-image'){
+        const mock=data.stage==='ui-mock';
+        if(data.provider!=='higgsfield'||!data.layout.includes('keyline')||!data.palette?.length||!mock&&(data.stage!=='visual-asset'||data.asset.screen!==data.screen))throw Error('Artwork contract mismatch');
+        if(!operationId||!projectId||JSON.stringify(data).includes('data:image'))throw Error('Unexpected artwork request context');
+        const log=JSON.parse(sessionStorage.getItem('visual-calls')||'[]');
+        const asset=mock?'ui-mock':data.asset.id;
+        log.push({asset,resume:Boolean(resume),operationId});
+        sessionStorage.setItem('visual-calls',JSON.stringify(log));
+        if(fixtureMode==='visual-guided'&&log.length===1)throw Object.assign(new Error('Network interrupted'),{transport:true});
+        if(fixtureMode==='visual-home'&&asset==='art-2'&&!resume)await new Promise(()=>{});
+        const canvas=document.createElement('canvas');canvas.width=128;canvas.height=96;
+        if(window.captureArtwork){
+          const source=await (await fetch('/samples/design-methods/app-f.txt')).text();
+          const urls=[...new Set([...new DOMParser().parseFromString(source,'text/html').querySelectorAll('img[data-mo-asset]')].map(img=>img.src))];
+          const image=new Image();image.src=mock?'/samples/design-methods/pro-system.webp':urls[[0,1,2,0,0,1,2][Number(asset.slice(4))]];
+          await image.decode();canvas.width=420;canvas.height=Math.round(420*image.height/image.width);canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
+        }else canvas.getContext('2d').fillRect(1,1,48,48);
+        return {stage:data.stage,assetId:asset,model:'nano_banana_pro',provider:'higgsfield',workspaceType:'private',dataUrl:canvas.toDataURL('image/png'),alt:data.asset?.alt||'첫 화면 시안'};
+      }
+      if(visualFixture&&name==='build'){
+        const {uiMockReference,...rest}=data;
+        if(data.visualAssetsVersion!==1||data.spec.visualAssets.length!==7||JSON.stringify(rest).includes('data:image'))throw Error('Build did not receive the artwork manifest');
+        if(fixtureMode==='visual-home'&&data.phase==='final'&&!OfficeUIMock.valid(uiMockReference))throw Error('First screen reference missing');
+        return {html:html('<section data-office-screen="0"><h1>동네책방</h1>'+(data.phase==='prototype'?'<p>주변 책방과 새 책을 찾아보세요.</p>':data.spec.visualAssets.map(s=>'<img data-mo-asset="'+s.id+'" alt="'+s.alt+'">').join(''))+'</section>'),acceptanceTests:[]};
+      }
       if(fixtureMode==='ui-mock'&&name==='build')fixture.referenceSent=data.phase==='final'&&OfficeUIMock.valid(data.uiMockReference);
       if(generatedMock && name==='design-image'){
         if(data.stage!=='ui-mock'||!data.screen||data.target!=='web')throw Error('Unexpected UI mock request');
@@ -133,6 +167,7 @@ function fixtures() {
       throw Error(name);
     }
   };
+  if(visualFixture)Object.assign(OfficeConnection.workspace,{visualAssetsVersion:1,uiMockProviderVersion:1,higgsfieldImageAvailable:true});
   if(!supervised)window.OfficeEngine={...OfficeEngine,verifyArtifact:async()=>({checks:[]}),checks:()=>[{ok:true,label:'검사',detail:'완료'}]};
   window.OfficeNotifications={async completed(event){const p=await record();fixture.notices.push({event,stage:p.stage,revision:p.revision});}};
 }
@@ -160,6 +195,7 @@ function fixtures() {
     const setup=async mode=>{
       const context=await browser.newContext();
       await context.addInitScript(m=>window.fixtureMode=m,mode);
+      if(process.env.ARTWORK_SCREENSHOTS&&mode==='visual-home')await context.addInitScript(()=>window.captureArtwork=true);
       const page=await context.newPage();page.setDefaultTimeout(6500);
       page.on('pageerror',e=>console.error('Browser:',e.message));
       await page.goto(url);await page.locator('.stage-edits').waitFor();
@@ -178,6 +214,73 @@ function fixtures() {
     async function waitRow(page,txt,value){
       await until(async()=>(await state(page)).stageRequests?.some(r=>r.text===txt&&r.state===value));
     }
+    for(const mode of ['visual-guided','visual-auto']){
+      const {context,page}=await setup(mode),panel=page.locator('[data-visual-panel]');
+      const calls=()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem('visual-calls')||'[]'));
+      if(mode==='visual-guided'){
+        await page.locator('[data-act=advance]').click();
+        await until(async()=>(await state(page)).errorCode==='visual_assets_waiting');
+        assert.equal((await calls()).length,0);
+        await panel.locator('[data-slot="art-0"]').click();
+        await until(async()=>(await state(page)).imageAttempts?.['visual-art-0']?.status==='interrupted');
+        await page.reload();await panel.locator('[data-slot="art-0"]').click();
+        await until(async()=>Boolean((await state(page)).visualAssetFiles?.['art-0']));
+        const attempts=await calls();assert.equal(attempts[0].operationId,attempts[1].operationId);assert.equal(attempts[1].resume,true);
+        await panel.locator('[data-act=visual-batch]').click();
+        await until(async()=>Object.keys((await state(page)).visualAssetFiles||{}).length===7);
+        await panel.locator('[data-slot="art-1"]').click();
+        await until(async()=>(await calls()).length===9);
+        await page.locator('[data-act=advance]').click();
+        await until(async()=>(await state(page)).stage===4);
+        const restored=await page.evaluate(async()=>{
+          const source=await record(),file=await OfficeProjectFiles.exportProject(source.id,store);
+          const p=await OfficeProjectFiles.importProject(file.blob,store);
+          return [Object.keys(p.visualAssetFiles).length,p.visualAssetsVersion,p.visualAssetApproval||null];
+        });
+        assert.deepEqual(restored,[7,1,null]);
+      }else{
+        await until(async()=>(await state(page)).errorCode==='visual_assets_waiting');
+        assert.equal((await calls()).length,6);
+        await page.reload();await panel.locator('[data-act=visual-batch]').click();
+        await until(async()=>(await state(page)).stage===5);
+        assert.equal((await calls()).length,7);
+      }
+      await context.close();
+    }
+    {
+      const {context,page}=await setup('visual-home');
+      await page.locator('a.company').click();
+      await page.locator('#brief').fill('책방마다 고유한 그림이 있는 독서 앱');
+      await page.locator('#visual-workflow').selectOption('higgsfield');
+      assert.match(await page.locator('.visual-workflow').innerText(),/48장/);
+      await page.locator('#brief-form button[type=submit]').click();
+      await page.waitForFunction(()=>JSON.parse(sessionStorage.getItem('visual-calls')||'[]').some(r=>r.asset==='art-2'));
+      const progress=page.locator('[data-artwork-progress]');
+      await progress.getByText('2 / 7장 저장').waitFor();
+      if(process.env.ARTWORK_SCREENSHOTS){
+        await page.setViewportSize({width:1366,height:960});
+        await page.locator('[data-workflow-history]').screenshot({path:path.join(process.env.ARTWORK_SCREENSHOTS,'rules-first-workflow-running.png')});
+      }
+      await page.reload();
+      await until(()=>page.evaluate(async()=>{const id=location.hash.split('/')[1];return window.store?.db&&id&&(await store.decode(await store.read(id))).stage===5;}));
+      await progress.getByText('7 / 7장 저장').waitFor();
+      if(process.env.ARTWORK_SCREENSHOTS)await page.locator('[data-workflow-history]').screenshot({path:path.join(process.env.ARTWORK_SCREENSHOTS,'rules-first-workflow-complete.png')});
+      const result=await page.evaluate(async()=>{
+        const p=await store.decode(await store.read(location.hash.split('/')[1]));
+        const root=new DOMParser().parseFromString(OfficeEngine.renderArtifact(p),'text/html');
+        const images=root.querySelectorAll('img[data-mo-asset]');
+        if(images.length!==7)throw Error('Missing final app artwork');
+        await Promise.all([...images].map(async img=>{const image=new Image();image.src=img.src;await image.decode();if(!image.naturalWidth)throw Error('Image did not decode');}));
+        return {calls:JSON.parse(sessionStorage.getItem('visual-calls')),stage:p.stage,error:p.error,order:p.uiMockOrder,mock:OfficeUIMock.valid(p.uiMockReference),n:Object.keys(p.visualAssetFiles).length,ready:p.visualAssetApproval.remaining};
+      });
+      assert.deepEqual([result.order,result.mock,result.n,result.ready],['rules-first',true,7,0],JSON.stringify(result));
+      assert.equal(result.calls.filter(r=>!r.resume).length,8);
+      assert.equal(result.calls.filter(r=>r.asset==='ui-mock').length,1);
+      assert.deepEqual(result.calls.filter(r=>r.asset==='art-2').map(r=>r.resume),[false,true]);
+      assert.equal(new Set(result.calls.filter(r=>r.asset==='art-2').map(r=>r.operationId)).size,1);
+      await context.close();
+    }
+    if(process.argv.includes('--visual-only')){console.log('Passed full rules-first flow from home, one mock + seven assets, bounded consent, reload recovery, individual regeneration and restored backup in real Chromium.');return;}
     const active=await setup('select'), activePage=active.page;
     const checked=page=>page.locator('.design-grid [role=radio][aria-checked=true]');
     const firstChoice=activePage.getByRole('radiogroup',{name:'디자인 후보'}).getByRole('radio').first();
@@ -330,7 +433,7 @@ function fixtures() {
     await homePage.getByLabel('시안 제작 순서').selectOption('image-first');
     assert.match(await homePrompt.inputValue(),/Choose your own composition/);
     assert.doesNotMatch(await homePrompt.inputValue(),/12-column/);
-    await homePage.locator('.design-image-options summary').click();
+    await homePage.locator('.design-image-options').filter({has:homePage.locator('#auto-ui-mock')}).locator('summary').click();
     assert.equal(await homePage.getByLabel('시안 생성 모델').inputValue(),'higgsfield');
     await homePage.locator('#auto-ui-mock').check();await homePage.locator('.mo-submit').click();
     await until(async()=>homePage.evaluate(async()=>{

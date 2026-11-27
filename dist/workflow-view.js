@@ -67,6 +67,25 @@
       stageButton(stage, en?'Open '+stages[stage][1]:stages[stage][0]+' 보기',current)+'</aside>';
   }
 
+  function artworkProgress(p,en) {
+    if(p.visualAssetsVersion!==1||p.uiMockOrder==='image-first')return '';
+    const slots=globalThis.OfficeProjectVisuals?.inventory(p);
+    const design=slots&&globalThis.OfficeEngine?.chosenDesign(p);
+    const ready=design?slots.map(slot=>globalThis.OfficeProjectVisuals.matchingFile(p,slot,design)).filter(Boolean):[];
+    const waiting=en?'Pending':'대기';
+    const cells=[];
+    function cell(title,value,done){
+      cells.push('<li'+(done?' data-ready':'')+'><b>'+escape(title)+'</b><span>'+escape(value)+'</span></li>');
+    }
+    cell(en?'Design rules':'디자인 규칙',p.stage>=3&&design?design.name:waiting,p.stage>=3&&!!design);
+    if(p.automaticUIMock||p.uiMockReference)cell(en?'First screen':'첫 화면 시안',p.uiMockReference?(en?'Saved':'저장됨'):waiting,!!p.uiMockReference);
+    cell(en?'Screen artwork':'화면별 이미지',slots?slots.length?(en?ready.length+' / '+slots.length+' saved':ready.length+' / '+slots.length+'장 저장'):(en?'None planned':'필요한 그림 없음'):(en?'Planning':'기획 대기'),!!slots&&ready.length===slots.length);
+    cell(en?'App implementation':'앱 구현',p.generatedHtml&&p.generatedHtml!==p.prototypeHtml?(en?'Built':'구현됨'):waiting,!!p.generatedHtml&&p.generatedHtml!==p.prototypeHtml);
+    cell(en?'Release checks':'출시 검수',p.stage>=5?(en?'Complete':'완료'):p.stage===4?(en?'In review':'검수 단계'):waiting,p.stage>=5);
+    const thumbs=ready.slice(-3).map(file=>'<img src="'+file.dataUrl+'" alt="'+escape(file.alt)+'" width="38" height="38">').join('');
+    return '<div class="wf-artwork" data-artwork-progress><div><h3>'+(en?'Rules-first design':'규칙 먼저 디자인')+'</h3>'+thumbs+'</div><ol>'+cells.join('')+'</ol></div>';
+  }
+
   function render(p, {lang='ko', busy='', storage}={}) {
     const en = lang==='en', li = en?1:0;
     const events = globalThis.OfficeWorkflowHistory.events(p).slice().reverse().sort((a,b)=>(b.endedAt||b.at)-(a.endedAt||a.at));
@@ -94,7 +113,7 @@
     return '<section class="wf-panel" data-workflow-history data-workflow-project="'+escape(p.id)+'" aria-label="'+(en?'Production activity':'제작 과정')+'">'+
       '<header class="wf-heading"><h2>'+(en?'Production activity':'제작 과정')+'</h2><span class="wf-state"'+
       (busy&&!p.error&&p.stage<5?' data-running':'')+' role="status">'+state+'</span>'+storageView(storage,en)+'</header>'+
-      (busy?'<p class="wf-working" aria-live="polite">'+escape(busy)+'</p>':'')+
+      (busy?'<p class="wf-working" aria-live="polite">'+escape(busy)+'</p>':'')+artworkProgress(p,en)+
       '<div class="wf-content">'+(list?'<ol class="wf-entries" tabindex="0" aria-label="'+(en?'Activity, newest first':'최신순 제작 기록')+'">'+list+'</ol>':
       '<p class="wf-empty">'+(en?'The first activity will appear when planning starts.':'기획이 시작되면 첫 작업이 여기에 표시됩니다.')+'</p>')+
       (lastOutput?snapshot(lastOutput,current,en):'')+'</div>'+pendingSkills+

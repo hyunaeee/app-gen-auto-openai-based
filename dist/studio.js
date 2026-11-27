@@ -26,6 +26,11 @@
   let automaticUIMock=false;
   let draftMockProvider='';
   let draftMockOrder='rules-first';
+  let draftVisualProvider='';
+  let draftVisualAllowance=6;
+  let draftFullDesign='';
+  const visualProviders=new Map();
+  const visuals=globalThis.OfficeProjectVisuals;
   let figmaCallback=window.OfficeFigmaAccount?.callbackResult();
   const imageWork=new Set();
   const project=()=>projects.find(p=>p.id===currentId);
@@ -43,7 +48,7 @@
   function refreshProjects(){
     if(loading)return;
     if(refreshWork){rerunRefresh=true;return refreshWork;}
-    const skip=id=>id===runId || (id===currentId && (designWrites.has(project())||document.activeElement?.matches('[data-custom], #destination, [data-figma-url]')));
+    const skip=id=>id===runId || imageWork.has(id) || (id===currentId && (designWrites.has(project())||document.activeElement?.matches('[data-custom], #destination, [data-figma-url]')));
     refreshWork=(async()=>{
       do {
         rerunRefresh=false;
@@ -122,6 +127,7 @@
     const frame=p.figmaUrl&&p.figmaReference?.url===p.figmaUrl?p.figmaReference:null;
     if(frame&&C.workspace?.designReferenceVersion===0)throw new Error(t('선택한 Figma 프레임을 사용하려면 최신 나오너 실행기로 다시 연결해 주세요.','Reconnect with the latest MO launcher to use the selected Figma frame.'));
     return {projectId:p.id,brief:p.brief,target:p.target,mode:p.mode,team:T.staff(p,p.stage).map(m=>({role:m.title,assignment:m.assignment})),
+      ...(p.visualAssetsVersion===1&&C.workspace?.visualAssetsVersion===1?{visualAssetsVersion:1}:{}),
       ...(p.uiMockReference?{uiMockReferenceKey:p.uiMockReference.digest}:{}),
       ...(p.uiMockOrder==='image-first'?{uiMockOrder:'image-first'}:{}),
       ...(p.specialistRuns?.length?{specialistAdvice:window.OfficeSpecialists.advice(p,p.stage)}:{}),
@@ -186,7 +192,7 @@
       asset:p?p.uiMockReference:draftUIMock,budget,available:C.workspace?.uiMockReferenceVersion===1,
       editable:!p || !runId&&!busy&&!imageWork.has(p.id),
       generate:p?provider=>requestMockImage(p,false,provider):null,providers:mockProviders(),
-      orderAvailable:C.workspace?.uiMockProviderVersion===1,order:p?p.uiMockOrder:draftMockOrder,rules:p?.uiMockRules,
+      orderAvailable:C.workspace?.uiMockProviderVersion===1&&(p||mode!=='auto'||!draftFullDesign),order:p?p.uiMockOrder:draftMockOrder,rules:p?.uiMockRules,
       onOrder:async value=>{if(p)await update({uiMockOrder:value});else draftMockOrder=value;},
       getPrompt:()=>{
         if(p)return window.OfficeUIMock.prompt(mockRequest(p));
@@ -197,7 +203,12 @@
       },
       onSave:async value=>{
         if(value&&!window.OfficeUIMock.valid(value))throw Error(t('시안 이미지를 열 수 없습니다.','Unable to read the reference.'));
-        if(!p){draftUIMock=value;return;}
+        if(!p){
+          draftUIMock=value;
+          const workflow=root.querySelector('.visual-workflow');
+          if(workflow)workflow.outerHTML=visuals.workflow(C.workspace,draftFullDesign,Boolean(value));
+          return;
+        }
         await update({uiMockReference:value||undefined,
           ...(p.uiMockRules?.digest!==value?.digest?{uiMockRules:undefined}:{}),...(!value?{automaticUIMock:false}:{})});
       },refresh:render
@@ -217,7 +228,7 @@
   const designPages=new Map(),designWrites=new WeakMap();
   function hasFinalDesign(p){return p.stage>3 || (p.stage===3 && p.generatedHtml && p.stageRequests?.some(row=>row.stage===3&&row.state==='applied'));}
   function designPreview(p){return hasFinalDesign(p) && p.designDraft?{...p,...p.designDraft}:p;}
-  function canChangeDesign(p){return p.stage>=3 && !runId && !busy && !window.OfficeStageEdits.pending(p);}
+  function canChangeDesign(p){return p.stage>=3 && !runId && !busy && !imageWork.has(p.id) && !window.OfficeStageEdits.pending(p);}
   async function setDesignChoice(p,fields){
     if(!canChangeDesign(p))return;
     const wasFocused=document.activeElement?.closest('.design[data-index]')?.dataset.index;
@@ -456,7 +467,9 @@
         </form>
         <small class="mo-mode-help" id="mo-mode-help">${mode==='auto'?t('첫 요청을 바탕으로 제작팀이 기획부터 출시 준비까지 진행합니다.','Your team takes your idea from planning through release preparation.'):t('기획 질문에 답하고 화면 구성과 디자인을 직접 고릅니다.','Answer planning questions and choose your layout and design.')}</small>
         <div data-ui-mock-host></div><a class="mo-figma-link" href="#connections">${t('내 Figma 계정 연결','Connect my Figma account')}</a>
-        ${mode==='auto'?window.OfficeDesignImages.home(C.workspace?.imageGenerationAvailable===true,automaticImages,automaticUIMock,C.workspace?.uiMockReferenceVersion===1,mockProviders(),homeMockProvider()):''}
+        ${mode==='auto'?visuals.workflow(C.workspace,draftFullDesign,Boolean(draftUIMock)):''}
+        ${mode!=='auto'||!draftFullDesign?visuals.home(C.workspace,draftVisualProvider,draftVisualAllowance):''}
+        ${mode==='auto'&&!draftFullDesign?window.OfficeDesignImages.home(C.workspace?.imageGenerationAvailable===true,automaticImages,automaticUIMock,C.workspace?.uiMockReferenceVersion===1,mockProviders(),homeMockProvider(),false):''}
         ${window.OfficeModelUsage.preflight(C.workspace?.modelPolicyVersion===1,draft,mode,projects)}
       </section>
       <section class="mo-shelf" aria-labelledby="mo-shelf-title">
@@ -647,6 +660,7 @@
     return C.connectionMessage?.(p.errorCode)||'';
   }
   function retryIssue(p){
+    if(p.errorCode==='visual_assets_waiting')return '<div class="issue"><b>'+t('이미지 생성 대기','Waiting for artwork')+'</b><p>'+h(p.error)+'</p>'+btn('artwork-settings',t('그림 목록 보기','View artwork list'),'quiet')+btn('retry',t('제작 계속','Continue build'),'quiet')+'</div>';
     const connection=connectionIssue(p);
     const heading=connection?t('작업실 연결을 확인해 주세요','Check your studio connection'):t('이 단계에서 멈췄어요','Review required to continue');
     const action=connection?t('다시 연결하고 이어가기','Reconnect and resume'):t('다시 시도','Retry');
@@ -722,7 +736,8 @@
       const slot=document.createElement('section');slot.dataset.uiMockHost='';editor.before(slot);mountUIMock(slot,p);
     }
     const imageStage=window.OfficeDesignImages.stageFor(step);
-    if(imageStage)editor.insertAdjacentHTML('beforebegin',window.OfficeDesignImages.panel(p,imageStage,C.workspace?.imageGenerationAvailable===true,imageWork.has(p.id),Boolean(runId)));
+    if(p.visualAssetsVersion===1&&step===3)editor.insertAdjacentHTML('beforebegin',visualPanel(p));
+    if(imageStage&&p.visualAssetsVersion!==1)editor.insertAdjacentHTML('beforebegin',window.OfficeDesignImages.panel(p,imageStage,C.workspace?.imageGenerationAvailable===true,imageWork.has(p.id),Boolean(runId)));
     window.OfficeStageEdits.mount(editor,p,step,(...args)=>submitRevision(p,...args),say);
     const failedEdit=p.stageRequests?.find(row=>row.state==='failed');
     if(failedEdit && failedEdit.stage!==step){
@@ -801,7 +816,7 @@
       else {
         const feedback=rejected?[p.revisionReview.summary,...p.revisionReview.findings]
           .map(detail=>({label:'감독 보완 요청',ok:false,detail})):[];
-        const candidate=await edits.regenerate(p,row,{api:(name,input)=>modelCall(p,name,feedback.length?{...input,checks:[...(input.checks||[]),...feedback]}:input),
+        const candidate=await edits.regenerate(p,row,{api:(name,input,target=p)=>modelCall(target.visualAssetsVersion===1?target:p,name,feedback.length?{...input,checks:[...(input.checks||[]),...feedback]}:input),
           input:apiInput,build:storeBuild,verify:verifyAndRepair,review:reviewRelease});
         update=Object.fromEntries(Object.entries(candidate).filter(([k,v])=>JSON.stringify(v)!==JSON.stringify(p[k])));
         if(supervised){p.revisionCandidate={key,id:row.id,update};delete p.revisionReview;await storage.save(p);}
@@ -817,7 +832,7 @@
       if(view==='project'&&currentId===p.id)focused=row.stage;
       say(text);return false;
     }
-    const snapshot=edits.backup(p),previous=Object.fromEntries(Object.keys(update).map(key=>[key,p[key]]));
+    const snapshot=edits.backup(p,update.visualAssetFiles),previous=Object.fromEntries(Object.keys(update).map(key=>[key,p[key]]));
     const lastBackup=p.previousArtifact,previousError=p.error;
     const supervisionBackup={agentReviews:p.agentReviews,revisionCandidate:p.revisionCandidate,revisionReview:p.revisionReview,pendingSupervision:p.pendingSupervision};
     const entry={stage:row.stage,title:'수정 요청 반영',detail:row.text,at:Date.now()};
@@ -840,17 +855,23 @@
     if(display)display.textContent=window.OfficeModelUsage.figures(draft,mode,projects);
   }
   async function modelCall(p,kind,input){
+    const original=projects.find(item=>item.id===p.id)||p;
     if(['supervise','review'].includes(kind)&&input.html&&p.uiMockOrder==='image-first'&&window.OfficeUIMock.validRules(p.uiMockRules,p.uiMockReference?.digest))
       input={...input,uiMockRules:p.uiMockRules};
     if(kind==='build'&&['final','repair'].includes(input.phase)&&p.uiMockReference){
       if(C.workspace?.uiMockReferenceVersion!==1)throw Error(t('첨부한 시안으로 제작하려면 최신 실행기로 다시 연결해 주세요.','Reconnect with the updated launcher to build from your attached reference.'));
-      const rules=p.uiMockOrder==='image-first'?await readMockRules(p):null;
+      const rules=p.uiMockOrder==='image-first'?await readMockRules(original):null;
+      if(rules&&original!==p)p.uiMockRules=rules;
       input={...input,uiMockReference:p.uiMockReference,...(rules?{uiMockRules:rules}:{})};
     }
     if(C.workspace?.agentWorkflowVersion===0)throw new Error(t('단계별 에이전트 감독을 사용하려면 최신 나오너 실행기로 다시 연결해 주세요.','Reconnect the updated MO launcher to run supervised jobs.'));
     const repair=input.html&&(input.phase==='repair'||input.checks?.some(row=>!row.ok));
     const workerId=kind==='build'?(repair?'repair':input.phase==='prototype'?'prototype':'implementation'):kind==='review'?'release':kind==='supervise'?'supervisor':'plan';
-    const original=projects.find(item=>item.id===p.id)||p;
+    if(kind==='build'&&['final','repair'].includes(input.phase)&&p.visualAssetsVersion===1){
+      await plannedArtwork(original,input.design);
+      if(!Array.isArray(input.spec?.visualAssets))input={...input,spec:{...input.spec,visualAssets:visuals.inventory(original)}};
+      if(original!==p)p.visualAssetFiles=Object.fromEntries(visuals.inventory(original).map(slot=>[slot.id,visuals.matchingFile(original,slot,input.design)]));
+    }
     const stage=workflowStages.get(original)??p.stage;
     const inspecting=kind==='specialist'&&input.inspectUIMock===true;
     const role=inspecting?t('UI 디자이너 · 시안에서 규칙 읽기','UI designer · read mockup rules'):window.OfficeSupervisor.workerName(workerId);
@@ -965,6 +986,11 @@
   }
   async function buildStageScreen(p,phase,feedback){
     const input={...apiInput(p),phase,...(feedback.length?{checks:feedback}:{})};
+    if(phase==='final'&&p.visualAssetsVersion===1){
+      if(p.uiMockOrder==='image-first'&&p.uiMockReference)await readMockRules(p);
+      await plannedArtwork(p,input.design);
+      input.spec=getSpec(p);
+    }
     // A downloaded result can survive a reload while the browser is testing it.
     // Bind the saved source to the same brief, approved design, feedback and phase.
     const fingerprint=window.OfficeSupervisor.fingerprint;
@@ -1049,6 +1075,111 @@
     return navigator.locks.request('little-office-'+p.id,{ifAvailable:true},work);
   }
   window.addEventListener('mo-mock-error',e=>{if(typeof e.detail==='string')say(e.detail);});
+  window.addEventListener('mo-image-account-connected',()=>render());
+  function visualProvider(p){
+    return visualProviders.get(p.id)||p.visualAssetApproval?.provider||(visuals.available(C.workspace,'openai')&&!visuals.available(C.workspace,'higgsfield')?'openai':'higgsfield');
+  }
+  function visualPanel(p){
+    return visuals.panel(p,design(designPreview(p)),C.workspace,Boolean(runId||imageWork.has(p.id)),visualProvider(p));
+  }
+  function artworkWaiting(ko,en){
+    return Object.assign(new Error(t(ko,en)),{code:'visual_assets_waiting'});
+  }
+  async function saveArtwork(p,slot,d,provider,manual){
+    const key=visuals.attemptKey(slot.id),previous=p.imageAttempts?.[key],resume=visuals.pending(previous);
+    const request=resume?previous.request:visuals.request(p,slot,d,provider);
+    const designKey=resume?previous.designKey:visuals.signature(slot,d,p);
+    provider=request.provider;
+    if(!resume&&!visuals.available(C.workspace,provider))throw artworkWaiting('디자인 단계에서 선택한 이미지 계정을 연결해 주세요.','Connect the selected image account in the design stage.');
+    if(!resume&&!manual&&(p.visualAssetApproval?.remaining<1||p.visualAssetApproval?.provider!==provider||previous?.status==='failed'))
+      throw artworkWaiting('디자인 단계에서 남은 그림과 사용할 모델을 확인하고 생성을 눌러 주세요.','Review the remaining artwork and model in the design stage, then choose Generate.');
+    const draft=hasFinalDesign(p)&&designKey!==visuals.signature(slot,design(p),p);
+    const collection=draft?'visualAssetDraftFiles':'visualAssetFiles';
+    const budget=visuals.budget(p,slot,visuals.inventory(p),collection);
+    const event=history.start(p,{stage:3,key,kind:'image',title:slot.subject+' · '+visuals.model(provider),detail:slot.screen});
+    const operationId=resume?previous.operationId:event.id;
+    const attempt={status:'working',request,operationId,designKey};
+    const originalAllowance=p.visualAssetApproval;
+    if(!resume&&!manual)p.visualAssetApproval={...originalAllowance,remaining:originalAllowance.remaining-1};
+    p.imageAttempts={...p.imageAttempts,[key]:attempt};
+    try{await storage.save(p);}catch(error){
+      p.visualAssetApproval=originalAllowance;p.imageAttempts[key]=previous;history.finish(event,'failed',error.message);throw error;
+    }
+    render();
+    let received=false,prior=p[collection];
+    try{
+      const asset=await withLiveAssignment(p,visuals.model(provider),slot.screen+' · '+slot.subject,()=>C.api('design-image',request,p.id,Boolean(resume),operationId));
+      const mime=/^data:(image\/(?:png|jpeg|webp));base64,/.exec(asset?.dataUrl||'');
+      if(!mime||asset.assetId!==slot.id||asset.stage!=='visual-asset'||asset.provider!==provider||asset.model!==(provider==='higgsfield'?'nano_banana_pro':'gpt-image-2')||provider==='higgsfield'&&asset.workspaceType!=='private')throw Error(t('생성 모델과 개인 작업실을 확인할 수 없습니다.','Could not verify the image model and workspace.'));
+      received=true;
+      const bytes=Uint8Array.from(atob(asset.dataUrl.slice(mime[0].length)),c=>c.charCodeAt(0));
+      const output=await window.OfficeUIMockPicker.prepare(new File([bytes],slot.id,{type:mime[1]}),budget,true);
+      const file={...output,assetId:slot.id,stage:'visual-asset',model:asset.model,provider,alt:slot.alt,screen:slot.screen,designKey,
+        ...(provider==='higgsfield'?{workspaceType:'private'}:{}),createdAt:Date.now(),operationId};
+      if(!globalThis.OfficeVisualAssets.validFile(file,slot.id))throw Error(t('생성된 그림을 열 수 없습니다.','The generated artwork could not be opened.'));
+      if(!draft&&prior?.[slot.id]&&p.previousArtifact?.visualAssetDigests?.[slot.id]===prior[slot.id].digest)
+        (p.previousArtifact.visualAssetFiles||={})[slot.id]=prior[slot.id];
+      p[collection]={...prior,[slot.id]:file};attempt.status='saved';history.finish(event,'done',slot.screen+' · '+file.alt);
+      if(manual&&!draft&&p.stage>=4){
+        p.stage=4;p.research=null;p.releaseReview=null;p.browserReview=null;
+        delete p.pendingSupervision;delete p.releaseRepair;delete p.workflowBuild;
+        p.agentReviews=Object.fromEntries(Object.entries(p.agentReviews||{}).filter(([stage])=>Number(stage)<3));
+      }
+      await storage.save(p);
+    }catch(error){
+      const interrupted=Boolean(received||error.transport);
+      p[collection]=prior;attempt.status=interrupted?'interrupted':'failed';attempt.error=error.message;
+      history.finish(event,interrupted?'waiting':'failed',error.message);
+      if(interrupted)event.resumePending=true;
+      await storage.save(p);throw error;
+    }
+    render();
+  }
+  async function plannedArtwork(p,d){
+    if(C.workspace?.visualAssetsVersion!==1)throw artworkWaiting('화면별 그림을 만들려면 최신 실행기로 다시 연결해 주세요.','Reconnect the latest launcher to create screen artwork.');
+    let slots=visuals.inventory(p);
+    // Projects planned on an older launcher have no inventory. Keep their approved screens and requirements.
+    if(!slots&&p.generatedSpec&&!Object.hasOwn(p.generatedSpec,'visualAssets')){
+      const result=await modelCall(p,'plan',{...apiInput(p),html:undefined,
+        checks:[{label:'화면별 이미지 목록',detail:'Keep every approved screen name and feature. Inventory the large design assets needed on those screens.'}]});
+      const screens=p.generatedSpec.screens,next=result.spec;
+      if(Array.isArray(screens)&&Array.isArray(next?.screens)&&screens.length===next.screens.length&&screens.every(s=>next.screens.includes(s))&&
+        globalThis.OfficeVisualAssets.validSlots(next.visualAssets,screens)){
+        p.generatedSpec={...p.generatedSpec,visualAssets:next.visualAssets};slots=next.visualAssets;
+        await storage.save(p);
+      }
+    }
+    if(!slots)throw artworkWaiting('기획 단계에서 화면별 이미지 목록을 요청해 주세요.','Request a screen artwork list in the planning stage.');
+    for(const slot of slots){
+      if(visuals.saved(p,slot,d)&&!visuals.pending(p.imageAttempts?.[visuals.attemptKey(slot.id)]))continue;
+      if(!visuals.pending(p.imageAttempts?.[visuals.attemptKey(slot.id)])&&!p.visualAssetApproval?.remaining)
+        throw artworkWaiting('디자인 단계에서 사용할 모델을 고르고 필요한 그림의 생성을 승인해 주세요.','Choose a model and approve the remaining artwork in the design stage.');
+      try{await saveArtwork(p,slot,d,p.visualAssetApproval?.provider,false);}
+      catch(error){error.code='visual_assets_waiting';throw error;}
+      if(!visuals.saved(p,slot,d))throw artworkWaiting('이전 요청을 저장했어요. 현재 디자인에 맞게 다시 생성해 주세요.','The previous request was saved. Generate an image for the current design.');
+    }
+    if(p.visualAssetApproval?.remaining>0){p.visualAssetApproval={...p.visualAssetApproval,remaining:0};await storage.save(p);}
+  }
+  async function manualArtwork(p,id){
+    const run=async lock=>{
+      if(!lock||runId||imageWork.has(p.id))return say(t('진행 중인 작업이 끝난 뒤 다시 시도해 주세요.','Try again after the current task finishes.'));
+      const d=design(designPreview(p)),slots=visuals.inventory(p)||[],provider=visualProvider(p);
+      const selected=id?slots.filter(s=>s.id===id):slots.filter(s=>!visuals.saved(p,s,d)).slice(0,visuals.limit);
+      if(!selected.length)return;
+      imageWork.add(p.id);
+      try{
+        if(p.uiMockOrder==='image-first'){
+          if(!p.uiMockReference)throw artworkWaiting('먼저 첫 화면 시안을 첨부하거나 생성해 주세요.','Attach or generate the first screen mockup first.');
+          await readMockRules(p);
+        }
+        for(const slot of selected)await saveArtwork(p,slot,d,provider,true);
+        if(p.errorCode==='visual_assets_waiting'){p.error='';delete p.errorCode;}
+        await storage.save(p);
+      }finally{imageWork.delete(p.id);render();}
+    };
+    if(navigator.locks)await navigator.locks.request('little-office-'+p.id,{ifAvailable:true},run);else await run(true);
+    if(p.mode==='auto'&&!p.paused&&!p.error&&!p.designDraft&&[3,4].includes(p.stage)&&!window.OfficeStageEdits.failed(p))await execute(p);
+  }
   async function createDesignImage(p,stage,instruction,automatic=false){
     const images=window.OfficeDesignImages,previous=p.imageAttempts?.[stage];
     if(imageWork.has(p.id)||!C.workspace?.imageGenerationAvailable)return;
@@ -1084,6 +1215,7 @@
     }finally{imageWork.delete(p.id);render();}
   }
   async function execute(p,reconnect=false){
+    if(imageWork.has(p.id))return;
     if(designWrites.has(p))await designWrites.get(p);
     if(runId){if(runId!==p.id)say('다른 프로젝트를 제작 중입니다. 완료 후 이 화면에서 이어갈 수 있습니다.');return;}
     const edits=window.OfficeStageEdits;
@@ -1124,7 +1256,7 @@
           if(!sameHandoff||rework){
             await callStageSpecialist(p);
             const imageStage=window.OfficeDesignImages.stageFor(stage);
-            if(imageStage)await createDesignImage(p,imageStage,'',true);
+            if(imageStage&&p.visualAssetsVersion!==1)await createDesignImage(p,imageStage,'',true);
             const ready=await stageWorkers[stage](p,guided,feedback);
             if(ready===false){history?.finish(stepRecord,'waiting',t('기획 확인 대기','Awaiting plan approval'),history?.artifact(p,stage));await storage.save(p);break;}
           }
@@ -1152,7 +1284,7 @@
           focused=null;busy='';render();
           if(p.mode==='auto'&&!p.paused&&p.stage<5)await new Promise(r=>setTimeout(r,50));
         }while(edits.pending(p)||(p.mode==='auto'&&!p.paused&&!edits.failed(p)&&p.stage<5));
-      }catch(e){p.error=e.message||'작업을 완료할 수 없습니다.';p.errorCode=e.code||'';history?.finish(stepRecord,'failed',p.error);addLog(p,'작업 확인 필요',p.error);try{await storage.save(p);}catch(ex){say(ex.message);}}
+      }catch(e){p.error=e.message||'작업을 완료할 수 없습니다.';p.errorCode=e.code||'';const waiting=e.code==='visual_assets_waiting';history?.finish(stepRecord,waiting?'waiting':'failed',p.error);addLog(p,waiting?'이미지 생성 대기':'작업 확인 필요',p.error);try{await storage.save(p);}catch(ex){say(ex.message);}}
       finally{workflowStages.delete(p);runId='';busy='';render();if(storage.needsMerge.size)scheduleRefresh();}
     };
     if(navigator.locks)await navigator.locks.request('little-office-'+p.id,{ifAvailable:true},work);else await work(true);
@@ -1269,6 +1401,20 @@
   });
   root.addEventListener('change',async e=>{
     if(e.target.id==='target')target=e.target.value;
+    if(e.target.id==='visual-workflow'){
+      draftFullDesign=e.target.value;
+      if(draftFullDesign)draftMockOrder='rules-first';
+      render();root.querySelector('#visual-workflow')?.focus({preventScroll:true});
+    }
+    if(e.target.id==='visual-preapproval'){
+      draftVisualProvider=e.target.value;
+      root.querySelector('#visual-allowance').disabled=!draftVisualProvider;
+    }
+    if(e.target.id==='visual-allowance')draftVisualAllowance=Number(e.target.value)===visuals.planLimit?visuals.planLimit:visuals.limit;
+    if(e.target.hasAttribute('data-visual-provider')&&project()){
+      visualProviders.set(project().id,e.target.value);
+      e.target.closest('[data-visual-panel]').outerHTML=visualPanel(project());
+    }
     if(e.target.id==='auto-design-images')automaticImages=e.target.checked;
     if(e.target.id==='auto-ui-mock'){
       automaticUIMock=e.target.checked;
@@ -1324,20 +1470,28 @@
     if(root.querySelector('[data-ui-mock-host] [aria-busy="true"]')){say(t('시안이 준비되면 제작을 시작해 주세요.','Start once the reference is ready.'));return;}
     const brief=draft.trim();if(!brief){document.getElementById('brief').focus();return;}
     const p=Object.assign(E.createProject(brief,mode,targetForBrief(brief,target)),draftColors);
+    const full=mode==='auto'?draftFullDesign:'';
+    const assetProvider=full||draftVisualProvider;
+    p.visualAssetsVersion=1;
+    p.uiMockOrder=full?'rules-first':draftMockOrder;
+    if(assetProvider){
+      if(!visuals.available(C.workspace,assetProvider)){say(t('선택한 이미지 계정을 다시 연결해 주세요.','Reconnect your selected image account.'));return;}
+      p.visualAssetApproval={provider:assetProvider,remaining:full?visuals.planLimit:draftVisualAllowance};
+    }
     if(draftMockOrder==='image-first'){
       if(C.workspace?.uiMockProviderVersion!==1){say(t('시안 규칙을 읽으려면 최신 실행기로 다시 연결하세요.','Reconnect the latest launcher to read mockup rules.'));return;}
       if(mode==='auto'&&!draftUIMock&&!automaticUIMock){say(t('첫 화면 시안을 첨부하거나 이미지 생성 설정에서 UI 시안 자동 생성을 켜 주세요.','Attach a first-screen mockup or enable automatic mockup generation.'));return;}
       p.uiMockOrder=draftMockOrder;
     }
     if(draftUIMock)p.uiMockReference=draftUIMock;
-    p.automaticUIMock=Boolean(!draftUIMock&&automaticUIMock&&mode==='auto');
+    p.automaticUIMock=Boolean(!draftUIMock&&(full||automaticUIMock)&&mode==='auto');
     if(p.automaticUIMock){
-      p.uiMockProvider=homeMockProvider();
+      p.uiMockProvider=full||homeMockProvider();
       if(!mockProviders()[p.uiMockProvider]||C.workspace?.uiMockReferenceVersion!==1){say(t('선택한 시안 모델을 연결하거나 자동 생성을 꺼 주세요.','Connect the selected model or turn off automatic mockups.'));return;}
     }
     p.automaticImages=automaticImages&&mode==='auto'&&C.workspace?.imageGenerationAvailable===true;
     p.log=[];p.answers||={};p.planned=false;p.updated=Date.now();addLog(p,'프로젝트 접수',mode==='auto'?'최초 요청을 기준으로 팀에 결정을 위임했습니다.':'단계별 선택과 승인을 시작합니다.');
-    try{await storage.save(p);projects=projects.filter(item=>item.id!==p.id);projects.push(p);draft='';draftColors=null;draftUIMock=null;automaticImages=false;automaticUIMock=false;draftMockProvider='';draftMockOrder='rules-first';await openProject(p);}catch(err){say(err.message);}
+    try{await storage.save(p);projects=projects.filter(item=>item.id!==p.id);projects.push(p);draft='';draftColors=null;draftUIMock=null;automaticImages=false;automaticUIMock=false;draftMockProvider='';draftMockOrder='rules-first';draftVisualProvider='';draftVisualAllowance=visuals.limit;draftFullDesign='';await openProject(p);}catch(err){say(err.message);}
   });
   root.addEventListener('click',async e=>{
     const disclosure=root.querySelector('.studio-account[open]');
@@ -1400,6 +1554,8 @@
         return;
       }
       if(a==='delete-project')return await deleteProjects(projects.filter(p=>p.id===b.dataset.id));
+      if(a==='artwork-settings'&&p){focused=3;render();root.querySelector('[data-visual-panel]')?.scrollIntoView({block:'center'});return;}
+      if(['visual-batch','visual-generate'].includes(a)&&p)return await manualArtwork(p,b.dataset.slot);
       if(a==='generate-image'&&p&&!runId){
         const instruction=root.querySelector('[data-image-instruction]')?.value||'';
         const start=async lock=>{if(!lock)return say(t('다른 탭에서 작업 중입니다.','This project is busy in another tab.'));return createDesignImage(p,b.dataset.stage,instruction);};
@@ -1532,6 +1688,8 @@
       if(view==='project')updateDesignEvidence(project());
       const supervisor=root.querySelector('.work-supervision'),submission=root.querySelector('.store-submission');
       const imagePanel=root.querySelector('.project-image-panel');
+      const visualPanelNode=root.querySelector('[data-visual-panel]');
+      if(view==='project'&&visualPanelNode)visualPanelNode.outerHTML=visualPanel(project());
       if(view==='project'&&imagePanel){
         const p=project(),stage=imagePanel.querySelector('[data-act="generate-image"]').dataset.stage;
         const typed=imagePanel.querySelector('input').value;

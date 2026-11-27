@@ -19,6 +19,13 @@ test('owner enrollment, gate, signed challenge, origin-bound credentials and pri
   let current=alice, requests=0,images=0;
   const options={folder,read:async()=>validateAccount(current),login:async()=>({loginUrl:'https://auth.openai.com/'}),runJob:async(kind,payload,{ownerCheck})=>{ownerCheck(validateAccount(current));requests++;return {available:true,kind};}};
   options.hasImageKey=()=>true;
+  let imageLogins=0,finishImageLogin;
+  const authorizeUrl='https://higgsfield.ai/oauth/authorize?code_challenge=public-test';
+  options.hasPersonalHiggsfield=async()=>false;
+  options.signInHiggsfield=async(_folder,show)=>{
+    imageLogins++;show(authorizeUrl);
+    await new Promise(resolve=>{finishImageLogin=resolve;});
+  };
   options.renderImage=async()=>{images++;return {model:'gpt-image-2'};};
   // Reserve an ephemeral server port without exposing anything on the LAN.
   const {createServer}=await import('node:net');const probe=createServer();probe.listen(0,'127.0.0.1');await once(probe,'listening');options.port=probe.address().port;await new Promise(done=>probe.close(done));
@@ -49,6 +56,9 @@ test('owner enrollment, gate, signed challenge, origin-bound credentials and pri
   assert.equal(auth.screenComponentVersion,1);
   assert.equal(auth.stageSkillsVersion,1);
   assert.equal(auth.uiMockReferenceVersion,1);
+  assert.equal(auth.personalImageLoginVersion,1);
+  assert.equal(auth.visualAssetsVersion,1);
+  assert.equal((await post('/api/personal-image-login',{action:'start'})).status,401);
   assert.equal((await post('/api/specialist',{})).status,401);
   assert.equal(auth.imageGenerationAvailable,true);
   assert.equal((await post('/api/design-image',{})).status,401);
@@ -61,6 +71,18 @@ test('owner enrollment, gate, signed challenge, origin-bound credentials and pri
   assert.equal(Buffer.from(auth.vaultKey,'base64url').length,32);await enroll(folder,alice);
   const other=await (await post('/connect',{nonce:randomBytes(32).toString('base64url')})).json();assert.equal(other.vaultKey,auth.vaultKey);assert.notEqual(other.token,auth.token);
   const authorization={Authorization:'Bearer '+auth.token};assert.equal((await post('/api/plan',{}, {...authorization,Origin:hosted})).status,401);
+  const imageLogin=(action,headers=authorization)=>post('/api/personal-image-login',{action},headers);
+  assert.equal((await imageLogin('start',{...authorization,Origin:hosted})).status,401);
+  assert.equal((await imageLogin('invalid')).status,400);
+  assert.equal((await imageLogin('status')).status,409);
+  assert.equal((await (await imageLogin('start')).json()).state,'pending');
+  assert.deepEqual(await (await imageLogin('start')).json(),{state:'pending',authorizeUrl});
+  assert.deepEqual(await (await imageLogin('status')).json(),{state:'pending',authorizeUrl});
+  assert.equal(imageLogins,1);
+  current=bob;
+  assert.equal((await imageLogin('status')).status,403);
+  current=alice;finishImageLogin();
+  assert.deepEqual(await (await imageLogin('status')).json(),{state:'connected'});
   assert.equal((await post('/api/design-image',{}, {...authorization,Origin:hosted})).status,401);
   assert.equal((await post('/api/profile/name',{nickname:'동네책방'})).status,401);
   assert.equal((await post('/api/profile/name',{nickname:'동네책방'}, {...authorization,Origin:hosted})).status,401);

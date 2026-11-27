@@ -28,12 +28,25 @@ async function readBody(req,limit=maxBody) {
 }
 function checkNonce(value){return typeof value==='string'&&/^[A-Za-z0-9_-]{43}$/.test(value)&&Buffer.from(value,'base64url').toString('base64url')===value;}
 
-export function createBridge({folder=root,read=readAccount,login=startLogin,runJob=job,renderImage=designImage,hasImageKey=imageGenerationAvailable,hasPersonalHiggsfield=higgsfieldImageAvailable,origins,port=4317}={}) {
+export function createBridge({folder=root,read=readAccount,login=startLogin,runJob=job,renderImage=designImage,hasImageKey=imageGenerationAvailable,hasPersonalHiggsfield=higgsfieldImageAvailable,signInHiggsfield=loginPersonalHiggsfield,origins,port=4317}={}) {
   const tokens=new Map();
   const operations=new Map();
   const validOperation=id=>typeof id==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id);
   let running=0;
   let accountRead;
+  let personalLogin;
+  function loginProgress(action,origin,installationId){
+    if(action!=='start'&&action!=='status')throw new StudioError(400,'invalid_login_action','로그인 동작을 확인해 주세요.');
+    const same=personalLogin?.origin===origin&&personalLogin?.installationId===installationId;
+    if(action==='start'&&personalLogin?.state!=='pending'){
+      const attempt={origin,installationId,state:'pending'};personalLogin=attempt;
+      Promise.resolve().then(()=>signInHiggsfield(folder,url=>{attempt.url=url;})).then(
+        ()=>{attempt.state='connected';},error=>{attempt.state='failed';attempt.error=error;}
+      ).finally(()=>{delete attempt.url;});
+    }else if(!same)throw new StudioError(409,'login_unavailable','이 작업실에서 개인 계정 연결을 다시 시작하세요.');
+    if(personalLogin.state==='failed')throw personalLogin.error;
+    return {state:personalLogin.state,...(personalLogin.url?{authorizeUrl:personalLogin.url}:{})};
+  }
   function checkAccount(owner){
     accountRead??=Promise.resolve().then(read).finally(()=>{accountRead=null;});
     return accountRead.then(account=>{owner.assertAccount(account);return account;});
@@ -67,7 +80,7 @@ export function createBridge({folder=root,read=readAccount,login=startLogin,runJ
       if(req.method==='GET'&&req.url==='/health')return status(res,200,{ok:true,vault:1});
       if(req.method!=='POST')throw new StudioError(405,'post_required','POST 요청이 필요합니다.');
       const vaultAction=/^\/api\/vault\/(list|get|put|usage)$/.exec(req.url)?.[1];
-      if(!vaultAction&&!['/connect','/api/plan','/api/build','/api/review','/api/supervise','/api/specialist','/api/design-image','/api/job-status','/api/profile/name'].includes(req.url))throw new StudioError(404,'not_found','경로를 찾을 수 없습니다.');
+      if(!vaultAction&&!['/connect','/api/plan','/api/build','/api/review','/api/supervise','/api/specialist','/api/design-image','/api/job-status','/api/profile/name','/api/personal-image-login'].includes(req.url))throw new StudioError(404,'not_found','경로를 찾을 수 없습니다.');
       const now=Date.now();
       for(const [key,item] of tokens)if(item.expires<=now)tokens.delete(key);
       const owner=await getOwner(folder);
@@ -85,11 +98,16 @@ export function createBridge({folder=root,read=readAccount,login=startLogin,runJ
         tokens.set(token,{origin,installationId:owner.installationId,expires:now+ttl});
         return status(res,200,{
           assertion:owner.assertion(origin,body.nonce),publicKey:owner.publicPem,installationId:owner.installationId,
-          token,vaultKey:owner.vaultKey,resumableJobs:true,modelPolicyVersion:1,agentWorkflowVersion:1,specialistWorkflowVersion:1,designReferenceVersion:1,screenComponentVersion:1,stageSkillsVersion:1,uiMockReferenceVersion:1,uiMockProviderVersion:1,imageGenerationAvailable:hasImageKey(),higgsfieldImageAvailable:await hasPersonalHiggsfield(folder),profile:{email:account.email.trim(),nickname:await readNickname(folder,owner)}
+          personalImageLoginVersion:1,
+          token,vaultKey:owner.vaultKey,resumableJobs:true,modelPolicyVersion:1,agentWorkflowVersion:1,specialistWorkflowVersion:1,designReferenceVersion:1,screenComponentVersion:1,stageSkillsVersion:1,uiMockReferenceVersion:1,uiMockProviderVersion:1,visualAssetsVersion:1,imageGenerationAvailable:hasImageKey(),higgsfieldImageAvailable:await hasPersonalHiggsfield(folder),profile:{email:account.email.trim(),nickname:await readNickname(folder,owner)}
         });
       }
       const credential=req.headers.authorization?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1];
       if(!credential||tokens.get(credential)?.origin!==origin||tokens.get(credential)?.installationId!==owner.installationId)throw new StudioError(401,'session_expired','실행기 연결이 만료되었습니다. 다시 연결하세요.');
+      if(req.url==='/api/personal-image-login'){
+        const body=await readBody(req,256);await checkAccount(owner);
+        return status(res,200,loginProgress(body.action,origin,owner.installationId));
+      }
       if(req.url==='/api/profile/name'){
         const body=await readBody(req,2048),account=await checkAccount(owner);
         const nickname=await saveNickname(folder,owner,body.nickname);
@@ -158,9 +176,9 @@ export function serveBridge(options={}){
 }
 async function main(){
   const args=process.argv.slice(2);
-  if(args.length===1&&args[0]==='--higgsfield-login'){
+  if(args.length<=2&&args[0]==='--higgsfield-login'){
     const owner=await getOwner(root);owner.assertAccount(await authenticatedAccount());
-    await loginPersonalHiggsfield(root);console.log('Higgsfield 개인 워크스페이스에 연결했습니다.');return;
+    await loginPersonalHiggsfield(root,undefined,args[1]);console.log('Higgsfield 개인 워크스페이스에 연결했습니다.');return;
   }
   if(args.length===1&&args[0]==='--init'){
     await enroll(root,await authenticatedAccount());console.log(JSON.stringify({ok:true,enrolled:true,publicKey:'config/owner-public.pem'}));return;

@@ -2,23 +2,25 @@
   'use strict';
   const settings=globalThis.OfficeUIMock, t=(ko,en)=>globalThis.OfficeLocale?.t?.(ko,en)||ko;
   const invalid=()=>new Error(t('열 수 있는 PNG 또는 JPEG 파일을 골라 주세요.','Choose a readable PNG or JPEG file.'));
-  async function prepare(file,budget=settings.maxBytes) {
-    if(!file||!['image/jpeg','image/png'].includes(file.type)||file.size>16*1024*1024)throw invalid();
-    const size=settings.dimensions(new Uint8Array(await file.arrayBuffer()),file.type);
+  async function prepare(file,budget=settings.maxBytes,artwork=false) {
+    if(!file||!['image/jpeg','image/png',...(artwork?['image/webp']:[])].includes(file.type)||file.size>16*1024*1024)throw invalid();
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    const size=file.type==='image/webp'?globalThis.OfficeVisualAssets.webpDimensions(bytes):settings.dimensions(bytes,file.type);
     if(!size||size.some(v=>v<1)||size[0]*size[1]>40e6)throw invalid();
     const image=await createImageBitmap(file).catch(()=>{throw invalid();});
     try {
       const canvas=document.createElement('canvas');
-      const ctx=canvas.getContext('2d',{alpha:false});
+      const ctx=canvas.getContext('2d',{alpha:artwork});
       const limit=Math.min(budget,settings.maxBytes);
       let ratio=Math.min(1,settings.maxSide/Math.max(image.width,image.height));
       for(let i=0;i<8;i++){
         canvas.width=Math.max(1,Math.round(image.width*ratio));
         canvas.height=Math.max(1,Math.round(image.height*ratio));
-        ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
+        if(!artwork){ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);}
+        ctx.drawImage(image,0,0,canvas.width,canvas.height);
         let dataUrl=file.type==='image/png'?canvas.toDataURL('image/png'):'';
         const fits=url=>url && (url.length-url.indexOf(',')-1)*3/4<=limit;
-        if(!fits(dataUrl))dataUrl=canvas.toDataURL('image/jpeg',.87);
+        if(!fits(dataUrl))dataUrl=canvas.toDataURL(artwork&&file.type!=='image/jpeg'?'image/webp':'image/jpeg',.87);
         if(fits(dataUrl)){
           const digest=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(dataUrl)))].map(n=>n.toString(16).padStart(2,'0')).join('');
           return {dataUrl,width:canvas.width,height:canvas.height,digest};
@@ -98,7 +100,13 @@
     if(attached&&settings.validRules(rules,asset.digest))details.append(rulesView(rules));
     if(!providers?.higgsfield){
       const setup=document.createElement('p');
-      setup.textContent=t('PC에 Higgsfield CLI를 설치하세요. 실행기 폴더의 SETUP.txt 안내에 따라 --higgsfield-login 옵션으로 개인 워크스페이스에 로그인한 뒤 작업실을 다시 여세요.','Install the Higgsfield CLI, then follow SETUP.txt in your launcher folder to sign in with --higgsfield-login to your personal workspace. Reconnect your studio afterwards.')+' ';
+      if(globalThis.OfficeConnection?.workspace?.personalImageLoginVersion===1){
+        const connect=document.createElement('button');connect.type='button';connect.className='quiet';connect.dataset.personalImageConnect='';
+        connect.textContent=t('Higgsfield 개인 계정 연결','Connect personal Higgsfield');details.append(connect);
+      }
+      setup.textContent=(globalThis.OfficeConnection?.workspace?.personalImageLoginVersion===1
+        ?t('이 컴퓨터에 Higgsfield CLI를 설치한 뒤 위 버튼을 누르세요. 열린 공식 창에서 로그인하면 개인 워크스페이스가 연결됩니다.','Install the Higgsfield CLI on this computer, then use the button above and sign in to connect your personal workspace.')
+        :t('PC에 Higgsfield CLI를 설치하세요. 실행기 폴더의 SETUP.txt 안내에 따라 --higgsfield-login 옵션으로 개인 워크스페이스에 로그인한 뒤 작업실을 다시 여세요.','Install the Higgsfield CLI, then follow SETUP.txt in your launcher folder to sign in with --higgsfield-login to your personal workspace. Reconnect your studio afterwards.'))+' ';
       const instructions=document.createElement('a');instructions.href='https://github.com/higgsfield-ai/cli#quickstart';instructions.target='_blank';instructions.rel='noopener noreferrer';
       instructions.textContent=t('Windows·Mac 설치 안내','Windows and Mac setup')+' ↗';setup.append(instructions);details.append(setup);
     }

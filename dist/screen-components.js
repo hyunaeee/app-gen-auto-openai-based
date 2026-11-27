@@ -157,7 +157,8 @@
       const dateTile=time&&(time.childElementCount>0||time.matches('.date-badge,.date-tag,[data-mo-slot="visual"] time'));
       const [type,value]=artData(host,kind);
       host.dataset.moRendered=kind;
-      if(styleOnly||authoredMedia||textCover||dateTile||(kind==='metric-card'&&type!=='meter')||(!slot&&!firstText(host,selectorTitle)&&kind!=='event-card'&&type!=='meter')){
+      const modelArt=host.closest('[data-mo-generated-art="1"]')&&!['date','meter'].includes(type);
+      if(modelArt||styleOnly||authoredMedia||textCover||dateTile||(kind==='metric-card'&&type!=='meter')||(!slot&&!firstText(host,selectorTitle)&&kind!=='event-card'&&type!=='meter')){
         removeVisual(host);return;
       }
       if(slot?.childElementCount&&!slot.querySelector('[data-mo-component-art]')){removeVisual(host);return;}

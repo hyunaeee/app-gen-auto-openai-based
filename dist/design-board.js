@@ -78,6 +78,9 @@
   }
 
   function readScreenDocument(raw, includeRoutes=false, project) {
+    if(project?.visualAssetsVersion===1&&raw===project.generatedHtml?.trim()&&
+      (project.stage>=4||project.stage===3&&project.generatedHtml!==project.prototypeHtml))
+      raw=globalThis.OfficeVisualAssets?.decorate(raw,project.generatedSpec?.visualAssets,project.visualAssetFiles)??raw;
     // Template contents stay inert throughout extraction, including their images and custom elements.
     const template = document.createElement('template');
     template.innerHTML = raw;

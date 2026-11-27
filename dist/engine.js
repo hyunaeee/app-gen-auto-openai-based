@@ -63,6 +63,7 @@
       audience: text(answers.audience) || text(generated.audience) || kind.audience[0],
       features: [...new Set([selected, ...(features.length ? features : kind.features)].filter(Boolean))],
       screens: screens.length ? screens : kind.screens.slice(),
+      ...(Array.isArray(generated.visualAssets)?{visualAssets:generated.visualAssets}:{}),
       ...(detailed?{featureDetails:generated.featureDetails,dataSources:Array.isArray(generated.dataSources)?generated.dataSources:[]}:{}),
       ...(userFlow.length >= 2 && userFlow.every(step => screens.includes(step.screen) && step.action) ? {userFlow} : {}),
       description: text(generated.description, 1200) || text(project.brief, 1200) };
@@ -358,6 +359,8 @@
     const html=typeof project?.generatedHtml==='string'?project.generatedHtml:applyProjectKit(project,localHtml(project));
     const mapped=globalThis.OfficeMaps?.prepare(html,project)??html;
     const prototype=project.stage<3||project.stage===3&&project.generatedHtml&&project.generatedHtml===project.prototypeHtml;
+    if(project.visualAssetsVersion===1&&!prototype)
+      return globalThis.OfficeVisualAssets?.decorate(mapped,project.generatedSpec?.visualAssets,project.visualAssetFiles)??mapped;
     const asset=project.designImages?.[prototype?'wireframe':'design'];
     if(asset?.screen&&project.generatedSpec?.screens?.length&&asset.screen!==project.generatedSpec.screens[0])return mapped;
     return globalThis.OfficeDesignImages?.decorate(mapped,asset)??mapped;
@@ -443,6 +446,16 @@
       check('입력과 탐색 회귀', !anchorsMissing && (!inputs.length || labels.length > 0 || /aria-label(?:ledby)?=/i.test(markup)), '문서 내 이동 대상과 입력 레이블 선언을 점검했습니다. 동적으로 생성하는 항목은 실행 확인이 필요합니다.')
     ];
     if(security)entries.push(...security.risks(markup,code));
+    if(project.visualAssetsVersion===1&&project.stage>=3&&!(project.stage===3&&project.generatedHtml===project.prototypeHtml)){
+      const assets=globalThis.OfficeVisualAssets,slots=project.generatedSpec?.visualAssets,screens=project.generatedSpec?.screens;
+      if(!assets?.validSlots(slots,screens))entries.push(check('화면별 이미지 기획',false,'기획 단계에서 화면별 이미지 목록을 확인하세요.','block'));
+      else{
+        const audit=assets.audit(project.generatedHtml||'',slots,project.visualAssetFiles,screens);
+        const issues=[[audit.missingFiles,'이미지 파일 없음'],[audit.missingSlots,'HTML 위치 없음'],[audit.wrongScreen,'기획한 화면에 없음'],[audit.unplanned,'기획 밖의 이미지']];
+        const details=issues.filter(([ids])=>ids.length).map(([ids,reason])=>reason+' · '+ids.join(', '));
+        entries.push(check('화면별 이미지 연결',!details.length,details.join(' / ')||'기획한 이미지 '+slots.length+'개의 파일과 화면 위치를 확인했습니다.','block'));
+      }
+    }
     if (project.designKit) {
       const installed=markup.match(/<style\b[^>]*\bdata-mo-kit=["']([\w-]+)["']/i)?.[1];
       const kit=globalThis.OfficeDesignLibrary.get(installed);
@@ -478,7 +491,7 @@
   }
 
   // Runs only inside the temporary sandbox, with a fresh, opaque origin.
-  function browserProbe(ticket, local, cases, layout, layoutOnly, inspectMap, componentLabels, referenceGrid) {
+  function browserProbe(ticket, local, cases, layout, layoutOnly, inspectMap, componentLabels, referenceGrid, checkAssets) {
     if(inspectMap)document.documentElement.setAttribute('data-mo-map-probe','');
     const faults = [];
     addEventListener('error', e => { if (e.message) faults.push(String(e.message).slice(0,160)); });
@@ -487,6 +500,32 @@
     const shown = el => el && el.getClientRects().length > 0 && (typeof el.checkVisibility === 'function' ? el.checkVisibility({visibilityProperty:true,opacityProperty:true}) : getComputedStyle(el).visibility !== 'hidden');
     const seenComponents=new Set();
     const measuredLabels=new Set(),measuredGlyphs=new Set(),lowContrast=new Set(),smallGlyphs=new Set();
+    const badArtwork=new Set();
+    function observeArtwork(){
+      if(!checkAssets)return;
+      for(const el of document.body.querySelectorAll('*')){
+        if(!shown(el)||el.closest('[data-mo-map],svg svg')||el.matches('script,style'))continue;
+        if(el.matches('img[data-mo-asset]')){
+          if(!el.complete||!el.naturalWidth||!el.alt.trim()||el.currentSrc!==el.getAttribute('src'))badArtwork.add(el.dataset.moAsset+' · 파일 또는 대체 텍스트 확인');
+          const box=el.getBoundingClientRect();
+          if(el.dataset.moAssetKind==='icon'&&getComputedStyle(el).objectFit==='fill'&&Math.abs(box.width/box.height-1)>.18)
+            badArtwork.add(el.dataset.moAsset+' · 아이콘 비율 확인');
+          continue;
+        }
+        const {width,height}=el.getBoundingClientRect();
+        if(Math.min(width,height)<47.5)continue;
+        const style=getComputedStyle(el);
+        const chart=el.closest('[data-mo-data-chart],[data-mo-interactive-canvas]')||el.matches('meter,progress');
+        if(chart)continue;
+        const label=(el.getAttribute('aria-label')||el.id||el.localName).slice(0,55);
+        const artRole=el.matches('[role="img"],.book-cover,.cover-art,.poster-art,[data-cover],[data-mo-slot="visual"]');
+        const describesArt=/(?:^|[-_\s])(?:artwork|illustration|avatar|pictogram|thumbnail|poster|icon|mascot)(?:$|[-_\s])/i.test(el.getAttribute('class')||'');
+        const graphical=el.getAttribute('aria-hidden')==='true'&&(el.children.length>1||style.clipPath!=='none'||(style.backgroundImage.match(/gradient\(/g)||[]).length>1);
+        const cssArt=style.backgroundImage.includes('url(')||(artRole||describesArt||graphical)&&!el.querySelector('img[data-mo-asset],img[data-mo-user-media]');
+        const emoji=el.childElementCount===0&&parseFloat(style.fontSize)>=46&&/^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\uFE0F|\u200D|\s)+$/u.test(el.textContent);
+        if(el.matches('svg,canvas')||cssArt||emoji||el.matches('img:not([data-mo-user-media])'))badArtwork.add(label);
+      }
+    }
     // Restrict contrast measurements to solid, opaque, sRGB surfaces. An image,
     // gradient or transparency cannot be evaluated correctly from one CSS color.
     function solidColor(value){
@@ -533,6 +572,7 @@
     }
     function observeComponents(){
       observeArtDirection();
+      observeArtwork();
       if(!componentLabels||layoutOnly)return;
       for(const el of document.querySelectorAll('[data-mo-rendered]')){
         const kind=el.dataset.moRendered;
@@ -735,6 +775,7 @@
         }
         if(measuredLabels.size)result('버튼·라벨 글자 대비',!lowContrast.size,'단색 배경의 텍스트 '+measuredLabels.size+'개 실측 · '+(lowContrast.size?[...lowContrast].slice(0,3).join(', '):'글자 크기별 대비 기준 충족'),'block');
         if(measuredGlyphs.size)result('탐색 아이콘 크기',!smallGlyphs.size,'탐색 아이콘 '+measuredGlyphs.size+'개 실측 · '+(smallGlyphs.size?[...smallGlyphs].slice(0,3).join(', '):'모두 18px 이상'),'note');
+        if(checkAssets)result('실제 이미지 표시',!badArtwork.size,badArtwork.size?'모델 이미지 연결을 확인하세요 · '+[...badArtwork].slice(0,6).join(', '):'검수 중 표시한 화면에서 모델 이미지와 큰 시각 요소를 대조했습니다.','block');
         await verifyMap();
       } catch(e) { faults.push(String(e.message || e).slice(0,160)); }
       result('초기 실행 오류',faults.length === 0, faults.length ? faults.join(' · ').slice(0,340) : '초기 실행에서 JavaScript 예외와 처리되지 않은 비동기 오류가 관찰되지 않았습니다.', 'block');
@@ -762,7 +803,8 @@
       };
       const timer = setTimeout(() => finish([{...check('브라우저 검수 환경',false,'검사 프레임에서 제한 시간 안에 결과를 받지 못했습니다. 스튜디오 탭을 표시한 뒤 현재 소스로 다시 검수해 주세요.', 'block'),environment:true}]),6500 + plan.cases.reduce((n,t)=>n+t.steps.length*550,0));
       window.addEventListener('message',receive);
-      const args=[ticket,typeof project.generatedHtml!=='string',layoutOnly&&!mapInstalled?[]:plan.cases,project.composition?.layout||null,layoutOnly,mapInstalled,componentLabels,referenceGrid];
+      const checkAssets=project.visualAssetsVersion===1&&project.stage>=3&&!(project.stage===3&&project.generatedHtml===project.prototypeHtml);
+      const args=[ticket,typeof project.generatedHtml!=='string',layoutOnly&&!mapInstalled?[]:plan.cases,project.composition?.layout||null,layoutOnly,mapInstalled,componentLabels,referenceGrid,checkAssets];
       const probe = '<script>(' + browserProbe.toString() + ')(...' + encodeData(args) + ');<\/script>';
       frame.srcdoc = displayed.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/i, policy => policy + probe);
       document.body.append(host);
