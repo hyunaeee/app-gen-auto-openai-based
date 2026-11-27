@@ -43,11 +43,20 @@ test('UI reference generation follows the project viewport and keeps screenshot 
       assert.equal(request.quality,'medium');
       assert.match(request.prompt,/edge-to-edge screenshot/);
       assert.match(request.prompt,/omit unknown factual details/);
+      assert.match(request.prompt,target==='web'?/12-column grid with 32px outer margins and 24px gutters/:/4-column grid with 16px outer margins and 16px gutters/);
+      assert.match(request.prompt,/4px baseline and 8px spacing/);
+      assert.match(request.prompt,new RegExp('at least '+(target==='android'?48:44)+'px'));
       return Response.json(result);
     }});
     assert.equal(image.stage,'ui-mock');
   }
   await assert.rejects(designImage({...input,stage:'ui-mock',target:'unknown'},{apiKey:'unit-test-key',fetchImpl:()=>assert.fail('unexpected provider call')}),{code:'invalid_image_input'});
+  await designImage({...input,stage:'ui-mock',target:'ios',order:'image-first',layout:'grid, gap=12'},{apiKey:'unit-test-key',async fetchImpl(url,options){
+    const prompt=JSON.parse(options.body).prompt;
+    assert.match(prompt,/Choose your own composition/);
+    assert.doesNotMatch(prompt,/4-column|12-column|gap=12|#fafafa|8px spacing/);
+    assert.match(prompt,/새 소식/);return Response.json(result);
+  }});
   await designImage(input,{apiKey:'unit-test-key',async fetchImpl(url,options){
     assert.match(JSON.parse(options.body).prompt,/Do not draw a screenshot/);
     return Response.json(result);

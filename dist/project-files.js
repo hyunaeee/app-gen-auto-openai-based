@@ -8,7 +8,7 @@
   const fields=new Set(('name brief target mode stage createdAt planned generatedSpec generatedQuestions recommendations answers '+
     'wireLayout designIndex designBatch designKit keyColor colorPalette colorMode fontId designDraft composition '+
     'generatedHtml prototypeHtml previousArtifact acceptanceTests prototypeAcceptanceTests browserReview poChecks research releaseReview '+
-    'stageRequests agentReviews specialistRuns log workflowHistory figmaUrl figmaReference destination modelUsage designImages imageAttempts automaticUIMock automaticImages uiMockReference error errorCode').split(' '));
+    'stageRequests agentReviews specialistRuns log workflowHistory figmaUrl figmaReference destination modelUsage designImages imageAttempts automaticUIMock uiMockProvider uiMockOrder uiMockRules automaticImages uiMockReference error errorCode').split(' '));
   const lists=['generatedQuestions','acceptanceTests','prototypeAcceptanceTests','poChecks','stageRequests','specialistRuns','log','workflowHistory','modelUsage'];
   const dictionaries=['generatedSpec','recommendations','answers','designDraft','composition','browserReview','research','releaseReview','agentReviews','previousArtifact','designImages','imageAttempts','figmaReference'];
   const stringFields=['name','generatedHtml','prototypeHtml','figmaUrl','destination','colorPalette','colorMode','fontId','error','errorCode'];
@@ -29,6 +29,9 @@
     }
     if([p.log,p.modelUsage,p.specialistRuns].some(rows=>rows?.some(row=>!isObject(row))))throw invalid();
     if(p.uiMockReference!=null && !globalThis.OfficeUIMock?.valid(p.uiMockReference))throw invalid();
+    if(p.uiMockProvider!=null&&!['higgsfield','openai'].includes(p.uiMockProvider))throw invalid();
+    if(p.uiMockOrder!=null&&!['rules-first','image-first'].includes(p.uiMockOrder))throw invalid();
+    if(p.uiMockRules!=null&&!globalThis.OfficeUIMock?.validRules(p.uiMockRules,p.uiMockReference?.digest))throw invalid();
     if(p.workflowHistory?.some(row=>!isObject(row)||typeof row.id!=='string'||typeof row.key!=='string'||
       !Number.isInteger(row.stage)||row.stage<0||row.stage>4||!Number.isFinite(row.at)||
       !['working','waiting','failed','done'].includes(row.state)))throw invalid();

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import handler from './api/site.js';
 const root = path.dirname(fileURLToPath(import.meta.url));
 process.chdir(root);
-const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon','.webp':'image/webp','.jpg':'image/jpeg','.jpeg':'image/jpeg','.zip':'application/zip','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8'};
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon','.webp':'image/webp','.jpg':'image/jpeg','.jpeg':'image/jpeg','.zip':'application/zip','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8','.json':'application/json; charset=utf-8'};
 createServer(async (req,res)=>{
   try {
     const url=new URL(req.url,'http://127.0.0.1:4318');
@@ -21,7 +21,8 @@ createServer(async (req,res)=>{
       }
       return await handler(req,res);
     }
-    const sample=/^\/samples\/(?:bookshop|component-comparison|design-methods)\/(?:assets\/)?[a-zA-Z0-9_-]+\.(?:html|js|css|svg|png|webp|jpe?g|txt|woff2)$/.test(url.pathname);
+    const sample=url.pathname==='/samples/design-methods/e-rules.json'||
+      /^\/samples\/(?:bookshop|component-comparison|design-methods)\/(?:assets\/)?[a-zA-Z0-9_-]+\.(?:html|js|css|svg|png|webp|jpe?g|txt|woff2)$/.test(url.pathname);
     if(!sample&&!/^\/(?:assets\/[a-zA-Z0-9_.-]+|[a-z-]+\.(?:js|css|svg))$/.test(url.pathname)) {res.writeHead(404);return res.end();}
     const data=await readFile(path.join(root,'dist',url.pathname));
     res.writeHead(200,{'Content-Type':mime[path.extname(url.pathname)]||'application/octet-stream','X-Content-Type-Options':'nosniff'});

@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { join, posix, resolve, win32 } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { authenticatedAccount, serveBridge } from './run.mjs';
+import {loginPersonalHiggsfield} from './higgsfield-image.mjs';
 import { enroll, fingerprint, getOwner } from './owner.mjs';
 import { exportWithPassword, password, readRecovery, restoreInstallation } from './recovery.mjs';
 import { StudioError } from './codex.mjs';
@@ -28,7 +29,7 @@ async function main(args){
   if(Number(process.versions.node.split('.')[0])<22)throw new StudioError(400,'node_version','Node.js 22 이상을 설치한 뒤 실행하세요.');
   const base=storageBase(), launcher=process.platform==='darwin'?'./start-naoner.command':'start-naoner.cmd';
   const [option,arg,...extra]=args;
-  if(extra.length||(!['--export','--import','--use'].includes(option)&&arg)||(![undefined,'--public-key','--list','--export','--import','--use'].includes(option))||(['--export','--import','--use'].includes(option)&&!arg))throw new StudioError(400,'usage',launcher+' [--public-key | --export 파일 | --import 파일 | --list | --use 설치ID]');
+  if(extra.length||(!['--export','--import','--use'].includes(option)&&arg)||(![undefined,'--public-key','--list','--export','--import','--use','--higgsfield-login'].includes(option))||(['--export','--import','--use'].includes(option)&&!arg))throw new StudioError(400,'usage',launcher+' [--public-key | --export 파일 | --import 파일 | --list | --use 설치ID | --higgsfield-login]');
   const account=await authenticatedAccount(), home=accountRoot(base,account);
   await mkdir(home,{recursive:true,mode:0o700});
   let folder=await selected(home);
@@ -58,6 +59,9 @@ async function main(args){
     console.log('복구를 마쳤습니다. '+launcher+' 실행기를 열어 주세요.');return;
   }
   const owner=await enroll(folder,account);
+  if(option==='--higgsfield-login'){
+    await loginPersonalHiggsfield(folder);console.log('Higgsfield 개인 워크스페이스에 연결했습니다. 작업실에 다시 연결하세요.');return;
+  }
   if(option==='--export'){
     await exportWithPassword(folder,account,resolve(arg));return;
   }

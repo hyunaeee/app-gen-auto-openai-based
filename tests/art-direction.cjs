@@ -34,6 +34,17 @@ const {chromium}=require('playwright');
       assert.equal(cases.poor.find(check=>check.label===name)?.ok,false);
       assert.equal(cases.good.find(check=>check.label===name)?.ok,true);
     }
+    const keylines=await page.evaluate(async()=>{
+      const p=OfficeEngine.createProject('전시표 목록','auto','ios');
+      const html=(offset)=>'<!doctype html><html><head><title>전시표</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="mo-ui-reference" content="1"><style>'+OfficeDesignLibrary.screenGridCSS+'body{margin:0}</style></head><body><main data-office-screen="0" class="mo-screen-grid"><h1 data-mo-keyline="content">전시표</h1><button data-mo-keyline="content" style="margin-inline-start:'+offset+'px">보관</button></main></body></html>';
+      const inspect=offset=>OfficeEngine.verifyArtifact({...p,generatedHtml:html(offset)}).then(v=>v.checks);
+      return {aligned:await inspect(0),shifted:await inspect(12)};
+    });
+    for(const device of ['모바일','데스크톱']){
+      assert.equal(keylines.aligned.find(row=>row.label==='화면 그리드 · '+device)?.ok,true);
+      assert.equal(keylines.aligned.find(row=>row.label==='콘텐츠 키라인 · '+device)?.ok,true);
+      assert.match(keylines.shifted.find(row=>row.label==='콘텐츠 키라인 · '+device)?.detail,/12\.0px/);
+    }
     console.log('Verified route-specific art direction, measured contrast and navigation icons, and legacy output compatibility.');
   }finally{await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

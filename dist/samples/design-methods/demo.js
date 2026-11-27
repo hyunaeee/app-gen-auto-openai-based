@@ -3,7 +3,9 @@
   const variants={
     a:['요구사항만','dongne-bookshop:shelf:v1'],
     b:['GPT Image 2 시안 참고','dongne-bookshelf.v1.alley-essay'],
-    c:['Nano Banana 2 시안 참고','dongnechaekbang:shelf:golmok-v1']
+    c:['Nano Banana 2 시안 참고','dongnechaekbang:shelf:golmok-v1'],
+    d:['규칙을 먼저 정한 Nano Banana Pro','dongne-bookshop:shelf:pro-grid:v1'],
+    e:['이미지부터 만든 Nano Banana Pro','dongne-bookshop:shelf:pro-extracted:v1']
   };
   const id=new URLSearchParams(location.search).get('app');
   const frame=document.getElementById('app'),notice=document.getElementById('notice');

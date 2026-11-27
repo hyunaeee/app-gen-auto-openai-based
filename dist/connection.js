@@ -66,6 +66,8 @@
     current.screenComponentVersion=data.screenComponentVersion===1?1:0;
     current.stageSkillsVersion=data.stageSkillsVersion===1?1:0;
     current.uiMockReferenceVersion=data.uiMockReferenceVersion===1?1:0;
+    current.uiMockProviderVersion=data.uiMockProviderVersion===1?1:0;
+    current.higgsfieldImageAvailable=current.uiMockProviderVersion===1&&data.higgsfieldImageAvailable===true;
     if(changed)accountChanged();
     sessions?.postMessage({type:'login',subject});
     return current;
@@ -164,8 +166,8 @@
     },
     get workspace(){
       if(!current)return null;
-      const {subject,role,isOwner,cloudAvailable,backupEnabled,profile,profileStatus,modelPolicyVersion,agentWorkflowVersion,specialistWorkflowVersion,designReferenceVersion,screenComponentVersion,stageSkillsVersion,uiMockReferenceVersion,imageGenerationAvailable}=current;
-      return Object.freeze({subject,role,isOwner,cloudAvailable,backupEnabled,profile,profileStatus,modelPolicyVersion,agentWorkflowVersion,specialistWorkflowVersion,designReferenceVersion,screenComponentVersion,stageSkillsVersion,uiMockReferenceVersion,imageGenerationAvailable});
+      const {subject,role,isOwner,cloudAvailable,backupEnabled,profile,profileStatus,modelPolicyVersion,agentWorkflowVersion,specialistWorkflowVersion,designReferenceVersion,screenComponentVersion,stageSkillsVersion,uiMockReferenceVersion,imageGenerationAvailable,uiMockProviderVersion,higgsfieldImageAvailable}=current;
+      return Object.freeze({subject,role,isOwner,cloudAvailable,backupEnabled,profile,profileStatus,modelPolicyVersion,agentWorkflowVersion,specialistWorkflowVersion,designReferenceVersion,screenComponentVersion,stageSkillsVersion,uiMockReferenceVersion,imageGenerationAvailable,uiMockProviderVersion,higgsfieldImageAvailable});
     },
     async setNickname(nickname){
       const epoch=sessionEpoch,session=await ensure();

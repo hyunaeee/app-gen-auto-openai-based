@@ -1,7 +1,6 @@
-export function applyComposition(html,composition,gap){
-  if(!composition)return html;
-  const rules=globalThis.OfficeDesignLibrary.compositionCSS(composition.layout,gap);
-  const style='<style data-mo-composition-contract="1">'+rules+'</style>';
+export function applyComposition(html,composition,gap,imageLed=false){
+  if(!composition&&!imageLed)return html;
+  const style=composition?'<style data-mo-composition-contract="1">'+globalThis.OfficeDesignLibrary.compositionCSS(composition.layout,gap)+'</style>':'';
   // Replace only our own stylesheet in the document head. A code example or a
   // script string containing the same text is user content and must survive.
   const headTag=/<head\b[^>]*>|<!--[\s\S]*?-->|<(script|style|title|textarea)\b[^>]*>[\s\S]*?<\/\1\s*>|<\/head\s*>/gi;

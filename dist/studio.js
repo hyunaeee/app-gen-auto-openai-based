@@ -24,6 +24,8 @@
   let draftUIMock=null;
   let automaticImages=false;
   let automaticUIMock=false;
+  let draftMockProvider='';
+  let draftMockOrder='rules-first';
   let figmaCallback=window.OfficeFigmaAccount?.callbackResult();
   const imageWork=new Set();
   const project=()=>projects.find(p=>p.id===currentId);
@@ -121,6 +123,7 @@
     if(frame&&C.workspace?.designReferenceVersion===0)throw new Error(t('선택한 Figma 프레임을 사용하려면 최신 나오너 실행기로 다시 연결해 주세요.','Reconnect with the latest MO launcher to use the selected Figma frame.'));
     return {projectId:p.id,brief:p.brief,target:p.target,mode:p.mode,team:T.staff(p,p.stage).map(m=>({role:m.title,assignment:m.assignment})),
       ...(p.uiMockReference?{uiMockReferenceKey:p.uiMockReference.digest}:{}),
+      ...(p.uiMockOrder==='image-first'?{uiMockOrder:'image-first'}:{}),
       ...(p.specialistRuns?.length?{specialistAdvice:window.OfficeSpecialists.advice(p,p.stage)}:{}),
       answers:p.answers||{},spec:p.planned?getSpec(p):undefined,designKit:selected.kitId,galleryReference:selected.galleryId,design:{...selected,wireLayout:p.wireLayout},
       ...(frame?{figmaReference:frame}:{}),
@@ -128,7 +131,10 @@
       wireLayout:p.wireLayout,html:p.generatedHtml||undefined};
   }
   function storeBuild(p,result,prototype=false){
-    if(!prototype&&C.workspace?.agentWorkflowVersion===1){
+    if(!prototype&&p.uiMockOrder==='image-first'&&p.uiMockReference){
+      if(result.usedUIMockReference!==true||result.uiMockRulesDigest!==p.uiMockReference.digest)
+        throw Error(t('첨부한 시안에서 읽은 규칙으로 제작했는지 확인할 수 없어요.','The build could not be matched to the rules from your attached mockup.'));
+    }else if(!prototype&&C.workspace?.agentWorkflowVersion===1){
       const expected=design(p),contract=result.composition;
       if(contract?.version!==1||contract.layout!==expected.layout||contract.id!==expected.id)
         throw new Error(t('구현 에이전트가 선택한 후보와 다른 디자인을 반환했습니다.','The implementation agent returned a different design than the one selected.'));
@@ -144,25 +150,56 @@
   function draftProject(){
     return {brief:draft,mode,colorMode:mode==='auto'?'topic':'neutral',...draftColors};
   }
+  function targetForBrief(brief,selected){
+    if(selected!=='infer')return selected;
+    return /아이폰|아이오에스|\biOS\b/i.test(brief)?'ios':/안드로이드|android/i.test(brief)?'android':'web';
+  }
+  function mockProviders(){
+    const w=C.workspace;
+    return {higgsfield:w?.uiMockProviderVersion===1&&w.higgsfieldImageAvailable===true,openai:w?.imageGenerationAvailable===true};
+  }
+  function homeMockProvider(){
+    return draftMockProvider||(C.workspace?.uiMockProviderVersion===1?'higgsfield':'openai');
+  }
+  function mockRequest(p){
+    const spec=getSpec(p),selected=design(designPreview(p));
+    const first=spec.screens[0],flow=spec.userFlow?.find(row=>row.screen===first);
+    const component=globalThis.OfficeScreenComponents.plan({brief:p.brief,target:p.target,spec})[0];
+    const instruction=[flow?.action&&'First action — '+flow.action,p.uiMockOrder!=='image-first'&&component?.kind&&'Component — '+component.kind,...spec.features].filter(Boolean).join('\n');
+    const data=window.OfficeDesignImages.prompt(p,'ui-mock',spec,selected,instruction);
+    data.brief=[...new Set([p.brief,spec.description].filter(Boolean))].join('\n').slice(0,3600);
+    data.layout=JSON.stringify({layout:selected.layout,font:selected.font,kit:selected.kitId,tokens:selected.tokens}).slice(0,750);
+    return {...data,target:p.target,...(p.uiMockOrder==='image-first'?{order:'image-first'}:{})};
+  }
   function mountUIMock(host,p){
     const budget=p?Math.floor((3*1024*1024-1024-new TextEncoder().encode(JSON.stringify({...p,uiMockReference:undefined})).length)*.75):undefined;
+    async function update(fields){
+      const save=async lock=>{
+        if(!lock||runId||busy||imageWork.has(p.id)||project()!==p)throw Error(t('진행 중인 작업이 끝난 뒤 다시 시도하세요.','Try again after the current operation finishes.'));
+        const before=Object.fromEntries(Object.keys(fields).map(k=>[k,p[k]]));
+        Object.assign(p,fields);
+        try{await storage.save(p);}catch(error){Object.assign(p,before);throw error;}
+      };
+      if(navigator.locks)await navigator.locks.request('little-office-'+p.id,{ifAvailable:true},save);else await save(true);
+    }
     window.OfficeUIMockPicker.mount(host,{
       asset:p?p.uiMockReference:draftUIMock,budget,available:C.workspace?.uiMockReferenceVersion===1,
       editable:!p || !runId&&!busy&&!imageWork.has(p.id),
-      generate:p?()=>requestMockImage(p):null,canGenerate:C.workspace?.imageGenerationAvailable===true,
+      generate:p?provider=>requestMockImage(p,false,provider):null,providers:mockProviders(),
+      orderAvailable:C.workspace?.uiMockProviderVersion===1,order:p?p.uiMockOrder:draftMockOrder,rules:p?.uiMockRules,
+      onOrder:async value=>{if(p)await update({uiMockOrder:value});else draftMockOrder=value;},
+      getPrompt:()=>{
+        if(p)return window.OfficeUIMock.prompt(mockRequest(p));
+        const text=root.querySelector('#brief')?.value.trim()||'';
+        if(!text)return '';
+        const chosen=root.querySelector('#target')?.value||target;
+        return window.OfficeUIMock.prompt(mockRequest({...draftProject(),brief:text,target:targetForBrief(text,chosen),stage:0,uiMockOrder:draftMockOrder}));
+      },
       onSave:async value=>{
         if(value&&!window.OfficeUIMock.valid(value))throw Error(t('시안 이미지를 열 수 없습니다.','Unable to read the reference.'));
         if(!p){draftUIMock=value;return;}
-        const save=async lock=>{
-          if(!lock||runId||busy||imageWork.has(p.id)||project()!==p)throw Error(t('진행 중인 작업이 끝난 뒤 다시 시도하세요.','Try again after the current operation finishes.'));
-          const prior=p.uiMockReference,auto=p.automaticUIMock;
-          if(value)p.uiMockReference=value;else {delete p.uiMockReference;p.automaticUIMock=false;}
-          try{await storage.save(p);}catch(error){
-            if(prior)p.uiMockReference=prior;else delete p.uiMockReference;
-            p.automaticUIMock=auto;throw error;
-          }
-        };
-        if(navigator.locks)await navigator.locks.request('little-office-'+p.id,{ifAvailable:true},save);else await save(true);
+        await update({uiMockReference:value||undefined,
+          ...(p.uiMockRules?.digest!==value?.digest?{uiMockRules:undefined}:{}),...(!value?{automaticUIMock:false}:{})});
       },refresh:render
     });
   }
@@ -419,7 +456,7 @@
         </form>
         <small class="mo-mode-help" id="mo-mode-help">${mode==='auto'?t('첫 요청을 바탕으로 제작팀이 기획부터 출시 준비까지 진행합니다.','Your team takes your idea from planning through release preparation.'):t('기획 질문에 답하고 화면 구성과 디자인을 직접 고릅니다.','Answer planning questions and choose your layout and design.')}</small>
         <div data-ui-mock-host></div><a class="mo-figma-link" href="#connections">${t('내 Figma 계정 연결','Connect my Figma account')}</a>
-        ${mode==='auto'?window.OfficeDesignImages.home(C.workspace?.imageGenerationAvailable===true,automaticImages,automaticUIMock,C.workspace?.uiMockReferenceVersion===1):''}
+        ${mode==='auto'?window.OfficeDesignImages.home(C.workspace?.imageGenerationAvailable===true,automaticImages,automaticUIMock,C.workspace?.uiMockReferenceVersion===1,mockProviders(),homeMockProvider()):''}
         ${window.OfficeModelUsage.preflight(C.workspace?.modelPolicyVersion===1,draft,mode,projects)}
       </section>
       <section class="mo-shelf" aria-labelledby="mo-shelf-title">
@@ -665,6 +702,8 @@
     }
     releaseWorkflow=window.OfficeWorkflowView.mountComparison?.(root,p);
     window.OfficeWorkflowView.restore(root,workflowFocus);
+    if(step!==3&&p.uiMockOrder==='image-first'&&window.OfficeUIMock.validRules(p.uiMockRules,p.uiMockReference?.digest))
+      root.querySelector('[data-workflow-history]').append(window.OfficeUIMockPicker.rulesView(p.uiMockRules));
     if(step>=1){
       const title=root.querySelector('.title'),otherAction=title.children[1],boardActions=document.createElement('div');
       boardActions.className='board-project-actions';
@@ -801,21 +840,28 @@
     if(display)display.textContent=window.OfficeModelUsage.figures(draft,mode,projects);
   }
   async function modelCall(p,kind,input){
+    if(['supervise','review'].includes(kind)&&input.html&&p.uiMockOrder==='image-first'&&window.OfficeUIMock.validRules(p.uiMockRules,p.uiMockReference?.digest))
+      input={...input,uiMockRules:p.uiMockRules};
     if(kind==='build'&&['final','repair'].includes(input.phase)&&p.uiMockReference){
       if(C.workspace?.uiMockReferenceVersion!==1)throw Error(t('첨부한 시안으로 제작하려면 최신 실행기로 다시 연결해 주세요.','Reconnect with the updated launcher to build from your attached reference.'));
-      input={...input,uiMockReference:p.uiMockReference};
+      const rules=p.uiMockOrder==='image-first'?await readMockRules(p):null;
+      input={...input,uiMockReference:p.uiMockReference,...(rules?{uiMockRules:rules}:{})};
     }
     if(C.workspace?.agentWorkflowVersion===0)throw new Error(t('단계별 에이전트 감독을 사용하려면 최신 나오너 실행기로 다시 연결해 주세요.','Reconnect the updated MO launcher to run supervised jobs.'));
     const repair=input.html&&(input.phase==='repair'||input.checks?.some(row=>!row.ok));
     const workerId=kind==='build'?(repair?'repair':input.phase==='prototype'?'prototype':'implementation'):kind==='review'?'release':kind==='supervise'?'supervisor':'plan';
     const original=projects.find(item=>item.id===p.id)||p;
     const stage=workflowStages.get(original)??p.stage;
-    const role=window.OfficeSupervisor.workerName(workerId),task=busy||p.name||p.brief;
-    const action=history?.start(original,{stage,key:kind+'-'+await window.OfficeSupervisor.fingerprint(input),kind:'agent',title:role,detail:task});
+    const inspecting=kind==='specialist'&&input.inspectUIMock===true;
+    const role=inspecting?t('UI 디자이너 · 시안에서 규칙 읽기','UI designer · read mockup rules'):window.OfficeSupervisor.workerName(workerId);
+    const task=inspecting?t('첫 화면의 배치와 크기를 읽고 있어요.','Reading the layout and dimensions of the first screen.'):busy||p.name||p.brief;
+    const key=kind+'-'+await window.OfficeSupervisor.fingerprint(input);
+    const resume=inspecting&&original.workflowHistory?.some(row=>row.key===key&&row.stage===stage&&(row.state==='working'||row.resumePending));
+    const action=history?.start(original,{stage,key,kind:'agent',title:role,detail:task});
     if(action){await storage.save(original);render();}
     let result;
     try{
-      result=await withLiveAssignment(p,role,task,()=>C.api(kind,input,undefined,false,action?.id));
+      result=await withLiveAssignment(p,role,task,()=>C.api(kind,input,undefined,Boolean(resume),action?.id));
     }catch(error){
       // A disconnected call can still finish on the launcher. Keep its durable ID for a retry.
       history?.finish(action,error.transport?'waiting':'failed',error.message);
@@ -823,12 +869,22 @@
       throw error;
     }
     history?.finish(action,kind==='supervise'&&result.passed===false?'failed':'done',
-      result.summary||result.usage?.model||task,undefined,result.appliedSkills);
+      (inspecting?result.uiMockRules?.observations?.[0]:'')||result.summary||result.usage?.model||task,undefined,result.appliedSkills);
     if(action&&result.usedUIMockReference===true)action.usedUIMockReference=true;
     window.OfficeModelUsage.record(original,kind,result.usage);
     const worker=window.OfficeSupervisor.workerName(result.worker);
     if(worker&&kind!=='supervise')addLog(original,worker+' · '+t('작업 완료','Task completed'),result.usage?.model||'');
     return result;
+  }
+  async function readMockRules(p){
+    const reference=p.uiMockReference,tools=window.OfficeUIMock;
+    if(tools.validRules(p.uiMockRules,reference.digest))return p.uiMockRules;
+    if(C.workspace?.uiMockProviderVersion!==1)throw Error(t('시안 규칙을 읽으려면 최신 실행기로 다시 연결하세요.','Reconnect the latest launcher to read mockup rules.'));
+    const result=await modelCall(p,'specialist',{projectId:p.id,brief:p.brief,target:p.target,roleId:'bora',specialistStage:3,purpose:'첫 화면에서 디자인 규칙 읽기',inspectUIMock:true,uiMockReference:reference});
+    if(!tools.validRules(result.uiMockRules,reference.digest))throw Error(t('이 시안에서 읽은 규칙을 확인할 수 없어요.','The design rules could not be verified for this image.'));
+    p.uiMockRules=result.uiMockRules;
+    await storage.save(p);
+    return p.uiMockRules;
   }
   function handoffInput(p,stage){
     const input=apiInput(p);
@@ -901,9 +957,11 @@
   }
   async function implementDesign(p,guided,feedback){
     if(p.automaticUIMock&&!p.uiMockReference)await requestMockImage(p,true);
+    if(p.uiMockOrder==='image-first'&&!p.uiMockReference)throw Error(t('UI 시안을 첨부하거나 생성한 뒤 디자인을 적용하세요.','Attach or generate a UI mockup before applying the design.'));
     busy='고른 디자인으로 화면을 만들고 있어요';render();
     await buildStageScreen(p,'final',feedback);p.research=null;
-    addLog(p,guided?'디자인 선택 반영':'디자인 자동 선택',design(p).name+' · '+design(p).style);
+    if(p.uiMockOrder==='image-first')addLog(p,'시안을 기준으로 디자인 구현',p.uiMockRules?.observations?.[0]||p.name);
+    else addLog(p,guided?'디자인 선택 반영':'디자인 자동 선택',design(p).name+' · '+design(p).style);
   }
   async function buildStageScreen(p,phase,feedback){
     const input={...apiInput(p),phase,...(feedback.length?{checks:feedback}:{})};
@@ -953,27 +1011,33 @@
       await askSpecialist(p,role,'「'+task+'」 · '+role.assignment,'auto');
     }
   }
-  async function requestMockImage(p,insideRun=false){
-    if(!C.workspace?.imageGenerationAvailable||C.workspace?.uiMockReferenceVersion!==1)throw Error(t('새 실행기에 OpenAI API 키를 연결한 뒤 다시 열어 주세요.','Reconnect the updated launcher with an OpenAI API key.'));
+  async function requestMockImage(p,insideRun=false,provider=p.uiMockProvider||'openai'){
     const work=async lock=>{
       if(!lock||imageWork.has(p.id)||(!insideRun&&runId))throw Error(t('진행 중인 작업이 끝난 뒤 다시 시도하세요.','Try again after the current operation finishes.'));
-      imageWork.add(p.id);
-      const spec=getSpec(p),previous=p.imageAttempts?.['ui-mock'];
+      const previous=p.imageAttempts?.['ui-mock'];
       const resume=previous&&['working','interrupted'].includes(previous.status);
-      const request=resume?previous.request:{...window.OfficeDesignImages.prompt(p,'ui-mock',spec,design(p),(spec.features||[]).join('\n').slice(0,1800)),target:p.target};
-      const event=history.start(p,{stage:3,key:'ui-mock',kind:'image',title:t('첫 화면 시안 생성','First screen mockup'),detail:request.screen});
+      const priorProvider=previous?.request?.provider||'openai';
+      if(resume&&!insideRun&&priorProvider!==provider)throw Error(t('먼저 이전에 선택한 모델로 요청 결과를 확인하세요.','Check the pending request with its original model first.'));
+      if(resume)provider=priorProvider;
+      const model=provider==='higgsfield'?'Nano Banana Pro':'GPT Image 2';
+      if(C.workspace?.uiMockReferenceVersion!==1||provider==='higgsfield'&&C.workspace.uiMockProviderVersion!==1||!(resume||mockProviders()[provider]))throw Error(t(model+'을 개인 실행기에 연결하거나 UI 시안을 직접 첨부하세요.','Connect '+model+' to your launcher or attach a UI reference.'));
+      const request=resume?previous.request:{...mockRequest(p),...(C.workspace.uiMockProviderVersion===1?{provider}:{})};
+      const event=history.start(p,{stage:3,key:'ui-mock',kind:'image',title:t('첫 화면 시안 생성','First screen mockup')+' · '+model,detail:request.screen});
       const operationId=resume?previous.operationId:event.id;
       function update(status){p.imageAttempts={...p.imageAttempts,'ui-mock':{status,operationId,request}};}
+      imageWork.add(p.id);
       try{
         update('working');await storage.save(p);render();
         const asset=await C.api('design-image',request,p.id,Boolean(resume),operationId);
-        if(asset.stage!=='ui-mock'||typeof asset.dataUrl!=='string'||!asset.dataUrl.startsWith('data:image/jpeg;base64,'))throw Error(t('시안 이미지를 열 수 없어요.','Unable to open the generated mockup.'));
-        const bytes=Uint8Array.from(atob(asset.dataUrl.slice(23)),c=>c.charCodeAt(0));
+        const mime=typeof asset?.dataUrl==='string'&&/^data:(image\/(?:png|jpeg));base64,/.exec(asset.dataUrl);
+        if(!mime||asset.stage!=='ui-mock'||asset.model!==(provider==='higgsfield'?'nano_banana_pro':'gpt-image-2'))throw Error(t('선택한 모델의 시안 이미지를 확인할 수 없어요.','The selected model did not return a usable mockup.'));
+        const bytes=Uint8Array.from(atob(asset.dataUrl.slice(mime[0].length)),c=>c.charCodeAt(0));
         const budget=Math.floor((3*1024*1024-1024-new TextEncoder().encode(JSON.stringify({...p,uiMockReference:undefined})).length)*.75);
-        const reference=await window.OfficeUIMockPicker.prepare(new File([bytes],'first-screen.jpg',{type:'image/jpeg'}),budget);
-        const prior=p.uiMockReference;
-        p.uiMockReference=reference;update('saved');history.finish(event,'done',request.screen);
-        try{await storage.save(p);}catch(error){p.uiMockReference=prior;throw error;}
+        const reference=await window.OfficeUIMockPicker.prepare(new File([bytes],'first-screen',{type:mime[1]}),budget);
+        const prior=p.uiMockReference,rules=p.uiMockRules;
+        p.uiMockReference=reference;if(rules?.digest!==reference.digest)delete p.uiMockRules;
+        update('saved');history.finish(event,'done',request.screen);
+        try{await storage.save(p);}catch(error){p.uiMockReference=prior;p.uiMockRules=rules;throw error;}
       }catch(error){
         const interrupted=Boolean(error.transport);
         update(interrupted?'interrupted':'failed');history.finish(event,interrupted?'waiting':'failed',error.message);
@@ -1203,7 +1267,19 @@
     }
     updatePlanControls(p);
   });
-  root.addEventListener('change',async e=>{if(e.target.id==='target')target=e.target.value;if(e.target.id==='auto-design-images')automaticImages=e.target.checked;if(e.target.id==='auto-ui-mock')automaticUIMock=e.target.checked;if(e.target.dataset.custom!==undefined)try{await storage.save(project());}catch(err){say(err.message);}});
+  root.addEventListener('change',async e=>{
+    if(e.target.id==='target')target=e.target.value;
+    if(e.target.id==='auto-design-images')automaticImages=e.target.checked;
+    if(e.target.id==='auto-ui-mock'){
+      automaticUIMock=e.target.checked;
+      e.target.disabled=!automaticUIMock&&(!mockProviders()[homeMockProvider()]||C.workspace?.uiMockReferenceVersion!==1);
+    }
+    if(e.target.id==='auto-ui-provider'){
+      draftMockProvider=e.target.value;
+      root.querySelector('#auto-ui-mock').disabled=!mockProviders()[draftMockProvider]||C.workspace?.uiMockReferenceVersion!==1;
+    }
+    if(e.target.dataset.custom!==undefined)try{await storage.save(project());}catch(err){say(err.message);}
+  });
   root.addEventListener('change',e=>{
     const id=e.target.dataset.selectProject;
     if(!id||deletingProjects)return;
@@ -1247,13 +1323,21 @@
     if(e.target.id!=='brief-form')return;e.preventDefault();if(runId){say('현재 제작 중인 프로젝트가 끝나면 다음 작업을 시작할 수 있습니다.');return;}
     if(root.querySelector('[data-ui-mock-host] [aria-busy="true"]')){say(t('시안이 준비되면 제작을 시작해 주세요.','Start once the reference is ready.'));return;}
     const brief=draft.trim();if(!brief){document.getElementById('brief').focus();return;}
-    const inferred=/아이폰|아이오에스|\biOS\b/i.test(brief)?'ios':/안드로이드|android/i.test(brief)?'android':'web';
-    const p=Object.assign(E.createProject(brief,mode,target==='infer'?inferred:target),draftColors);
+    const p=Object.assign(E.createProject(brief,mode,targetForBrief(brief,target)),draftColors);
+    if(draftMockOrder==='image-first'){
+      if(C.workspace?.uiMockProviderVersion!==1){say(t('시안 규칙을 읽으려면 최신 실행기로 다시 연결하세요.','Reconnect the latest launcher to read mockup rules.'));return;}
+      if(mode==='auto'&&!draftUIMock&&!automaticUIMock){say(t('첫 화면 시안을 첨부하거나 이미지 생성 설정에서 UI 시안 자동 생성을 켜 주세요.','Attach a first-screen mockup or enable automatic mockup generation.'));return;}
+      p.uiMockOrder=draftMockOrder;
+    }
     if(draftUIMock)p.uiMockReference=draftUIMock;
-    p.automaticUIMock=Boolean(!draftUIMock&&automaticUIMock&&mode==='auto'&&C.workspace?.imageGenerationAvailable&&C.workspace?.uiMockReferenceVersion===1);
+    p.automaticUIMock=Boolean(!draftUIMock&&automaticUIMock&&mode==='auto');
+    if(p.automaticUIMock){
+      p.uiMockProvider=homeMockProvider();
+      if(!mockProviders()[p.uiMockProvider]||C.workspace?.uiMockReferenceVersion!==1){say(t('선택한 시안 모델을 연결하거나 자동 생성을 꺼 주세요.','Connect the selected model or turn off automatic mockups.'));return;}
+    }
     p.automaticImages=automaticImages&&mode==='auto'&&C.workspace?.imageGenerationAvailable===true;
     p.log=[];p.answers||={};p.planned=false;p.updated=Date.now();addLog(p,'프로젝트 접수',mode==='auto'?'최초 요청을 기준으로 팀에 결정을 위임했습니다.':'단계별 선택과 승인을 시작합니다.');
-    try{await storage.save(p);projects=projects.filter(item=>item.id!==p.id);projects.push(p);draft='';draftColors=null;draftUIMock=null;automaticImages=false;automaticUIMock=false;await openProject(p);}catch(err){say(err.message);}
+    try{await storage.save(p);projects=projects.filter(item=>item.id!==p.id);projects.push(p);draft='';draftColors=null;draftUIMock=null;automaticImages=false;automaticUIMock=false;draftMockProvider='';draftMockOrder='rules-first';await openProject(p);}catch(err){say(err.message);}
   });
   root.addEventListener('click',async e=>{
     const disclosure=root.querySelector('.studio-account[open]');

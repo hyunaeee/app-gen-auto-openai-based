@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SHARED = (
     "bridge/member.mjs", "bridge/run.mjs", "bridge/owner.mjs", "bridge/recovery.mjs",
     "bridge/vault.mjs", "bridge/jobs.mjs", "bridge/research.mjs", "bridge/codex.mjs",
-    "bridge/compositions.mjs", "bridge/supervisor.mjs", "bridge/design-image.mjs",
+    "bridge/compositions.mjs", "bridge/supervisor.mjs", "bridge/design-image.mjs", "bridge/higgsfield-image.mjs",
     "bridge/stage-skills.mjs", "bridge/feature-spec.mjs", "bridge/art-direction.mjs", "dist/artifact-security.js", "dist/stage-skills.js", "dist/ui-mock-reference.js",
     "dist/map-runtime.js", "dist/team.js", "dist/ui-kit-data.js", "dist/ui-kits.js", "dist/web-references.js", "dist/gallery-references.js", "dist/screen-components.js",
 )

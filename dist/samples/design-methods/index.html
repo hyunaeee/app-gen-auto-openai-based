@@ -1,13 +1,163 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>시안과 실제 앱 · 나오너</title><link rel="stylesheet" href="style.css"></head>
-<body><main><header><a href="/"><b>MO</b> 나오너</a><a href="/samples/component-comparison/index.html">컴포넌트 전후 비교</a></header>
-<div class="featured"><div class="featured-copy"><h1>동네책방</h1><p class="featured-lead">서점의 신간을 둘러보고 마음에 드는 책을 내 책장에 담아 보세요.</p>
-<a class="primary-demo" href="demo.html?app=b">완성 앱 열기 <span aria-hidden="true">↗</span></a><p class="scope">가상의 서점 한 곳과 책 한 권으로 만든 예시입니다. 담은 책은 이 브라우저에 저장됩니다.</p>
-<nav class="jump" aria-label="사례 탐색"><a href="#process">제작 과정</a><a href="#apps">세 버전 비교</a></nav></div>
-<div class="featured-shots" aria-label="대표 앱 B의 세 화면"><a href="b-home.webp"><img src="b-home.webp" width="390" height="844" alt="서점 사진과 영업시간"><span>우리 동네 서점</span></a><a href="b-release.webp"><img src="b-release.webp" width="390" height="844" alt="책 표지와 책장에 담기 버튼"><span>서점의 신간</span></a><a href="b-shelf.webp"><img src="b-shelf.webp" width="390" height="844" alt="저장한 책과 빼기 버튼"><span>내 책장</span></a></div></div>
-<section class="process" aria-labelledby="process"><h2 id="process">동네책방을 만든 과정</h2><ol><li><b>요구사항 정리</b><p>서점 확인 → 신간 열기 → 책장에 담기의 세 화면을 정하고 주소·영업시간·도서 정보를 고정했습니다.</p></li><li><b>시안과 제작 기준 확정</b><p>같은 팔레트와 서점 사진을 준비했습니다. 대표 예시 B에는 GPT Image 2로 만든 첫 화면 시안을 추가했습니다.</p></li><li><b>실행 가능한 앱 제작</b><p>GPT-6.2 Sol이 세 화면과 버튼, 책장 저장을 HTML로 구현했습니다. 같은 요구사항으로 시안 조건을 바꿔 A와 C도 제작했습니다.</p></li><li><b>다섯 가지 동작 검증</b><p>세 앱에서 신간 보기, 담기, 책장 확인, 새로고침 후 보관, 삭제를 직접 실행했습니다.</p></li></ol></section>
-<section aria-labelledby="apps"><h2 id="apps">세 버전의 실제 앱 비교</h2><p class="lead">같은 제작 모델을 조건별로 한 번씩 실행했습니다. A에는 요구사항을, B와 C에는 첫 화면 시안도 전달했습니다. 각 앱을 390 × 844px에서 촬영했습니다. 이미지를 누르면 원본 크기로 열립니다.</p>
-<div class="tabs" role="group" aria-label="비교할 화면"><input id="scene-home" type="radio" name="scene" checked><label for="scene-home">첫 화면</label><input id="scene-release" type="radio" name="scene" ><label for="scene-release">신간</label><input id="scene-shelf" type="radio" name="scene" ><label for="scene-shelf">내 책장</label><p class="mobile-hint">옆으로 넘겨 다른 앱과 비교하세요.</p><div class="gallery" tabindex="0" aria-label="앱 제작 방법별 화면"><figure><figcaption>A · 요구사항만</figcaption><a class="scene home" href="a-home.webp" aria-label="요구사항만 앱의 첫 화면 크게 보기"><img src="a-home.webp" width="390" height="844" alt="요구사항만 앱의 첫 화면"></a><a class="scene release" href="a-release.webp" aria-label="요구사항만 앱의 신간 크게 보기"><img src="a-release.webp" width="390" height="844" alt="요구사항만 앱의 신간"></a><a class="scene shelf" href="a-shelf.webp" aria-label="요구사항만 앱의 내 책장 크게 보기"><img src="a-shelf.webp" width="390" height="844" alt="요구사항만 앱의 내 책장"></a><a class="launch" href="demo.html?app=a" aria-label="A 요구사항만 직접 써보기">직접 써보기 ↗</a></figure><figure><figcaption>B · GPT Image 2 시안 참고</figcaption><a class="scene home" href="b-home.webp" aria-label="GPT Image 2 시안 참고 앱의 첫 화면 크게 보기"><img src="b-home.webp" width="390" height="844" alt="GPT Image 2 시안 참고 앱의 첫 화면"></a><a class="scene release" href="b-release.webp" aria-label="GPT Image 2 시안 참고 앱의 신간 크게 보기"><img src="b-release.webp" width="390" height="844" alt="GPT Image 2 시안 참고 앱의 신간"></a><a class="scene shelf" href="b-shelf.webp" aria-label="GPT Image 2 시안 참고 앱의 내 책장 크게 보기"><img src="b-shelf.webp" width="390" height="844" alt="GPT Image 2 시안 참고 앱의 내 책장"></a><a class="launch" href="demo.html?app=b" aria-label="B GPT Image 2 시안 참고 직접 써보기">직접 써보기 ↗</a></figure><figure><figcaption>C · Nano Banana 2 시안 참고</figcaption><a class="scene home" href="c-home.webp" aria-label="Nano Banana 2 시안 참고 앱의 첫 화면 크게 보기"><img src="c-home.webp" width="390" height="844" alt="Nano Banana 2 시안 참고 앱의 첫 화면"></a><a class="scene release" href="c-release.webp" aria-label="Nano Banana 2 시안 참고 앱의 신간 크게 보기"><img src="c-release.webp" width="390" height="844" alt="Nano Banana 2 시안 참고 앱의 신간"></a><a class="scene shelf" href="c-shelf.webp" aria-label="Nano Banana 2 시안 참고 앱의 내 책장 크게 보기"><img src="c-shelf.webp" width="390" height="844" alt="Nano Banana 2 시안 참고 앱의 내 책장"></a><a class="launch" href="demo.html?app=c" aria-label="C Nano Banana 2 시안 참고 직접 써보기">직접 써보기 ↗</a></figure></div></div>
-<div class="results"><p><strong>첫 화면 배치</strong>　A는 사진 358 × 201px, 주 버튼 시작점 678px / B는 사진 390 × 267px, 주 버튼 시작점 578px / C는 사진 262 × 169px, 주 버튼 시작점 578px입니다. 버튼 위치는 화면 맨 위에서 잰 거리입니다.</p><p><strong>동작 검증</strong>　A, B, C에서 신간 열기, 책장에 담기, 책장 확인, 새로고침 후 보관, 삭제를 확인했습니다. 세 앱 모두 첫 화면의 가로 넘침이 없었습니다.</p></div></section>
-<section class="reference-intro" aria-labelledby="mock"><h2 id="mock">제작에 검토한 이미지 시안</h2><p class="lead">세 이미지 모델에 같은 문구와 과제를 한 번씩 입력했습니다. 제목과 버튼 문구는 지정했고 주소·영업시간은 행의 구성만 요청했습니다. 실제 앱 제작에는 정확한 주소와 시간을 별도로 전달했습니다.</p><div class="references" tabindex="0" aria-label="원본 시안 세 가지"><figure><a href="reference.webp" aria-label="GPT Image 2 시안 크게 보기"><img src="reference.webp" loading="lazy" alt="GPT Image 2 시안으로 그린 동네책방 첫 화면 시안"></a><figcaption>GPT Image 2</figcaption><p>큰 제목 아래에 사진을 화면 가득 배치하고 매장 정보와 주 버튼을 이어 붙였습니다. 이 시안을 B 제작에 전달했습니다.</p></figure><figure><a href="nano-pro.webp" aria-label="Nano Banana Pro 시안 크게 보기"><img src="nano-pro.webp" loading="lazy" alt="Nano Banana Pro로 그린 동네책방 첫 화면 시안"></a><figcaption>Nano Banana Pro</figcaption><p>사진과 버튼의 좌우 정렬이 선명합니다. 영업시간의 작은 글자는 일부 형태가 흐트러졌습니다. 시안만 생성했습니다.</p></figure><figure><a href="nano-2.webp" aria-label="Nano Banana 2 시안 크게 보기"><img src="nano-2.webp" loading="lazy" alt="Nano Banana 2로 그린 동네책방 첫 화면 시안"></a><figcaption>Nano Banana 2</figcaption><p>비대칭으로 자른 사진에 캡션을 겹쳤습니다. 부제 글자 일부는 읽기 어렵습니다. 이 시안을 C 제작에 전달했습니다.</p></figure></div></section>
-<footer>GPT Image 2 시안은 기본 1K·낮은 품질 설정, Nano Banana 두 시안은 기본 1K로 생성했습니다. 사진 자체는 세 앱에서 동일합니다. 측정값은 이 사례의 한 번씩 실행한 결과입니다.</footer></main></body></html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111413">
+  <title>동네책방 · 두 가지 Nano Banana Pro 제작 방식 | 나오너</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <a href="/"><b>MO</b> 나오너</a>
+      <a href="/samples/component-comparison/index.html">컴포넌트 전후 비교</a>
+    </header>
+    <div class="featured">
+      <div class="featured-copy">
+        <h1>동네책방</h1>
+        <p class="featured-lead">디자인 규칙을 먼저 정할까, 시안부터 그려 볼까? 같은 서점 앱을 Nano Banana Pro로 두 번 만들었습니다.</p>
+        <div class="demo-choices">
+          <a class="primary-demo" href="demo.html?app=d">규칙 먼저 만든 앱 열기 <span aria-hidden="true">↗</span></a>
+          <a class="primary-demo alt-demo" href="demo.html?app=e">이미지 먼저 만든 앱 열기 <span aria-hidden="true">↗</span></a>
+        </div>
+        <p class="scope">가상의 서점 한 곳과 책 한 권을 담았습니다. 신간을 책장에 담아 보세요. 저장한 책은 같은 브라우저에서 다시 열 수 있습니다.</p>
+        <nav class="jump" aria-label="사례 탐색">
+          <a href="#pro-comparison">시안과 앱 비교</a><a href="#measurements">앱 실측값</a>
+          <a href="#apps">화면별 비교</a><a href="#process">제작 과정</a>
+        </nav>
+      </div>
+      <div class="featured-shots" aria-label="완성 앱 D와 E의 첫 화면">
+        <a href="demo.html?app=d"><img src="d-home.webp" width="390" height="844" alt="규칙 먼저 만든 앱 D 실행"><span>D · 규칙 먼저</span></a>
+        <a href="demo.html?app=e"><img src="e-home.webp" width="390" height="844" alt="이미지 먼저 만든 앱 E 실행"><span>E · 이미지 먼저</span></a>
+      </div>
+    </div>
+
+    <section aria-labelledby="pro-comparison">
+      <h2 id="pro-comparison">시안에서 앱까지, 순서를 바꿔 보면</h2>
+      <p class="lead">각 쌍의 왼쪽은 Nano Banana Pro가 그린 시안이고 오른쪽은 실제 앱입니다. 두 앱에 같은 서점 사진과 도서 정보를 넣었습니다. 이미지를 누르면 원본 크기로 열립니다.</p>
+      <div class="method-pair">
+        <article class="method">
+          <h3>D · 규칙 → 시안 → 앱</h3>
+          <p>390px 화면에 4열 그리드, 양쪽 16px 여백, 4px 키라인을 먼저 정했습니다. 글자 크기와 버튼 높이도 프롬프트에 넣었습니다.</p>
+          <div class="method-pictures">
+            <figure><a href="pro-system.webp"><img src="pro-system.webp" loading="lazy" alt="양옆에 치수가 적힌 Pro 시안"></a><figcaption>규칙을 지정한 시안</figcaption></figure>
+            <figure><a href="d-home.webp"><img src="d-home.webp" width="390" height="844" loading="lazy" alt="지정한 규칙을 적용한 앱 D의 첫 화면"></a><figcaption>완성 앱 D</figcaption></figure>
+          </div>
+          <p>원본 그림에서 사진과 버튼의 왼쪽 차이는 약 1px입니다. 모델이 테두리에 그린 눈금과 치수는 앱에서 뺐습니다.</p>
+          <a class="prompt-link" href="pro-prompt.txt">이미지 프롬프트 원문 ↗</a>
+        </article>
+        <article class="method">
+          <h3>E · 시안 → 규칙 추출 → 앱</h3>
+          <p>같은 문구와 팔레트를 주고 모델에 첫 화면의 구성을 맡겼습니다. 완성된 그림을 보고 여백, 글자 위계, 사진과 버튼의 위치를 정리했습니다.</p>
+          <div class="method-pictures">
+            <figure><a href="pro-first.webp"><img src="pro-first.webp" loading="lazy" alt="그리드나 글자 크기를 지정하지 않고 그린 Pro 시안"></a><figcaption>이미지부터 그린 시안</figcaption></figure>
+            <figure><a href="e-home.webp"><img src="e-home.webp" width="390" height="844" loading="lazy" alt="그림에서 규칙을 추출해 구현한 앱 E의 첫 화면"></a><figcaption>완성 앱 E</figcaption></figure>
+          </div>
+          <p>시안에는 명조 느낌의 제목과 양끝이 둥근 버튼이 들어갔습니다. 모델은 390px 기준 양쪽 여백을 25px, 사진 비율을 1.38:1, 제목 크기를 36px로 추정했습니다.</p>
+          <div class="source-links"><a class="prompt-link" href="pro-first-prompt.txt">이미지 프롬프트 원문 ↗</a><a class="prompt-link" href="e-rules.json">그림에서 읽은 규칙 ↗</a></div>
+        </article>
+      </div>
+    </section>
+    <section aria-labelledby="measurements">
+      <h2 id="measurements">실제 화면과 제작 사용량</h2>
+      <p class="lead">390 × 844px 브라우저에서 실행한 첫 화면을 CSS 픽셀로 쟀습니다. 너비와 높이는 1px 단위로 반올림했습니다.</p>
+      <div class="metric-scroll"><table class="metrics">
+        <thead><tr><th scope="col">측정 항목</th><th scope="col">D · 규칙 먼저</th><th scope="col">E · 이미지 먼저</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">제목·사진·버튼 왼쪽 여백</th><td>16px</td><td>25px</td></tr>
+          <tr><th scope="row">화면 제목 크기</th><td>32px</td><td>36px</td></tr>
+          <tr><th scope="row">사진 너비 × 높이</th><td>358 × 201px</td><td>340 × 246px</td></tr>
+          <tr><th scope="row">주 버튼 높이</th><td>48px</td><td>48px</td></tr>
+          <tr><th scope="row">주 버튼 모서리</th><td>반경 8px</td><td>양끝이 둥근 모양</td></tr>
+          <tr><th scope="row">하단 탭 한 개의 터치 영역</th><td>173 × 72px</td><td>195 × 65px</td></tr>
+          <tr><th scope="row">Codex 호출과 토큰</th><td>2회 · 48,554토큰</td><td>3회 · 59,708토큰</td></tr>
+          <tr><th scope="row">Codex 호출 시간 합계</th><td>264.6초</td><td>292.7초</td></tr>
+        </tbody>
+      </table></div>
+      <p class="lead">D는 구현과 보정에, E는 규칙 분석·구현·보정에 Codex를 사용했습니다. 호출 시간에는 이미지 생성, 브라우저 검수, 배포가 빠져 있습니다. Higgsfield의 시안 생성 견적은 D와 E 각각 한 장에 2크레딧이었습니다.</p>
+    </section>
+    <section class="process" aria-labelledby="process">
+      <h2 id="process">동네책방을 만든 과정</h2>
+      <ol>
+        <li><b>사용자 동선 정하기</b><p>서점을 열고 신간을 확인한 뒤 책장에 담는 세 화면을 정했습니다. 기획에 주소, 영업시간과 도서 정보를 담았습니다.</p></li>
+        <li><b>두 방식으로 시안 만들기</b><p>D에서는 규칙을 적어 시안을 만들었습니다. E에서는 새 시안을 먼저 받아 디자인 규칙을 추출했습니다.</p></li>
+        <li><b>코드로 옮기기</b><p>코딩 모델에 각 시안과 규칙을 함께 보냈습니다. 버튼을 누르면 화면이 바뀌고 책을 담거나 지울 수 있습니다.</p></li>
+        <li><b>실측 후 수정·검수</b><p>D의 브랜드 글자를 20px에서 16px로, E의 소개 문구와 사진 사이를 49px에서 25px로 고쳤습니다. 두 앱에서 신간 열기, 담기, 책장 확인, 새로고침 후 보관, 삭제를 확인했습니다.</p></li>
+      </ol>
+    </section>
+    <section aria-labelledby="apps">
+      <h2 id="apps">신간과 책장까지 비교하기</h2>
+      <p class="lead">두 앱을 같은 크기로 촬영했습니다. 화면을 바꿔 사진, 목록과 버튼에 같은 규칙이 이어지는지 확인해 보세요.</p>
+      <div class="tabs" role="group" aria-label="비교할 화면">
+        <input id="scene-home" type="radio" name="scene" value="home" checked><label for="scene-home">첫 화면</label>
+        <input id="scene-release" type="radio" name="scene" value="release"><label for="scene-release">신간</label>
+        <input id="scene-shelf" type="radio" name="scene" value="shelf"><label for="scene-shelf">내 책장</label>
+        <div class="gallery head-to-head" tabindex="0" aria-label="앱 제작 방법별 화면">
+          <figure>
+            <figcaption>D · 규칙 먼저</figcaption>
+            <a class="scene home" href="d-home.webp"><img src="d-home.webp" width="390" height="844" loading="lazy" alt="규칙 먼저 · 우리 동네 서점 크게 보기"></a>
+            <a class="scene release" href="d-release.webp"><img src="d-release.webp" width="390" height="844" loading="lazy" alt="규칙 먼저 · 서점의 신간 크게 보기"></a>
+            <a class="scene shelf" href="d-shelf.webp"><img src="d-shelf.webp" width="390" height="844" loading="lazy" alt="규칙 먼저 · 내 책장 크게 보기"></a>
+            <a class="launch" href="demo.html?app=d" aria-label="D 규칙 먼저 앱 실행">앱 열기 ↗</a>
+          </figure>
+          <figure>
+            <figcaption>E · 이미지 먼저</figcaption>
+            <a class="scene home" href="e-home.webp"><img src="e-home.webp" width="390" height="844" loading="lazy" alt="이미지 먼저 · 우리 동네 서점 크게 보기"></a>
+            <a class="scene release" href="e-release.webp"><img src="e-release.webp" width="390" height="844" loading="lazy" alt="이미지 먼저 · 서점의 신간 크게 보기"></a>
+            <a class="scene shelf" href="e-shelf.webp"><img src="e-shelf.webp" width="390" height="844" loading="lazy" alt="이미지 먼저 · 내 책장 크게 보기"></a>
+            <a class="launch" href="demo.html?app=e" aria-label="E 이미지 먼저 앱 실행">앱 열기 ↗</a>
+          </figure>
+        </div>
+      </div>
+    </section>
+    <details class="legacy">
+      <summary>이전 실험 A·B·C와 원본 시안</summary>
+      <section aria-labelledby="earlier">
+        <h2 id="earlier">처음 제작한 세 가지 앱</h2>
+        <p class="lead">A에는 요구사항을, B와 C에는 이미지 시안도 전달했습니다. 세 앱에서 사용한 서점 사진은 같습니다.</p>
+      <div class="tabs" role="group" aria-label="비교할 화면">
+        <input id="legacy-scene-home" type="radio" name="legacy-scene" value="home" checked><label for="legacy-scene-home">첫 화면</label>
+        <input id="legacy-scene-release" type="radio" name="legacy-scene" value="release"><label for="legacy-scene-release">신간</label>
+        <input id="legacy-scene-shelf" type="radio" name="legacy-scene" value="shelf"><label for="legacy-scene-shelf">내 책장</label>
+        <p class="mobile-hint">옆으로 넘겨 다른 앱과 비교하세요.</p>
+        <div class="gallery " tabindex="0" aria-label="앱 제작 방법별 화면">
+          <figure>
+            <figcaption>A · 요구사항만</figcaption>
+            <a class="scene home" href="a-home.webp"><img src="a-home.webp" width="390" height="844" loading="lazy" alt="요구사항만 · 우리 동네 서점 크게 보기"></a>
+            <a class="scene release" href="a-release.webp"><img src="a-release.webp" width="390" height="844" loading="lazy" alt="요구사항만 · 서점의 신간 크게 보기"></a>
+            <a class="scene shelf" href="a-shelf.webp"><img src="a-shelf.webp" width="390" height="844" loading="lazy" alt="요구사항만 · 내 책장 크게 보기"></a>
+            <a class="launch" href="demo.html?app=a" aria-label="A 요구사항만 앱 실행">앱 열기 ↗</a>
+          </figure>
+          <figure>
+            <figcaption>B · GPT Image 2 시안</figcaption>
+            <a class="scene home" href="b-home.webp"><img src="b-home.webp" width="390" height="844" loading="lazy" alt="GPT Image 2 시안 · 우리 동네 서점 크게 보기"></a>
+            <a class="scene release" href="b-release.webp"><img src="b-release.webp" width="390" height="844" loading="lazy" alt="GPT Image 2 시안 · 서점의 신간 크게 보기"></a>
+            <a class="scene shelf" href="b-shelf.webp"><img src="b-shelf.webp" width="390" height="844" loading="lazy" alt="GPT Image 2 시안 · 내 책장 크게 보기"></a>
+            <a class="launch" href="demo.html?app=b" aria-label="B GPT Image 2 시안 앱 실행">앱 열기 ↗</a>
+          </figure>
+          <figure>
+            <figcaption>C · Nano Banana 2 시안</figcaption>
+            <a class="scene home" href="c-home.webp"><img src="c-home.webp" width="390" height="844" loading="lazy" alt="Nano Banana 2 시안 · 우리 동네 서점 크게 보기"></a>
+            <a class="scene release" href="c-release.webp"><img src="c-release.webp" width="390" height="844" loading="lazy" alt="Nano Banana 2 시안 · 서점의 신간 크게 보기"></a>
+            <a class="scene shelf" href="c-shelf.webp"><img src="c-shelf.webp" width="390" height="844" loading="lazy" alt="Nano Banana 2 시안 · 내 책장 크게 보기"></a>
+            <a class="launch" href="demo.html?app=c" aria-label="C Nano Banana 2 시안 앱 실행">앱 열기 ↗</a>
+          </figure>
+        </div>
+      </div>
+        <div class="results"><p><strong>첫 화면 실측값</strong>　A의 사진은 358 × 201px, B는 390 × 267px, C는 262 × 169px입니다. 주 버튼은 화면 위에서 A는 678px, B와 C는 578px 지점에서 시작합니다.</p></div>
+      </section>
+    <section class="reference-intro" aria-labelledby="mock">
+      <h2 id="mock">처음 비교한 이미지 시안</h2>
+      <p class="lead">세 모델에 같은 과제를 한 번씩 주었습니다. 제목과 버튼 문구를 지정하고 주소와 영업시간을 표시할 자리를 요청했습니다.</p>
+      <div class="references" tabindex="0" aria-label="처음 비교한 시안 세 장">
+        <figure><a href="reference.webp"><img src="reference.webp" loading="lazy" alt="GPT Image 2로 그린 동네책방 첫 화면"></a><figcaption>GPT Image 2</figcaption><p>큰 제목, 가득 찬 사진, 매장 정보와 버튼이 이어집니다. B를 만들 때 이 시안을 썼습니다.</p></figure>
+        <figure><a href="nano-pro.webp"><img src="nano-pro.webp" loading="lazy" alt="Nano Banana Pro로 그린 이전 동네책방 시안"></a><figcaption>이전 Nano Banana Pro</figcaption><p>너비 698px인 이 그림에서 버튼의 왼쪽은 사진보다 약 31px 안쪽입니다. 영업시간처럼 작은 글자는 일부 형태가 흐트러졌습니다.</p></figure>
+        <figure><a href="nano-2.webp"><img src="nano-2.webp" loading="lazy" alt="Nano Banana 2로 그린 동네책방 첫 화면"></a><figcaption>Nano Banana 2</figcaption><p>비대칭으로 자른 사진 위에 캡션을 겹쳤습니다. C를 만들 때 이 시안을 썼습니다.</p></figure>
+      </div>
+    </section>
+    </details>
+    <footer>같은 과제로 각 방식의 결과를 한 번씩 비교했습니다. D와 E의 시안은 Nano Banana Pro 1K, 세로 9:16 설정으로 생성했습니다. 두 이미지의 실제 크기는 768 × 1376px입니다.</footer>
+  </main>
+</body>
+</html>

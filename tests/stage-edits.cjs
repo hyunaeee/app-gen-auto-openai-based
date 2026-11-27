@@ -29,8 +29,10 @@ function fixtures() {
   const specialists=fixtureMode==='specialist-demo';
   if(specialists)seed.stage=1;
   if(fixtureMode==='ui-mock')seed.stage=3;
-  const generatedMock=['ui-mock-auto','ui-mock-generated'].includes(fixtureMode);
+  const generatedMock=['ui-mock-auto','ui-mock-generated','ui-mock-pro'].includes(fixtureMode);
+  const proAvailable=['ui-mock-pro','ui-mock-home'].includes(fixtureMode);
   if(generatedMock)Object.assign(seed,{stage:3,mode:fixtureMode==='ui-mock-auto'?'auto':'guided',automaticUIMock:fixtureMode==='ui-mock-auto'});
+  if(fixtureMode==='ui-mock-pro')Object.assign(seed,{mode:'auto',automaticUIMock:true,uiMockProvider:'higgsfield',uiMockOrder:'image-first'});
   if(fixtureMode==='crew-directory')seed.specialistRuns=[{roleId:'danbi',stage:2,status:'done',purpose:'회귀 검토',deliverable:'저장 후 목록에 표시되는지 확인했습니다.',at:Date.now()}];
   const imageFixture=fixtureMode.startsWith('images-');
   if(imageFixture){
@@ -58,22 +60,30 @@ function fixtures() {
   window.OfficeProjectVault=Vault;
   window.record=async()=>store.decode(await store.read(id));
   window.OfficeConnection={
-    workspace:{subject:'A'.repeat(43),isOwner:true,uiMockReferenceVersion:1,imageGenerationAvailable:imageFixture||generatedMock,specialistWorkflowVersion:specialists?1:0,...(supervised?{agentWorkflowVersion:1}:{})},async ensure(force){if(force)fixture.reconnections++;return {...this.workspace,vaultKey:btoa('0'.repeat(32))};},
+    workspace:{subject:'A'.repeat(43),isOwner:true,uiMockReferenceVersion:1,imageGenerationAvailable:!proAvailable&&(imageFixture||generatedMock),uiMockProviderVersion:proAvailable?1:0,higgsfieldImageAvailable:proAvailable,specialistWorkflowVersion:specialists?1:0,...(supervised?{agentWorkflowVersion:1}:{})},async ensure(force){if(force)fixture.reconnections++;return {...this.workspace,vaultKey:btoa('0'.repeat(32))};},
     async api(name,data){
       if(fixtureMode==='ui-mock'&&name==='build')fixture.referenceSent=data.phase==='final'&&OfficeUIMock.valid(data.uiMockReference);
       if(generatedMock && name==='design-image'){
         if(data.stage!=='ui-mock'||!data.screen||data.target!=='web')throw Error('Unexpected UI mock request');
+        if(proAvailable?data.provider!=='higgsfield':data.provider!==undefined)throw Error('Wrong paid provider selected');
+        if(fixtureMode==='ui-mock-pro'&&data.order!=='image-first')throw Error('Wrong image generation order');
         sessionStorage.setItem('mock-generations',String(Number(sessionStorage.getItem('mock-generations'))+1));
         const canvas=document.createElement('canvas');canvas.width=64;canvas.height=32;
         canvas.getContext('2d').fillRect(1,1,20,10);
-        return {model:'gpt-image-2',stage:'ui-mock',alt:'화면 시안',dataUrl:canvas.toDataURL('image/jpeg')};
+        return {model:proAvailable?'nano_banana_pro':'gpt-image-2',stage:'ui-mock',alt:'화면 시안',dataUrl:canvas.toDataURL(proAvailable?'image/png':'image/jpeg')};
+      }
+      if(fixtureMode==='ui-mock-pro'&&name==='specialist'&&data.inspectUIMock){
+        sessionStorage.setItem('mock-inspections',String(Number(sessionStorage.getItem('mock-inspections'))+1));
+        return {roleId:'bora',uiMockRules:{digest:data.uiMockReference.digest,referenceWidth:1280,observations:['제목 아래 버튼이 있습니다.'],estimates:{insetLeftPx:24,insetRightPx:24,photoAspect:null,titlePx:32,buttonHeightPx:48,sectionGapPx:16},palette:['#334455'],uncertainties:['글꼴 종류']},usage:{model:'gpt-6.2-sol',inputTokens:120,outputTokens:40}};
       }
       if(generatedMock&&name==='build'){
         fixture.referenceSent=data.phase==='final'&&OfficeUIMock.valid(data.uiMockReference);
+        if(fixtureMode==='ui-mock-pro'&&data.uiMockRules?.digest!==data.uiMockReference.digest)throw Error('Extracted design rules missing');
         if(!fixture.referenceSent)throw Error('Generated UI reference missing');
-        if(fixtureMode==='ui-mock-auto'&&!sessionStorage.getItem('build-started')){
+        if(['ui-mock-auto','ui-mock-pro'].includes(fixtureMode)&&!sessionStorage.getItem('build-started')){
           sessionStorage.setItem('build-started','1');await new Promise(()=>{});
         }
+        if(fixtureMode==='ui-mock-pro')return {html:html('시안에서 읽은 규칙을 쓴 화면'),acceptanceTests:[],usedUIMockReference:true,uiMockRulesDigest:data.uiMockRules.digest};
       }
       const last=data.stageRequests?.at(-1), state=await record();
       fixture.calls.push({name,stage:last?.stage,text:last?.text,designId:data.design?.id,handoffStage:data.handoffStage,durable:state.stageRequests?.find(r=>r.text===last?.text)?.state});
@@ -256,6 +266,14 @@ function fixtures() {
     await fonts.getByRole('radio',{name:'시안 기본 글꼴'}).check();await until(async()=>!(await state(activePage)).fontId);
     await active.context.close();
     const mock=await setup('ui-mock'),mockPage=mock.page;
+    await mockPage.locator('.ui-mock-picker summary').click();
+    await mockPage.getByRole('button',{name:'Nano Banana Pro 프롬프트 보기'}).click();
+    const briefField=mockPage.getByLabel('이 프로젝트의 UI 프롬프트');
+    assert.match(await briefField.inputValue(),/독서실/);assert.match(await briefField.inputValue(),/12-column/);
+    assert.equal(await mockPage.getByRole('button',{name:'Nano Banana Pro로 UI 시안 만들기'}).isDisabled(),true);
+    await mock.context.grantPermissions(['clipboard-read','clipboard-write']);
+    await mockPage.getByRole('button',{name:'프롬프트 복사'}).click();
+    assert.equal((await mockPage.evaluate(()=>navigator.clipboard.readText())).replaceAll('\r\n','\n'),await briefField.inputValue());
     const upload=mockPage.getByLabel('시안 파일 · PNG, JPEG');
     const file=await mockPage.evaluate(()=>{
       const canvas=document.createElement('canvas');canvas.width=1800;canvas.height=900;
@@ -289,6 +307,39 @@ function fixtures() {
     await until(async()=>(await state(generatedAuto.page)).stage>=4);
     assert.equal(await generatedAuto.page.evaluate(()=>sessionStorage.getItem('mock-generations')),'1');
     await generatedAuto.context.close();
+    const pro=await setup('ui-mock-pro');
+    await until(async()=>pro.page.evaluate(()=>sessionStorage.getItem('build-started')==='1'));
+    assert.equal((await state(pro.page)).imageAttempts['ui-mock'].request.provider,'higgsfield');
+    await pro.page.reload();
+    await until(async()=>pro.page.evaluate(()=>fixture.referenceSent===true));
+    await until(async()=>(await state(pro.page)).stage>=4);
+    assert.equal(await pro.page.evaluate(()=>sessionStorage.getItem('mock-generations')),'1');
+    assert.equal(await pro.page.evaluate(()=>sessionStorage.getItem('mock-inspections')),'1');
+    assert.equal((await state(pro.page)).uiMockRules.estimates.titlePx,32);
+    assert((await state(pro.page)).workflowHistory.some(row=>row.title.includes('시안에서 규칙 읽기')&&row.state==='done'));
+    assert((await state(pro.page)).workflowHistory.some(row=>row.title.includes('Nano Banana Pro')&&row.state==='done'));
+    await pro.context.close();
+    const home=await setup('ui-mock-home'),homePage=home.page;
+    await homePage.goto(url.split('#')[0]+'#home');await homePage.locator('#brief').fill('아이폰 미술관 전시표를 보관하는 티켓 지갑');
+    await homePage.locator('.ui-mock-picker summary').click();
+    await homePage.getByRole('button',{name:'Nano Banana Pro 프롬프트 보기'}).click();
+    const homePrompt=homePage.getByLabel('이 프로젝트의 UI 프롬프트');
+    assert.match(await homePrompt.inputValue(),/미술관 전시표/);assert.match(await homePrompt.inputValue(),/4-column/);
+    await homePage.locator('#target').selectOption('web');
+    assert.match(await homePrompt.inputValue(),/12-column/);
+    await homePage.getByLabel('시안 제작 순서').selectOption('image-first');
+    assert.match(await homePrompt.inputValue(),/Choose your own composition/);
+    assert.doesNotMatch(await homePrompt.inputValue(),/12-column/);
+    await homePage.locator('.design-image-options summary').click();
+    assert.equal(await homePage.getByLabel('시안 생성 모델').inputValue(),'higgsfield');
+    await homePage.locator('#auto-ui-mock').check();await homePage.locator('.mo-submit').click();
+    await until(async()=>homePage.evaluate(async()=>{
+      const id=location.hash.split('/')[1];
+      if(!id||id==='p-test-revisions')return false;
+      const row=await store.read(id);if(!row)return false;
+      const p=await store.decode(row);return p.automaticUIMock===true&&p.uiMockProvider==='higgsfield'&&p.uiMockOrder==='image-first';
+    }));
+    await home.context.close();
     const actual=await setup('specialist-demo'),activePanel=actual.page.locator('.specialist-panel');
     assert.equal(await activePanel.locator('[data-specialist-role] option').count(),15);
     await activePanel.getByLabel('호출할 직무').selectOption('sol');

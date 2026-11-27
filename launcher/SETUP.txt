@@ -31,3 +31,9 @@ start-naoner.cmd를 실행하고 작업하는 동안 창을 열어 두세요. �
   .\start-naoner.cmd --use 설치ID
 
 이전에 초대된 설치 키를 복구하면 같은 클라우드 작업 공간에 연결됩니다. PC와 복구 파일을 모두 잃으면 기존 설치의 암호화된 프로젝트를 열 수 없습니다.
+
+
+Nano Banana Pro UI 시안 자동 생성 (선택)
+터미널에서 npm install -g @higgsfield/cli 를 실행한 다음 실행기 폴더에서 아래 명령을 실행하세요.
+  .\start-naoner.cmd --higgsfield-login
+공식 로그인 창에서 본인 Higgsfield 계정을 연결하고 나오너 작업실을 다시 여세요. 나오너 전용 프로필은 개인 기본 워크스페이스에서만 이미지 생성을 허용합니다. 생성마다 본인의 Higgsfield 크레딧을 사용합니다.

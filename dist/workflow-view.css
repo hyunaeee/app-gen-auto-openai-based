@@ -80,6 +80,12 @@
 .ui-mock-picker img { display: block; max-width: min(100%,220px); max-height: 175px; object-fit: contain; border: 1px solid #646964; border-radius: .35rem; }
 .ui-mock-picker input[type="file"] { display: block; max-width: 100%; color: #ddd; margin: .3rem 0; }
 .ui-mock-picker [role="status"]:empty { display:none; }
+.ui-mock-picker .mock-brief textarea { box-sizing:border-box; width:100%; min-height:7rem; padding:.6rem; color:inherit; background:#161918; border:1px solid #555d59; border-radius:.35rem; font:inherit; font-size:.78rem; }
+.ui-mock-picker .mock-actions { display:flex; gap:.5rem .8rem; align-items:center; flex-wrap:wrap; margin:.45rem 0; }
+.ui-mock-picker .mock-actions a { color:var(--key-text,#85dbc0); font-size:.8rem; }
+.mock-rules { margin:.65rem 0; font-size:.84rem; }
+.mock-rules > summary { cursor:pointer; font-weight:600; }
+.mock-rules :is(ul,p) { padding-inline-start:1.15rem; color:#d0d5d2; line-height:1.55; }
 .finished-project { margin-block: .85rem; padding: clamp(.65rem, 2vw, 1.2rem); min-width: 0; background: #191c1a; border: 1px solid #383e3a; border-radius: .7rem; }
 .finished-project > header { display: flex; gap: .6rem; align-items: center; justify-content: space-between; margin-bottom: .7rem; }
 .finished-project h2 { margin: 0; font-size: clamp(1.05rem, 2vw, 1.28rem); letter-spacing: -.035em; }

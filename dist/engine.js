@@ -478,7 +478,7 @@
   }
 
   // Runs only inside the temporary sandbox, with a fresh, opaque origin.
-  function browserProbe(ticket, local, cases, layout, layoutOnly, inspectMap, componentLabels) {
+  function browserProbe(ticket, local, cases, layout, layoutOnly, inspectMap, componentLabels, referenceGrid) {
     if(inspectMap)document.documentElement.setAttribute('data-mo-map-probe','');
     const faults = [];
     addEventListener('error', e => { if (e.message) faults.push(String(e.message).slice(0,160)); });
@@ -627,6 +627,22 @@
         result('브라우저 렌더링',visible,visible ? '격리된 브라우저 창에서 내용과 레이아웃을 확인했습니다.' : '브라우저에 표시 가능한 본문을 확인하지 못했습니다.','block');
         observeComponents();
         const viewport = document.documentElement.clientWidth || innerWidth;
+        if(referenceGrid){
+          const device=innerWidth<referenceGrid.desktopMinWidth?'모바일':'데스크톱';
+          const expected=device==='모바일'?referenceGrid.mobile:referenceGrid.desktop;
+          const screen=[...body.querySelectorAll('[data-office-screen="0"]')].find(shown)||body;
+          const wrapper=screen.matches('.mo-screen-grid')?screen:[...screen.querySelectorAll('.mo-screen-grid')].find(shown)||screen.closest('.mo-screen-grid');
+          const css=wrapper&&getComputedStyle(wrapper);
+          const columns=css?.gridTemplateColumns.match(/(?:^|\s)\d+(?:\.\d+)?px(?=\s|$)/g)?.length||0;
+          const aligned=css&&columns===expected.columns&&Math.abs(parseFloat(css.columnGap)-expected.gutter)<=1
+            &&Math.abs(parseFloat(css.paddingInlineStart)-expected.margin)<=1&&Math.abs(parseFloat(css.paddingInlineEnd)-expected.margin)<=1;
+          result('화면 그리드 · '+device,Boolean(aligned),css?columns+'열 · 거터 '+css.columnGap+' · 좌우 안쪽 여백 '+css.paddingInlineStart+' / '+css.paddingInlineEnd:'첫 화면에서 .mo-screen-grid를 측정하지 못했습니다.','note');
+          const anchors=[...screen.querySelectorAll('[data-mo-keyline="content"]')].filter(shown);
+          const starts=anchors.map(el=>{const rect=el.getBoundingClientRect();return getComputedStyle(screen).direction==='rtl'?rect.right:rect.left;});
+          const spread=starts.length>=2?Math.max(...starts)-Math.min(...starts):null;
+          result('콘텐츠 키라인 · '+device,spread!==null&&spread<=2,spread!==null?
+            starts.length+'개 요소 · 시작점 간 최대 차이 '+spread.toFixed(1)+'px':'같은 시작선에 표시한 요소가 두 개보다 적습니다.','note');
+        }
         if(layout){
           const usable=el=>shown(el)&&el.getBoundingClientRect().width>=8&&el.getBoundingClientRect().height>=4;
           const root=[...body.querySelectorAll('[data-mo-composition]')].find(usable);
@@ -672,7 +688,7 @@
           }
           result('지도 핀 선택과 이동',passes,innerWidth+'px · 좌표 입력, 핀 선택과 좌표 표시, 삭제 '+(passes?'확인':'미확인'),'block');
         }
-        if(layoutOnly){await verifyMap();parent.postMessage({officeProbe:ticket,checks:output.filter(row=>row.label.startsWith('후보 레이아웃')||row.label==='지도 핀 선택과 이동')},'*');return;}
+        if(layoutOnly){await verifyMap();parent.postMessage({officeProbe:ticket,checks:output.filter(row=>row.label.startsWith('후보 레이아웃')||row.label.startsWith('화면 그리드')||row.label.startsWith('콘텐츠 키라인')||row.label==='지도 핀 선택과 이동')},'*');return;}
         const contentWidth = document.documentElement.scrollWidth;
         const fits = contentWidth > 0 && contentWidth <= viewport + 2;
         result('모바일 가로 너비',fits,viewport + 'px 창에서 콘텐츠 너비는 ' + contentWidth + 'px입니다.','note');
@@ -746,7 +762,7 @@
       };
       const timer = setTimeout(() => finish([{...check('브라우저 검수 환경',false,'검사 프레임에서 제한 시간 안에 결과를 받지 못했습니다. 스튜디오 탭을 표시한 뒤 현재 소스로 다시 검수해 주세요.', 'block'),environment:true}]),6500 + plan.cases.reduce((n,t)=>n+t.steps.length*550,0));
       window.addEventListener('message',receive);
-      const args=[ticket,typeof project.generatedHtml!=='string',layoutOnly&&!mapInstalled?[]:plan.cases,project.composition?.layout||null,layoutOnly,mapInstalled,componentLabels];
+      const args=[ticket,typeof project.generatedHtml!=='string',layoutOnly&&!mapInstalled?[]:plan.cases,project.composition?.layout||null,layoutOnly,mapInstalled,componentLabels,referenceGrid];
       const probe = '<script>(' + browserProbe.toString() + ')(...' + encodeData(args) + ');<\/script>';
       frame.srcdoc = displayed.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/i, policy => policy + probe);
       document.body.append(host);
@@ -755,7 +771,8 @@
     const mapInstalled=Boolean(globalThis.OfficeMaps?.installed(source));
     const componentKit=globalThis.OfficeScreenComponents;
     const componentLabels=componentKit?.installed(source)?Object.fromEntries(componentKit.catalog().map(({kind,label})=>[kind,label])):null;
-    const checksByWidth=await Promise.all(project.composition||mapInstalled?[inspectViewport(375,false),inspectViewport(1024,true)]:[inspectViewport(375,false)]);
+    const referenceGrid=source.includes('<meta name="mo-ui-reference" content="1">')?globalThis.OfficeDesignLibrary?.layoutGrid:null;
+    const checksByWidth=await Promise.all(project.composition||mapInstalled||referenceGrid?[inspectViewport(375,false),inspectViewport(1024,true)]:[inspectViewport(375,false)]);
     const all=checksByWidth.flat();
     if(!mapInstalled)return {fingerprint,checks:all};
     const mapRows=all.filter(row=>row.label==='지도 핀 선택과 이동');

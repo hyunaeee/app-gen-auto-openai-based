@@ -8,6 +8,7 @@ import { job } from './jobs.mjs';
 import { vaultRequest, vaultBodyLimit } from './vault.mjs';
 import { exportWithPassword } from './recovery.mjs';
 import { designImage, imageGenerationAvailable } from './design-image.mjs';
+import {higgsfieldImageAvailable,loginPersonalHiggsfield} from './higgsfield-image.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const ttl=7200000;
@@ -27,7 +28,7 @@ async function readBody(req,limit=maxBody) {
 }
 function checkNonce(value){return typeof value==='string'&&/^[A-Za-z0-9_-]{43}$/.test(value)&&Buffer.from(value,'base64url').toString('base64url')===value;}
 
-export function createBridge({folder=root,read=readAccount,login=startLogin,runJob=job,renderImage=designImage,hasImageKey=imageGenerationAvailable,origins,port=4317}={}) {
+export function createBridge({folder=root,read=readAccount,login=startLogin,runJob=job,renderImage=designImage,hasImageKey=imageGenerationAvailable,hasPersonalHiggsfield=higgsfieldImageAvailable,origins,port=4317}={}) {
   const tokens=new Map();
   const operations=new Map();
   const validOperation=id=>typeof id==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id);
@@ -46,7 +47,7 @@ export function createBridge({folder=root,read=readAccount,login=startLogin,runJ
   async function perform(kind,payload,owner,signal){
     if(kind==='design-image'){
       await checkAccount(owner);
-      return renderImage(payload,{signal});
+      return renderImage(payload,{signal,folder});
     }
     return runJob(kind,payload,{ownerCheck:owner.assertAccount,signal});
   }
@@ -84,7 +85,7 @@ export function createBridge({folder=root,read=readAccount,login=startLogin,runJ
         tokens.set(token,{origin,installationId:owner.installationId,expires:now+ttl});
         return status(res,200,{
           assertion:owner.assertion(origin,body.nonce),publicKey:owner.publicPem,installationId:owner.installationId,
-          token,vaultKey:owner.vaultKey,resumableJobs:true,modelPolicyVersion:1,agentWorkflowVersion:1,specialistWorkflowVersion:1,designReferenceVersion:1,screenComponentVersion:1,stageSkillsVersion:1,uiMockReferenceVersion:1,imageGenerationAvailable:hasImageKey(),profile:{email:account.email.trim(),nickname:await readNickname(folder,owner)}
+          token,vaultKey:owner.vaultKey,resumableJobs:true,modelPolicyVersion:1,agentWorkflowVersion:1,specialistWorkflowVersion:1,designReferenceVersion:1,screenComponentVersion:1,stageSkillsVersion:1,uiMockReferenceVersion:1,uiMockProviderVersion:1,imageGenerationAvailable:hasImageKey(),higgsfieldImageAvailable:await hasPersonalHiggsfield(folder),profile:{email:account.email.trim(),nickname:await readNickname(folder,owner)}
         });
       }
       const credential=req.headers.authorization?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1];
@@ -99,7 +100,7 @@ export function createBridge({folder=root,read=readAccount,login=startLogin,runJ
         const body=await readBody(req,vaultAction==='put'?vaultBodyLimit:4096);
         return status(res,200,await vaultRequest(folder,owner.vaultKey,vaultAction,body));
       }
-      const body=await readBody(req,req.url==='/api/design-image'?64000:req.url==='/api/build'?maxBody+4*Math.ceil(600*1024/3)+512:maxBody);
+      const body=await readBody(req,req.url==='/api/design-image'?64000:['/api/build','/api/specialist'].includes(req.url)?maxBody+4*Math.ceil(600*1024/3)+512:maxBody);
       if(req.url==='/api/job-status'||body.operationId!==undefined){
         if(!validOperation(body.operationId))throw new StudioError(400,'invalid_operation','작업 번호를 확인할 수 없습니다.');
         const key=[owner.installationId,origin,body.operationId].join('|');
@@ -157,6 +158,10 @@ export function serveBridge(options={}){
 }
 async function main(){
   const args=process.argv.slice(2);
+  if(args.length===1&&args[0]==='--higgsfield-login'){
+    const owner=await getOwner(root);owner.assertAccount(await authenticatedAccount());
+    await loginPersonalHiggsfield(root);console.log('Higgsfield 개인 워크스페이스에 연결했습니다.');return;
+  }
   if(args.length===1&&args[0]==='--init'){
     await enroll(root,await authenticatedAccount());console.log(JSON.stringify({ok:true,enrolled:true,publicKey:'config/owner-public.pem'}));return;
   }
@@ -167,7 +172,7 @@ async function main(){
     const owner=await getOwner(root),account=await authenticatedAccount();
     owner.assertAccount(account);await exportWithPassword(root,account,resolve(args[1]));return;
   }
-  if(args.length)throw new StudioError(400,'usage','node bridge/run.mjs [--init | --public-key | --export 파일]');
+  if(args.length)throw new StudioError(400,'usage','node bridge/run.mjs [--init | --public-key | --export 파일 | --higgsfield-login]');
   serveBridge();
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){main().catch(error=>{console.error(JSON.stringify({ok:false,code:error.code||'startup_failed',reason:error instanceof StudioError?error.message:'개인 실행기 초기화를 완료하지 못했습니다.'}));process.exitCode=1;});}
