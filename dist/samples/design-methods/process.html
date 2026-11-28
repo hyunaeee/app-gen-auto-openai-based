@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#151515">
+  <title>동네책방 제작 과정 | 나오너</title>
+  <link rel="icon" href="/assets/mark.svg">
+  <link rel="stylesheet" href="/studio.css">
+  <link rel="stylesheet" href="/design-board.css">
+  <link rel="stylesheet" href="process.css">
+  <script defer src="/artifact-security.js"></script>
+  <script defer src="/engine.js"></script>
+  <script defer src="/ui-kit-data.js"></script>
+  <script defer src="/ui-kits.js"></script>
+  <script defer src="/design-board.js"></script>
+  <script defer src="wireframe.js"></script>
+  <script defer src="process.js"></script>
+</head>
+<body>
+  <main>
+    <nav class="sample-nav" aria-label="동네책방 둘러보기">
+      <a href="/"><img src="/assets/mark.svg" width="24" height="24" alt="">나오너 작업실</a>
+      <a href="demo.html?app=f">완성 앱 열기 <span aria-hidden="true">→</span></a>
+    </nav>
+    <header class="sample-head">
+      <h1>동네책방이 만들어지는 과정</h1>
+      <p>나오너는 앱을 기획, 와이어프레임, 기능·보안 검수, 디자인, 출시 준비의 다섯 단계로 만듭니다. 공개 예시인 동네책방을 이 순서로 열어 보세요. 로그인 없이 단계마다 화면을 직접 눌러 볼 수 있습니다.</p>
+    </header>
+    <div class="process-bar">
+      <ol class="process-steps" aria-label="제작 단계">
+        <li><button type="button" data-go="0"><b>1</b>기획</button></li>
+        <li><button type="button" data-go="1"><b>2</b>와이어프레임</button></li>
+        <li><button type="button" data-go="2"><b>3</b>기능·보안 검수</button></li>
+        <li><button type="button" data-go="3"><b>4</b>디자인</button></li>
+        <li><button type="button" data-go="4"><b>5</b>출시 준비</button></li>
+      </ol>
+      <button type="button" class="process-play" data-play aria-pressed="false">처음부터 자동 재생</button>
+    </div>
+    <noscript>단계별 화면을 보려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>
+
+    <section class="process-stage" data-stage="0" aria-labelledby="stage-plan" hidden>
+      <div class="process-copy">
+        <h2 id="stage-plan" tabindex="-1">기획 · 무엇을 만들지 정합니다</h2>
+        <p>먼저 누가 쓰는 앱인지, 어떤 기능과 화면이 필요한지 정합니다. 동네책방은 아래 내용으로 정했습니다. 오른쪽 휴대폰에는 사용자가 거쳐 갈 세 화면이 순서대로 나타납니다.</p>
+        <dl class="process-facts" data-plan></dl>
+      </div>
+      <div class="process-view" data-plan-phone></div>
+    </section>
+
+    <section class="process-stage process-wide" data-stage="1" aria-labelledby="stage-wire" hidden>
+      <div class="process-copy">
+        <h2 id="stage-wire" tabindex="-1">와이어프레임 · 색을 입히기 전에 동선을 눌러 봅니다</h2>
+        <p>기획에서 정한 세 화면을 회색 뼈대로 만들었습니다. 휴대폰 화면에서 서점을 고르고 ‘책장에 담기’를 눌러 보세요. 고른 책만 내 책장에 남습니다.</p>
+      </div>
+      <div class="process-view" id="process-board" aria-label="동네책방 화면 보드"></div>
+    </section>
+
+    <section class="process-stage" data-stage="2" aria-labelledby="stage-review" hidden>
+      <div class="process-copy">
+        <h2 id="stage-review" tabindex="-1">기능·보안 검수 · 동작하는 앱을 만들어 검사합니다</h2>
+        <p>오른쪽은 디자인 시안 없이 요구사항만으로 구현한 동네책방 A입니다. 아래 목록은 작업실에서 쓰는 검사기를 이 브라우저에서 방금 실행한 결과입니다. 검사기는 소스에 비밀키나 외부 전송 코드가 있는지 읽고, 격리된 창에서 앱을 열어 신간을 책장에 담아 봅니다.</p>
+        <div class="process-checks" data-checks="a"></div>
+      </div>
+      <div class="process-view" data-app="a"></div>
+    </section>
+
+    <section class="process-stage" data-stage="3" aria-labelledby="stage-design" hidden>
+      <div class="process-copy">
+        <h2 id="stage-design" tabindex="-1">디자인 · 규칙을 정하고 시안을 코드로 옮깁니다</h2>
+        <p>390px 화면에 4열 그리드, 양쪽 16px 여백, 4px 키라인을 먼저 정하고 Nano Banana Pro로 첫 화면 시안을 그렸습니다. 오른쪽의 동네책방 F는 이 그리드와 여백을 유지하면서 서점 사진과 책 표지, 빈 책장 그림을 넣은 앱입니다. 서점 세 곳을 열어 신간을 담아 보세요.</p>
+        <figure class="process-mock">
+          <a href="pro-system.webp"><img src="pro-system.webp" width="768" height="1376" loading="lazy" alt="양옆에 치수가 적힌 동네책방 첫 화면 시안 크게 보기"></a>
+          <figcaption>규칙을 지정해 그린 시안입니다. 테두리의 눈금과 치수는 앱에 넣지 않았습니다. <a href="index.html#pro-comparison">시안 제작 방식 비교</a></figcaption>
+        </figure>
+      </div>
+      <div class="process-view" data-app="f"></div>
+    </section>
+
+    <section class="process-stage" data-stage="4" aria-labelledby="stage-release" hidden>
+      <div class="process-copy">
+        <h2 id="stage-release" tabindex="-1">출시 준비 · 마지막으로 검사하고 내보냅니다</h2>
+        <p>완성한 동네책방 F를 같은 검사기로 다시 확인합니다. 앱은 파일 하나로 내려받아 인터넷 없이 실행됩니다. 스토어 제출처럼 사람이 직접 해야 하는 일은 ‘사람이 확인’으로 남깁니다.</p>
+        <p class="process-actions"><a class="process-button" data-download hidden>앱 파일 받기</a><a class="process-button quiet" href="demo.html?app=f">완성 앱 크게 열기</a></p>
+        <div class="process-checks" data-checks="f"></div>
+      </div>
+      <div class="process-view" data-app="f"></div>
+    </section>
+
+    <nav class="process-pager" aria-label="단계 이동">
+      <button type="button" data-prev>← 이전 단계</button>
+      <button type="button" data-next>다음 단계 →</button>
+    </nav>
+    <p class="process-note">서점과 책은 시연용으로 지은 예시입니다. A와 F는 같은 요구사항으로 따로 구현한 앱이며, 검사 결과는 이 페이지를 연 브라우저에서 실행한 값이라 환경에 따라 달라질 수 있습니다.</p>
+  </main>
+</body>
+</html>

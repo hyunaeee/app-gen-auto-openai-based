@@ -776,7 +776,10 @@
           const controls = [...body.querySelectorAll('button,input,select,textarea,a[href]')].filter(el => !el.disabled && shown(el) && el.getBoundingClientRect().width > 0);
           const first = controls[0];
           if (first) first.focus();
-          result('초기 조작 요소', Boolean(first && document.activeElement === first), first ? '표시된 조작 요소 ' + controls.length + '개와 첫 요소의 키보드 포커스를 검사했습니다.' : '초기 화면에서 조작 요소를 찾지 못했습니다. 정적 화면이거나 추가 확인이 필요합니다.', 'note');
+          // A hidden cross-origin frame is not given focus, so focus() leaves the body active there.
+          // In that case, check that the first control is in the keyboard tab order.
+          const reachable = Boolean(first) && (document.activeElement === first || (!document.hasFocus() && first.tabIndex >= 0 && !first.closest('[inert]')));
+          result('초기 조작 요소', reachable, first ? '표시된 조작 요소 ' + controls.length + '개와 첫 요소의 키보드 포커스를 검사했습니다.' : '초기 화면에서 조작 요소를 찾지 못했습니다. 정적 화면이거나 추가 확인이 필요합니다.', 'note');
           if (!cases.length) result('핵심 기능 시나리오',false,'미검증 · 생성된 소스에 실행용 기능 시나리오가 제공되지 않았습니다.','note');
           for (const test of cases) await runCase(test,result);
         }
