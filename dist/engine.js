@@ -528,7 +528,7 @@
         const style=getComputedStyle(el);
         const chart=el.closest('[data-mo-data-chart],[data-mo-interactive-canvas]')||el.matches('meter,progress');
         if(chart)continue;
-        const label=(el.getAttribute('aria-label')||el.id||el.localName).slice(0,55);
+        const label=(el.getAttribute('aria-label')||el.id||el.localName+(el.classList[0]?'.'+el.classList[0]:'')).slice(0,55);
         const artRole=el.matches('[role="img"],.book-cover,.cover-art,.poster-art,[data-cover],[data-mo-slot="visual"]');
         const describesArt=/(?:^|[-_\s])(?:artwork|illustration|avatar|pictogram|thumbnail|poster|icon|mascot)(?:$|[-_\s])/i.test(el.getAttribute('class')||'');
         const graphical=el.getAttribute('aria-hidden')==='true'&&(el.children.length>1||style.clipPath!=='none'||(style.backgroundImage.match(/gradient\(/g)||[]).length>1);
@@ -789,7 +789,7 @@
         }
         if(measuredLabels.size)result('버튼·라벨 글자 대비',!lowContrast.size,'단색 배경의 텍스트 '+measuredLabels.size+'개 실측 · '+(lowContrast.size?[...lowContrast].slice(0,3).join(', '):'글자 크기별 대비 기준 충족'),'block');
         if(measuredGlyphs.size)result('탐색 아이콘 크기',!smallGlyphs.size,'탐색 아이콘 '+measuredGlyphs.size+'개 실측 · '+(smallGlyphs.size?[...smallGlyphs].slice(0,3).join(', '):'모두 18px 이상'),'note');
-        if(checkAssets)result('실제 이미지 표시',!badArtwork.size,badArtwork.size?'모델 이미지 연결을 확인하세요 · '+[...badArtwork].slice(0,6).join(', '):'검수 중 표시한 화면에서 모델 이미지와 큰 시각 요소를 대조했습니다.','block');
+        if(checkAssets)result('실제 이미지 표시',!badArtwork.size,badArtwork.size?'기획한 이미지 대신 직접 그린 큰 그림 요소가 있습니다. 해당 요소를 지우거나 기획한 이미지로 바꾸세요 · '+[...badArtwork].slice(0,6).join(', '):'검수 중 표시한 화면에서 모델 이미지와 큰 시각 요소를 대조했습니다.',checkAssets);
         await verifyMap();
       } catch(e) { faults.push(String(e.message || e).slice(0,160)); }
       result('초기 실행 오류',faults.length === 0, faults.length ? faults.join(' · ').slice(0,340) : '초기 실행에서 JavaScript 예외와 처리되지 않은 비동기 오류가 관찰되지 않았습니다.', 'block');
@@ -819,7 +819,8 @@
       const timeout=sampleGroup?7000+sampleGroup.records.length*5000:6500+plan.cases.reduce((n,t)=>n+t.steps.length*550,0);
       const timer = setTimeout(() => finish([{...check('브라우저 검수 환경',false,'검사 프레임에서 제한 시간 안에 결과를 받지 못했습니다. 스튜디오 탭을 표시한 뒤 현재 소스로 다시 검수해 주세요.', 'block'),environment:true}]),timeout);
       window.addEventListener('message',receive);
-      const checkAssets=project.visualAssetsVersion===1&&project.stage>=3&&!(project.stage===3&&project.generatedHtml===project.prototypeHtml);
+      // With no planned artwork there is no image to connect, so a large decorative element is reported without blocking the handoff.
+      const checkAssets=project.visualAssetsVersion===1&&project.stage>=3&&!(project.stage===3&&project.generatedHtml===project.prototypeHtml)&&(project.generatedSpec?.visualAssets?.length?'block':'note');
       const args=sampleGroup?[ticket,sampleGroup]:[ticket,typeof project.generatedHtml!=='string',layoutOnly&&!mapInstalled?[]:plan.cases,project.composition?.layout||null,layoutOnly,mapInstalled,componentLabels,referenceGrid,checkAssets];
       const inspect=sampleGroup?globalThis.OfficeSampleData.browserProbe:browserProbe;
       const probe = '<script>(' + inspect.toString() + ')(...' + encodeData(args) + ');<\/script>';

@@ -78,7 +78,8 @@ export function createHandler(options={}) {
   }
   const active=Boolean(principal);
   // The generated app and its smoke test use inline scripts inside opaque sandbox frames.
-  if (active && view==='home') res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' http://127.0.0.1:4317; frame-src 'self' blob: https://embed.figma.com https://www.openstreetmap.org/export/embed.html; worker-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'");
+  // Preview frames inherit this policy, and a generated app carries its font as a data: URL.
+  if (active && view==='home') res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' http://127.0.0.1:4317; frame-src 'self' blob: https://embed.figma.com https://www.openstreetmap.org/export/embed.html; worker-src 'self'; font-src 'self' data:; form-action 'none'; base-uri 'none'; frame-ancestors 'none'");
   if (view === 'session') {
     if (req.method === 'GET') {
       const nonce = randomBytes(32).toString('base64url');

@@ -20,7 +20,7 @@
   const labels={
     '작업실을 여는 중입니다':'Opening your workspace','개인 실행기와 저장된 프로젝트를 확인합니다.':'Checking the local launcher and your saved projects.',
     '실행기 연결이 필요합니다':'Connect your launcher','다시 연결':'Reconnect','로그인 화면':'Sign-in page',
-    '기획':'Planning','와이어프레임':'Wireframes','PO 검수':'Product review','디자인':'Design','출시':'Release',
+    '기획':'Planning','와이어프레임':'Wireframes','기능 검수':'Product review','PO 검수':'Product review','디자인':'Design','출시':'Release',
     '요구사항 기획':'Requirements','기능·보안 검수':'Functionality and security','디자인 스튜디오':'Design studio','출시 준비':'Release preparation',
     '기획자':'Planner','UX 설계자':'UX designer','프로덕트 오너':'Product owner','UI 디자이너':'UI designer','출시 매니저':'Release manager',
     '테크 리드':'Tech lead','프론트엔드 개발자':'Frontend developer','백엔드 개발자':'Backend developer','QA 엔지니어':'QA engineer',

@@ -478,3 +478,14 @@ test('a project journey survives planning, screen normalization and build, inclu
     await assert.rejects(job('plan',input,{async runModel(){return {value:{spec:detailed({...saved,userFlow:malformed}),questions:[]}};}}),{code:'invalid_output'});
   }
 });
+
+test('a reply that fails validation is requested once more before the stage stops',async()=>{
+  const data={brief:'책방 앱',roleId:globalThis.OfficeTeam.members[0].id,purpose:'신간을 등록하는 과업 검토',specialistStage:2};
+  const good={deliverable:'신간 등록 경로 확인',recommendations:['등록한 제목을 목록에 표시하세요.']};
+  let calls=0;
+  const result=await job('specialist',data,{async runModel(){return {value:++calls===1?{deliverable:'',recommendations:[]}:good};}});
+  assert.equal(calls,2);assert.equal(result.deliverable,good.deliverable);
+  calls=0;
+  await assert.rejects(job('specialist',data,{async runModel(){calls++;return {value:{deliverable:'',recommendations:[]}};}}),{code:'invalid_output'});
+  assert.equal(calls,2);
+});
