@@ -219,6 +219,25 @@ test('a queued Pro image is polled in the same private workspace with no second 
   assert.deepEqual(operations,['create','wait','get']);
 });
 
+test('a submitted job is collected whichever way the CLI names it, and never submitted twice',async()=>{
+  const scoped=fixture();
+  const id='22222222-2222-4222-8222-222222222222';
+  for(const reply of [JSON.stringify([id]),JSON.stringify({job_ids:[id]}),'Created job '+id,JSON.stringify({id,status:'queued'})]){
+    const operations=[];
+    const run=(folder,args,options)=>{
+      if(args[0]==='workspace'||args[0]==='model')return scoped.run(folder,args,options);
+      operations.push(args[1]);
+      if(args[1]==='create')return reply;
+      assert.equal(args[2],id);
+      return args[1]==='wait'?'':JSON.stringify({id,status:'completed',result_url:cdn});
+    };
+    await generatePersonalMock({folder:'installation-dir',prompt:'mock',target:'ios',run,fetchImpl:async()=>new Response(image)});
+    assert.deepEqual(operations,['create','wait','get'],reply);
+  }
+  const run=(folder,args,options)=>args[0]==='workspace'||args[0]==='model'?scoped.run(folder,args,options):'no job here';
+  await assert.rejects(generatePersonalMock({folder:'installation-dir',prompt:'mock',run}),{code:'higgsfield_image_failed'});
+});
+
 test('an untyped CLI requires the local private receipt, owner membership and a verified Pro catalog',async t=>{
   const folder=await mkdtemp(join(tmpdir(),'mo-private-image-'));
   t.after(()=>rm(folder,{recursive:true,force:true}));

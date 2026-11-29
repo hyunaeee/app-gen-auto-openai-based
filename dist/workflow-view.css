@@ -100,3 +100,11 @@
 .finished-project h2 { margin: 0; font-size: clamp(1.05rem, 2vw, 1.28rem); letter-spacing: -.035em; }
 .finished-project[data-device="phone"] .board-runtime-screen { height: clamp(26rem, 74vh, 844px); }
 .finished-project[data-device="web"] .board-runtime-screen { height: clamp(24rem, 70vh, 56rem); }
+.wf-log > summary { display: flex; align-items: baseline; gap: .5rem; padding: .55rem 0; cursor: pointer; font-size: .9rem; font-weight: 650; }
+.wf-log > summary > span { font: 600 .78rem var(--mono,monospace); opacity: .75; }
+.wf-log > summary > small { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; opacity: .8; }
+.wf-log[open] > summary > small { visibility: hidden; }
+.wf-detail > summary { cursor: pointer; font-size: .88rem; line-height: 1.55; list-style: none; }
+.wf-detail > summary::-webkit-details-marker { display: none; }
+.wf-detail > summary > span { text-decoration: underline; white-space: nowrap; opacity: .8; }
+.wf-detail[open] > summary { display: none; }

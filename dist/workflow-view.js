@@ -86,6 +86,16 @@
     return '<div class="wf-artwork" data-artwork-progress><div><h3>'+(en?'Rules-first design':'규칙 먼저 디자인')+'</h3>'+thumbs+'</div><ol>'+cells.join('')+'</ol></div>';
   }
 
+  // Reviews run to several hundred characters. Show the opening and keep the rest one click away.
+  function longText(detail, id, en) {
+    if (!detail) return '';
+    const text = String(detail);
+    if (text.length <= 120) return '<p>'+escape(text)+'</p>';
+    const cut = text.slice(0,90), stop = Math.max(cut.lastIndexOf('. '),cut.lastIndexOf(', '),cut.lastIndexOf(' '));
+    return '<details class="wf-detail" data-workflow-disclosure="detail-'+escape(id)+'"><summary>'+escape(text.slice(0,stop>40?stop:90).trim())+'… <span>'+
+      (en?'more':'더 보기')+'</span></summary><p>'+escape(text)+'</p></details>';
+  }
+
   function render(p, {lang='ko', busy='', storage}={}) {
     const en = lang==='en', li = en?1:0;
     const events = globalThis.OfficeWorkflowHistory.events(p).slice().reverse().sort((a,b)=>(b.endedAt||b.at)-(a.endedAt||a.at));
@@ -103,7 +113,7 @@
       const methods = skills && Array.isArray(row.appliedSkills) ? row.appliedSkills.map(id=>skills.get(id)).filter(Boolean) : [];
       return '<li class="wf-event" data-workflow-event="'+escape(row.id)+'" data-state="'+state+'">'+
         '<div class="wf-event-meta">'+(stage!==null?'<span>'+stages[stage][li]+'</span>':'')+'<b>'+states[state][li]+'</b>'+timestamp+'</div>'+
-        '<strong>'+escape(row.title)+'</strong>'+(row.detail?'<p>'+escape(row.detail)+'</p>':'')+
+        '<strong>'+escape(row.title)+'</strong>'+longText(row.detail,row.id,en)+
         (row.artifact && row !== lastOutput && stage!==null ? stageButton(stage, en?'Open '+stages[stage][li]:stages[stage][li]+' 보기',current):'')+
         (row.usedUIMockReference===true?'<p>'+(en?'Attached UI reference sent to the implementation model':'첨부한 UI 시안을 제작 모델에 전달함')+'</p>':'')+
         resources(methods,en?'Applied skills':'사용한 스킬',row.id)+'</li>';
@@ -114,9 +124,11 @@
       '<header class="wf-heading"><h2>'+(en?'Production activity':'제작 과정')+'</h2><span class="wf-state"'+
       (busy&&!p.error&&p.stage<5?' data-running':'')+' role="status">'+state+'</span>'+storageView(storage,en)+'</header>'+
       (busy?'<p class="wf-working" aria-live="polite">'+escape(busy)+'</p>':'')+artworkProgress(p,en)+globalThis.OfficeWorkflowGuide.render(en?'en':'ko')+
+      '<details class="wf-log" data-workflow-disclosure="log"><summary>'+(en?'Activity log':'제작 기록')+' <span>'+events.length+'</span>'+
+      (events[0]?'<small>'+escape(events[0].title)+'</small>':'')+'</summary>'+
       '<div class="wf-content">'+(list?'<ol class="wf-entries" tabindex="0" aria-label="'+(en?'Activity, newest first':'최신순 제작 기록')+'">'+list+'</ol>':
       '<p class="wf-empty">'+(en?'The first activity will appear when planning starts.':'기획이 시작되면 첫 작업이 여기에 표시됩니다.')+'</p>')+
-      (lastOutput?snapshot(lastOutput,current,en):'')+'</div>'+pendingSkills+
+      (lastOutput?snapshot(lastOutput,current,en):'')+'</div></details>'+pendingSkills+
       (p.stage>=3 && p.prototypeHtml && p.generatedHtml && p.prototypeHtml!==p.generatedHtml ?
         '<details class="wf-compare" data-workflow-disclosure="compare"><summary>'+(en?'Compare first screens · prototype and final design':'초안과 최종 디자인의 첫 화면 비교')+
         '</summary><div data-workflow-pair></div></details>' : '')+'</section>';

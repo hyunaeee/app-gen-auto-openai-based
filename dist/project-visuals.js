@@ -21,15 +21,18 @@
       screenGrid:p.target==='web'?grid.desktop:grid.mobile,baselinePx:grid.unit,
       ...(p.uiMockOrder==='image-first'&&p.uiMockRules?{reference:p.uiMockRules.digest}: {})}).slice(0,750);
   }
+  // Artwork does not depend on the typeface. Leaving the font out keeps saved images valid when a project's font changes,
+  // and keys saved before this rule (which include the font) still match once it is removed from them.
+  const fontless=key=>typeof key==='string'?key.replace(/\\"font\\":.*?,(?=\\"kit\\")/,''):key;
   function signature(slot,d,p){
-    return JSON.stringify([slot.id,slot.kind,slot.subject,slot.aspect,slot.screen,slot.alt,rules(d,p),d.colors]);
+    return fontless(JSON.stringify([slot.id,slot.kind,slot.subject,slot.aspect,slot.screen,slot.alt,rules(d,p),d.colors]));
   }
   function saved(p,slot,d){
     return Boolean(matchingFile(p,slot,d));
   }
   function matchingFile(p,slot,d){
     const key=signature(slot,d,p);
-    return [p.visualAssetFiles?.[slot.id],p.visualAssetDraftFiles?.[slot.id]].find(file=>file?.designKey===key&&globalThis.OfficeVisualAssets.validFile(file,slot.id));
+    return [p.visualAssetFiles?.[slot.id],p.visualAssetDraftFiles?.[slot.id]].find(file=>fontless(file?.designKey)===key&&globalThis.OfficeVisualAssets.validFile(file,slot.id));
   }
   function options(w,selected){
     return ['higgsfield','openai'].map(id=>'<option value="'+id+'" '+(selected===id?'selected ':'')+(available(w,id)?'':'disabled')+'>'+model(id)+(available(w,id)?'':t(' · 미연결',' · disconnected'))+'</option>').join('');

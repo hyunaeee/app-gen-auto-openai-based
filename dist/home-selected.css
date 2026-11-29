@@ -529,8 +529,9 @@ body.mo-entry {background:var(--mo-paper);color:var(--mo-text)}
 .wire-screen strong,.wire-screen small {display:block;word-break:keep-all;overflow-wrap:anywhere}
 .wire-screen small {margin-top:.2rem;color:var(--mo-sub);font-size:.9rem;line-height:1.55}
 .wire-screen svg {color:var(--mo-sub)}
-.project-grid > #project-board {min-width:0}
-.project-grid > #project-board[hidden] {display:none}
+.project-grid > .board-column {min-width:0;display:flex;flex-direction:column;gap:.6rem}
+.project-grid > .board-column[hidden] {display:none}
+.board-column > #project-board {min-width:0;min-height:0}
 .body main:has(.wire-workspace) {padding-top:clamp(.85rem,2vw,1.45rem)}
 main:has(.wire-workspace) > .title {margin-bottom:.8rem}
 main:has(.wire-workspace) > .title .eyebrow {display:none}
@@ -551,13 +552,14 @@ main:has(.wire-workspace) > .title p {margin-top:.24rem;font-size:.83rem}
   .body main:has(.project-grid.with-board) {width:100%;max-width:110rem;padding-inline:clamp(1rem,2.2vw,2.6rem)}
   .project-grid.with-board {grid-template-columns:minmax(0,.93fr) minmax(0,1.07fr);grid-template-areas:"stage board" "extra board"}
   .project-grid.with-board > .stage-panel {grid-area:stage}
-  .project-grid.with-board > #project-board {grid-area:board;position:sticky;top:.75rem;align-self:start;max-height:calc(100dvh - 1.5rem);overflow:auto}
+  .project-grid.with-board > .board-column {grid-area:board;position:sticky;top:.75rem;align-self:start;max-height:calc(100dvh - 1.5rem)}
+  .project-grid.with-board > .board-column > #project-board {flex:1 1 auto;overflow:auto}
   .project-grid.with-board > .side-panels {grid-area:extra;grid-template-columns:1fr}
   .project-grid.wire-workspace.with-board {grid-template-columns:minmax(16rem,.48fr) minmax(0,1fr)}
 }
 @media(max-width:999px){
   .project-grid.with-board {grid-template-columns:minmax(0,1fr)}
-  .project-grid.with-board > #project-board {order:-1;scroll-margin-top:.5rem}
+  .project-grid.with-board > .board-column {order:-1;scroll-margin-top:.5rem}
   .wire-workspace > .side-panels {grid-template-columns:minmax(0,1fr)}
 }
 
@@ -751,3 +753,23 @@ main:has(.wire-workspace) > .title p {margin-top:.24rem;font-size:.83rem}
 .store-submission details a{display:inline-block;margin-top:6px;color:#a3e4d3;text-underline-offset:3px}
 .store-submission pre{overflow:auto;margin:8px 0 0;padding:10px 12px;border-radius:5px;background:#101113;color:#f0f1f2}
 .store-submission summary:focus-visible{outline:2px solid #8adcc5;outline-offset:2px}
+
+/* Requirements document assembled from the plan, and the folds that keep stage notes out of the way. */
+.stage-fold {margin-bottom:.6rem}
+.stage-fold > .timeline {margin:.65rem;min-width:0}
+.req-doc {margin:.85rem;font-size:.9rem;line-height:1.6}
+.req-doc dl {display:grid;gap:.35rem;margin:0 0 .9rem}
+.req-doc dl > div {display:grid;grid-template-columns:5.5rem minmax(0,1fr);gap:.6rem}
+.req-doc dt {color:var(--mo-sub)}
+.req-doc dd {margin:0;overflow-wrap:anywhere}
+.req-doc h4 {margin:1rem 0 .4rem;font-size:.82rem;letter-spacing:.02em;color:var(--mo-sub)}
+.req-doc section {padding:.55rem 0;border-top:1px solid var(--mo-edge)}
+.req-doc h5 {display:flex;flex-wrap:wrap;align-items:baseline;gap:.5rem;margin:0;font-size:.95rem}
+.req-doc h5 span {font:600 .72rem var(--mono);color:var(--mo-sub)}
+.req-doc h5 small {color:var(--mo-sub);font-weight:400}
+.req-doc p {margin:.25rem 0}
+.req-doc :is(ul,ol) {margin:.25rem 0 0;padding-left:1.2rem}
+.req-doc .req-checks {list-style:none;padding-left:0}
+.req-doc .req-checks li {position:relative;padding-left:1.35rem}
+.req-doc .req-checks li::before {content:"";position:absolute;left:0;top:.42em;width:.72rem;height:.72rem;border:1px solid var(--mo-sub);border-radius:.18rem}
+.req-doc > button {margin-top:.9rem}

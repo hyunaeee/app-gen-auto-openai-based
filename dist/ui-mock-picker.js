@@ -76,7 +76,7 @@
     const details=document.createElement('details');
     details.className='ui-mock-picker';
     details.open=attached;
-    details.innerHTML='<summary>'+t('참고 시안·Figma','Reference mockup and Figma')+(attached?' · '+t('첨부됨','Attached'):'')+'</summary>'+
+    details.innerHTML='<summary>'+t('참고 시안','Reference mockup')+(attached?' · '+t('첨부됨','Attached'):'')+'</summary>'+
       '<p>'+t('GPT나 Higgsfield에서 만든 화면 시안을 첨부하세요. 최종 화면을 만들거나 수정할 때 이 이미지를 Codex에 보내 레이아웃과 스타일을 참고합니다.','Attach a UI mockup from GPT or Higgsfield. Codex receives it as a visual reference when building or revising the final interface.')+'</p>';
     if(attached){
       const img=document.createElement('img');img.src=asset.dataUrl;img.alt=t('프로젝트에 첨부한 UI 시안','Attached UI design reference');details.append(img);

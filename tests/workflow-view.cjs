@@ -81,6 +81,10 @@ async function run(){
     assert.match(await store.innerText(),/사이트 백업 완료/);
     assert.equal(await store.evaluate(el=>el.open && el.querySelector('summary')===document.activeElement),true);
     await store.locator('summary').click();
+    // The activity log starts folded and shows its newest entry in the summary.
+    const log=panel.locator('.wf-log');
+    assert.equal(await log.evaluate(el=>el.open),false);
+    await log.locator('> summary').click();
     assert.equal(await panel.locator('.wf-entries > li').count(),7);
     const skills=panel.locator('[data-workflow-disclosure="event-6"]');
     await skills.locator('summary').click();

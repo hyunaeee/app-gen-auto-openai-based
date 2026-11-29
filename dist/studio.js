@@ -251,7 +251,6 @@
   const destinations=[
     ['home','스튜디오 홈','Studio home','home'],['library','내 프로젝트','My projects','folder'],
     ['team','제작 팀','Studio team','team'],['kits','디자인 라이브러리','Design library','grid'],
-    ['connections','Figma 계정 연결','Figma account','lock'],
     ['notifications','완료 알림','Notifications','clock'],['members','작업실 초대','Invite members','lock']
   ];
   const titles=Object.fromEntries(destinations.map(([,ko,en])=>[ko,en]));
@@ -527,7 +526,7 @@
     const preview=savedPreview(p,step===2);
     const runApp=step>=2&&preview?screen=>mountArtifactFrame(screen,preview):undefined;
     const projectDesign=designPreview(p),selected=design(projectDesign);
-    const release=window.OfficeBoard.mount(host,p,getSpec(p),selected,{embedded,wireframe:step===1||(!runApp&&!candidate&&hasWirePlan(p)),candidate,runApp,...figmaBoardActions(p)});
+    const release=window.OfficeBoard.mount(host,p,getSpec(p),selected,{embedded,wireframe:step===1||(!runApp&&!candidate&&hasWirePlan(p)),candidate,runApp});
     if(candidate){
       const toolbar=(host.querySelector('[data-board-panel="screens"]')||host).querySelector('.board-toolbar');
       if(toolbar){
@@ -551,15 +550,6 @@
     }
     return release;
   }
-  function figmaBoardActions(p){
-    if(p.stage<1)return {};
-    const updated=async operation=>{
-      const result=await operation;
-      if(view==='project'&&project()===p)updateDesignEvidence(p);
-      return result;
-    };
-    return {saveFigmaUrl:(url,kind)=>updated(storage.saveFigmaUrl(p,url,kind)),saveFigmaReference:(url,ref)=>updated(storage.saveFigmaReference(p,url,ref))};
-  }
   function designEvidence(p,step){
     const source=step===2?{...p,generatedHtml:p.prototypeHtml||p.generatedHtml}:p;
     const panel=window.OfficeDesignEvidence.render(source,design(step===2?p:designPreview(p)),locale.lang);
@@ -581,6 +571,14 @@
   };
   function wireFold(section,body=''){
     return '<details class="wire-fold" data-wire-section="'+section+'"><summary>'+t(...wireSections[section])+'</summary>'+body+'</details>';
+  }
+  const stageFolds={
+    requirements:['요구사항 문서','Requirements'],
+    team:['제작 팀과 전문가 호출','Team and specialists'],
+    history:['작업 기록','Activity history']
+  };
+  function stageFold(section,body=''){
+    return '<details class="wire-fold stage-fold" data-stage-fold="'+section+'"><summary>'+t(...stageFolds[section])+'</summary>'+body+'</details>';
   }
   function wire(p,editable){
     const spec=getSpec(p),screens=[...new Set(spec.screens)];
@@ -685,8 +683,64 @@
     const policy='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:; connect-src \'none\'; frame-src \'none\'; form-action \'none\'; base-uri \'none\'">';
     // Legacy artifacts may omit a head. Apply the preview policy before any project markup.
     const secured=source.replace(/^\s*(?:<!doctype\s+html\s*>)?/i,opening=>opening+(window.OfficeMaps?.policy(policy,source)||policy));
-    window.OfficeProjectFonts.frame(f,secured,preview.fontId);screen.replaceChildren(f);
+    f.dataset.moPickable='';
+    f.addEventListener('load',()=>{if(picking)f.contentWindow?.postMessage({moPick:true},'*');});
+    window.OfficeProjectFonts.frame(f,secured.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/i,meta=>meta+'<script>('+pickInPreview.toString()+')();<\/script>'),preview.fontId);screen.replaceChildren(f);
   }
+  // Runs inside the sandboxed preview. While picking is on, the next click reports the element instead of using the app.
+  function pickInPreview(){
+    let on=false;
+    const box=document.createElement('div');
+    box.style.cssText='position:fixed;z-index:2147483647;pointer-events:none;border:2px solid #2f7cf6;background:#2f7cf622;border-radius:4px;display:none';
+    const pick=e=>e.target instanceof Element?e.target.closest('button,a,input,select,textarea,label,[role=button],[role=tab],li,img,svg')||e.target:null;
+    const clean=v=>String(v||'').replace(/\s+/g,' ').trim().slice(0,80);
+    addEventListener('message',e=>{
+      if(e.source!==parent||typeof e.data?.moPick!=='boolean')return;
+      on=e.data.moPick;document.documentElement.style.cursor=on?'crosshair':'';
+      if(on)document.documentElement.append(box);else{box.style.display='none';box.remove();}
+    });
+    addEventListener('mousemove',e=>{
+      const el=on&&pick(e);if(!el)return;
+      const r=el.getBoundingClientRect();
+      Object.assign(box.style,{display:'block',left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});
+    },true);
+    for(const type of ['pointerdown','mousedown','pointerup','mouseup','submit'])addEventListener(type,e=>{if(on)e.stopImmediatePropagation();},true);
+    addEventListener('click',e=>{
+      if(!on)return;
+      e.preventDefault();e.stopImmediatePropagation();
+      const el=pick(e);if(!el)return;
+      const heading=[...document.querySelectorAll('h1,h2')].find(h=>h.checkVisibility?.()&&h.getBoundingClientRect().height>0);
+      parent.postMessage({moPicked:{tag:el.tagName.toLowerCase(),role:clean(el.getAttribute('role')),
+        label:clean(el.getAttribute('aria-label')||el.getAttribute('alt')||el.getAttribute('placeholder')),text:clean(el.innerText||el.value),heading:clean(heading?.innerText)}},'*');
+    },true);
+  }
+  let picking=false;
+  function setPicking(value){
+    picking=value;
+    for(const f of root.querySelectorAll('iframe[data-mo-pickable]'))f.contentWindow?.postMessage({moPick:value},'*');
+    window.OfficeStageEdits.picking(value);
+  }
+  window.addEventListener('message',e=>{
+    const picked=e.data?.moPicked;
+    if(!picking||!picked||typeof picked!=='object'||![...root.querySelectorAll('iframe[data-mo-pickable]')].some(f=>f.contentWindow===e.source))return;
+    const word=v=>typeof v==='string'?v.replace(/[\u0000-\u001f\u007f「」]/g,' ').replace(/\s+/g,' ').trim().slice(0,80):'';
+    const tag=word(picked.tag),role=word(picked.role);
+    const kind=tag==='button'||role==='button'?t('버튼','button'):role==='tab'?t('탭','tab'):tag==='a'?t('링크','link'):['input','select','textarea','label'].includes(tag)?t('입력란','field'):
+      ['img','svg'].includes(tag)?t('그림','image'):/^h[1-6]$/.test(tag)?t('제목','heading'):tag==='li'?t('목록 항목','list item'):t('요소','element');
+    const name=word(picked.text)||word(picked.label),screen=word(picked.heading);
+    setPicking(false);
+    window.OfficeStageEdits.attach((screen&&screen!==name?t('‘'+screen+'’ 화면의 ','On “'+screen+'”: '):'')+kind+(name?' 「'+name+'」':''));
+  });
+  root.addEventListener('mo-pick-request',()=>{
+    if(picking)return setPicking(false);
+    const p=project();if(!p)return;
+    const step=focused===null?Math.min(p.stage,4):Math.min(focused,p.stage,4);
+    if(root.querySelector('#project-board')?.hidden)showBoard(p,step,true,true);
+    root.querySelector('#project-board [data-board-mode="app"]')?.click();
+    if(!root.querySelector('iframe[data-mo-pickable]'))return say(t('실행 화면이 만들어진 뒤에 요소를 고를 수 있어요.','You can pick an element once the app preview exists.'));
+    setPicking(true);
+    say(t('보드의 앱 화면에서 바꿀 곳을 누르세요. 다시 누르면 취소됩니다.','Click the part to change in the app preview. Press the button again to cancel.'));
+  });
   function frame(slot,p){
     const preview=savedPreview(p,slot.dataset.version==='prototype');
     if(!preview){
@@ -737,6 +791,13 @@
     try{saved=sessionStorage.getItem('mo.board.open.'+id);}catch{}
     return saved===null||saved===undefined?step===1||matchMedia('(min-width: 1000px)').matches:saved==='yes';
   }
+  function placeComposer(){
+    const composer=root.querySelector('.stage-edits'),anchor=root.querySelector('[data-edit-anchor]'),column=root.querySelector('.board-column');
+    if(!composer||!anchor)return;
+    const docked=Boolean(column&&!column.hidden);
+    (docked?column:anchor).append(composer);
+    composer.classList.toggle('docked',docked);
+  }
   function showBoard(p,step,open,remember=false){
     const grid=root.querySelector('.project-grid'),host=document.getElementById('project-board'),button=root.querySelector('[data-act="toggle-board"]');
     if(!host||!button)return;
@@ -747,7 +808,8 @@
     button.setAttribute('aria-expanded',String(open));
     const label=step===1?(open?t('와이어프레임 접기','Hide wireframes'):t('와이어프레임 보기','Show wireframes')):(open?t('디자인 보드 접기','Hide design board'):t('디자인 보드 보기','Show design board'));
     button.innerHTML=icon('screen',16)+' '+label;
-    grid.classList.toggle('with-board',open); host.hidden=!open;
+    grid.classList.toggle('with-board',open); host.hidden=!open; host.parentElement.hidden=!open;
+    placeComposer();
     if(open&&!host.childElementCount){
       releaseBoard=mountProjectBoard(host,p,step,true);
     }else if(!open&&host.childElementCount){
@@ -758,6 +820,7 @@
   function detail(p){
     const workflowFocus=window.OfficeWorkflowView.capture(root,p.id);
     const wireSectionsOpen=workflowFocus?[...root.querySelectorAll('[data-wire-section][open]')].map(row=>row.dataset.wireSection):[];
+    const stageFoldsOpen=workflowFocus&&root.querySelector('[data-stage-fold]')?[...root.querySelectorAll('[data-stage-fold][open]')].map(row=>row.dataset.stageFold):null;
     const showArtwork=root.querySelector('[data-workflow-project]')?.dataset.workflowProject===p.id&&root.querySelector('[data-visual-items]')?.open;
     const current=Math.min(p.stage,4),step=focused===null?current:Math.min(focused,current),active=p.stage<5,editable=active&&step===current&&p.mode==='guided'&&!busy;
     const issue=p.error&&!oldAnswerWarning(p);
@@ -798,11 +861,13 @@
       title.append(boardActions);
       const host=document.createElement('section');
       host.id='project-board';host.setAttribute('aria-label',step===1?t('와이어프레임','Wireframes'):t('디자인 보드','Design board'));
-      root.querySelector(step===1?'.stage-panel':'.side-panels').before(host);
+      // The board and the edit request share one column, so the request box stays beside the screen it changes.
+      const column=document.createElement('div');column.className='board-column';column.append(host);
+      root.querySelector(step===1?'.stage-panel':'.side-panels').before(column);
       showBoard(p,step,boardOpen(p.id,step));
     }
     root.querySelector('.timeline').insertAdjacentHTML('afterbegin',window.OfficeModelUsage.receipts(p));
-    const editor=document.createElement('section');
+    const editor=document.createElement('section');editor.dataset.editAnchor='';
     root.querySelector('.stage-panel').append(editor);
     if(step===3){
       if(p.visualAssetsVersion===1){
@@ -810,11 +875,13 @@
         const items=root.querySelector('[data-visual-items]');if(showArtwork&&items)items.open=true;
       }
       const slot=document.createElement('section');slot.dataset.uiMockHost='';editor.before(slot);mountUIMock(slot,p);
-      slot.querySelector('details')?.insertAdjacentHTML('beforeend','<a class="mo-figma-link" href="#connections">'+t('내 Figma 계정 연결','Connect my Figma account')+'</a>');
     }
     const imageStage=window.OfficeDesignImages.stageFor(step);
     if(imageStage&&p.visualAssetsVersion!==1)editor.insertAdjacentHTML('beforebegin',window.OfficeDesignImages.panel(p,imageStage,C.workspace?.imageGenerationAvailable===true,imageWork.has(p.id),Boolean(runId)));
-    window.OfficeStageEdits.mount(editor,p,step,(...args)=>submitRevision(p,...args),say);
+    const composer=document.createElement('section');editor.append(composer);
+    window.OfficeStageEdits.mount(composer,p,step,(...args)=>submitRevision(p,...args),say,step>=2&&Boolean(savedPreview(p,step===2)));
+    if(picking)setPicking(false);
+    placeComposer();
     const failedEdit=p.stageRequests?.find(row=>row.state==='failed');
     if(failedEdit && failedEdit.stage!==step){
       const alert=document.createElement('div');alert.className='issue';
@@ -831,7 +898,17 @@
     const crew=window.OfficeSpecialists.panel(p,step,C.workspace?.specialistWorkflowVersion===1,!runId&&!busy&&!imageWork.has(p.id),h)
       +stageCrew(p,step)+window.OfficeSupervisor.report(p,step,h,C.workspace?.agentWorkflowVersion);
     if(team)team.insertAdjacentHTML('beforeend',crew);
-    else stageHeader.insertAdjacentHTML('afterend',crew);
+    else{
+      // Outside the wireframe stage these notes used to fill the column before the stage's own work. Keep them one click away.
+      const spec=p.planned?getSpec(p):null;
+      stageHeader.insertAdjacentHTML('afterend',(spec&&step>=2?stageFold('requirements',window.OfficeFeaturePlan.requirements(spec,p.brief)):'')+stageFold('team',crew));
+      const side=root.querySelector('.side-panels');
+      side.insertAdjacentHTML('afterbegin',stageFold('history'));
+      side.querySelector('[data-stage-fold="history"]').append(side.querySelector('.timeline'));
+      // A blocked review is something the owner must read, so that fold starts open.
+      const blocked=Boolean(root.querySelector('.supervision-verdict[data-verdict="blocked"]'));
+      for(const fold of root.querySelectorAll('[data-stage-fold]'))fold.open=fold.dataset.stageFold==='team'&&blocked||Boolean(stageFoldsOpen?.includes(fold.dataset.stageFold));
+    }
     if(step===3){
       const system=root.querySelector('.tokens');
       const candidate=designPreview(p);
@@ -895,9 +972,12 @@
       else {
         const feedback=rejected?[p.revisionReview.summary,...p.revisionReview.findings]
           .map(detail=>({label:'감독 보완 요청',ok:false,detail})):[];
-        const candidate=await edits.regenerate(p,row,{api:(name,input,target=p)=>modelCall(target.visualAssetsVersion===1?target:p,name,feedback.length?{...input,checks:[...(input.checks||[]),...feedback]}:input),
+        if(row.stage===3)await studyDesign(p);
+        const upgraded=row.stage===3&&needsRichPalette(p);
+        const candidate=await edits.regenerate(upgraded?{...p,paletteVersion:2}:p,row,{api:(name,input,target=p)=>modelCall(target.visualAssetsVersion===1?target:p,name,feedback.length?{...input,checks:[...(input.checks||[]),...feedback]}:input),
           input:apiInput,build:storeBuild,verify:verifyAndRepair,review:reviewRelease});
         update=Object.fromEntries(Object.entries(candidate).filter(([k,v])=>JSON.stringify(v)!==JSON.stringify(p[k])));
+        if(upgraded)update.paletteVersion=2;
         if(supervised){p.revisionCandidate={key,id:row.id,update};delete p.revisionReview;await storage.save(p);}
       }
       if(supervised){
@@ -1102,11 +1182,11 @@
     await reviewRelease(p,true,feedback);
   }
   const stageWorkers=[planHandoff,makePrototype,verifyPrototype,implementDesign,reviewForRelease];
-  function askSpecialist(p,role,purpose,mode,row){
+  function askSpecialist(p,role,purpose,mode,row,stage=p.stage){
     const invoke=(...args)=>withLiveAssignment(p,window.OfficeCast.localized(role.i).role,args[1].purpose,()=>window.OfficeVisualAssets.modelRequest(C.api,...args));
     const callbacks={api:invoke,input:project=>({...apiInput(project),...(project.generatedHtml?{checks:E.checks(project)}:{})}),save:project=>storage.save(project),record:window.OfficeModelUsage.record,
       show:(member,task)=>{busy=member.title+' · '+task;render();}};
-    return window.OfficeSpecialists.run(p,p.stage,role,purpose,mode,callbacks,row);
+    return window.OfficeSpecialists.run(p,stage,role,purpose,mode,callbacks,row);
   }
   async function callStageSpecialist(p){
     if(C.workspace?.specialistWorkflowVersion!==1)return;
@@ -1118,6 +1198,29 @@
       const task=(p.generatedSpec?.features?.[0]||p.brief).slice(0,180);
       await askSpecialist(p,role,'「'+task+'」 · '+role.assignment,'auto');
     }
+    if(p.stage===3){
+      await richPalette(p);
+      await studyDesign(p);
+    }
+  }
+  // Older automatic projects were planned with black ink on a white page. Before their design is built, move them to the
+  // palette derived from their accent. Saved artwork was drawn for the old colours, so those projects keep what they have.
+  const needsRichPalette=p=>p.colorMode==='topic'&&p.paletteVersion!==2&&!p.colorPalette&&!Object.keys(p.visualAssetFiles||{}).length;
+  async function richPalette(p){
+    if(!needsRichPalette(p)||hasFinalDesign(p))return;
+    p.paletteVersion=2;
+    try{await storage.save(p);}catch(error){delete p.paletteVersion;throw error;}
+  }
+  // Before a design is built or rebuilt, the designer looks up how comparable services design the same screens.
+  // One study per project. A failed study never stops the build.
+  async function studyDesign(p){
+    if(C.workspace?.specialistWorkflowVersion!==1||C.workspace?.designResearchVersion!==1)return;
+    const purpose='디자인 사례 조사 · 같은 종류의 서비스가 핵심 화면과 결과 순간을 어떻게 디자인하는지';
+    const earlier=window.OfficeSpecialists.eligible(p,3).find(row=>row.roleId==='bora'&&row.purpose===purpose);
+    // A finished study is kept. A failed one is tried again the next time the design is built.
+    if(earlier?.status==='done')return;
+    try{await askSpecialist(p,window.OfficeSpecialists.find('bora'),purpose,'research',earlier,3);}
+    catch(error){if(error.transport)throw error;}
   }
   async function requestMockImage(p,insideRun=false,provider=p.uiMockProvider||'openai'){
     const work=async lock=>{
@@ -1550,6 +1653,7 @@
     if(e.target.closest('#project-board [data-layer],#project-board [data-frame]'))syncWireSelection();
     const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,p=project();
     if(a==='feature-diagram'&&p)return globalThis.OfficeFeaturePlan?.download(getSpec(p));
+    if(a==='requirements-doc'&&p)return globalThis.OfficeFeaturePlan?.downloadRequirements(getSpec(p),p.brief);
     try{
       if(a==='refresh-account'){
         const subject=C.workspace?.subject;b.disabled=true;

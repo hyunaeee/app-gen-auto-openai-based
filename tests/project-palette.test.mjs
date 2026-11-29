@@ -50,7 +50,14 @@ test('topic color follows an explicit brief, then the plan, then offline topic e
   assert.notEqual(finance[2],palette({...project,brief:'텃밭 식물 정원'})[2]);
   assert.deepEqual(palette(JSON.parse(JSON.stringify(project))),finance);
   project.recommendations={topicKeyColor:'#A36DD3'};
-  assert.deepEqual(palette(project),[finance[0],finance[1],'#a36dd3']);
+  // New automatic projects take a deep brand colour and a tinted page from the accent; earlier ones keep black on white.
+  assert.equal(project.paletteVersion,2);
+  assert.ok(!neutral(finance[0])&&!neutral(finance[1]));
+  const earlier=palette({...project,paletteVersion:undefined});
+  assert.ok(earlier.slice(0,2).every(neutral));assert.equal(earlier[2],'#a36dd3');
+  const suggested=palette(project);
+  assert.equal(suggested[2],'#a36dd3');
+  assert.ok(!neutral(suggested[0])&&suggested[0]!==finance[0]);
   assert.equal(palette({...project,brief:'배경은 #fff, 키컬러는 #DE5500으로'})[2],'#de5500');
   assert.equal(palette({...project,brief:'배경은 #fff, 키컬러는 자동으로 골라줘'})[2],'#a36dd3');
   assert.equal(palette({...project,brief:'accent color: #3aF'})[2],'#33aaff');

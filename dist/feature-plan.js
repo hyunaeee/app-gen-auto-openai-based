@@ -63,9 +63,40 @@
     if(!sources.length)return row([[t('사용자','Actor'),f.actor],[t('행동','Action'),f.action],[f.screen,f.outcome]]);
     return sources.map(s=>row([[label(s.status),s.name],[t('수집 방법','Collection'),label(s.method)],[t('검증','Validation'),s.validation],[f.screen,f.outcome]])).join('');
   }
-  function download(spec){
-    const url=URL.createObjectURL(new Blob([diagram(spec)],{type:'text/plain;charset=utf-8'}));
-    const link=document.createElement('a');link.download='feature-data-flow.mmd';link.href=url;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  function save(name,text){
+    const url=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
+    const link=document.createElement('a');link.download=name;link.href=url;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
-  globalThis.OfficeFeaturePlan=Object.freeze({render,visual,diagram,download});
+  function download(spec){save('feature-data-flow.mmd',diagram(spec));}
+  // One document assembled from the approved plan: what is built, for whom, and how each feature is judged done.
+  function requirementSections(spec,brief){
+    const features=records(spec,'featureDetails'),flow=records(spec,'userFlow'),sources=records(spec,'dataSources');
+    const named=features.length?features:items(spec?.features).map(name=>({name}));
+    return {
+      overview:[[t('서비스','Service'),spec?.name],[t('대상 사용자','Audience'),spec?.audience],[t('설명','Summary'),spec?.description],[t('최초 요청','Original request'),brief]].filter(row=>row[1]),
+      features:named.map((f,i)=>({id:'FR-'+String(i+1).padStart(2,'0'),name:f.name,screen:f.screen,action:f.action,outcome:f.outcome,acceptance:items(f.acceptance)})),
+      screens:items(spec?.screens),
+      flow:flow.filter(step=>step.screen).map(step=>step.screen+(step.action?' — '+step.action:'')),
+      data:sources.length?sources.map(s=>s.name+' · '+label(s.status)+' · '+label(s.method)):[t('외부 연동 없이 이 기기에만 저장합니다.','Stored on this device only, with no external connection.')]
+    };
+  }
+  function requirements(spec,brief){
+    const doc=requirementSections(spec,brief);
+    const list=(rows,tag='ul')=>rows.length?'<'+tag+'>'+rows.map(row=>'<li>'+h(row)+'</li>').join('')+'</'+tag+'>':'';
+    return '<article class="req-doc" data-requirements><dl>'+doc.overview.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+h(v)+'</dd></div>').join('')+'</dl>'+
+      '<h4>'+t('기능 요구사항','Functional requirements')+'</h4>'+doc.features.map(f=>'<section><h5><span>'+f.id+'</span>'+h(f.name)+(f.screen?'<small>'+h(f.screen)+'</small>':'')+'</h5>'+
+        (f.action?'<p>'+h(f.action)+(f.outcome?' → '+h(f.outcome):'')+'</p>':'')+(f.acceptance.length?'<ul class="req-checks">'+f.acceptance.map(c=>'<li>'+h(c)+'</li>').join('')+'</ul>':'')+'</section>').join('')+
+      (doc.flow.length?'<h4>'+t('사용자 동선','User flow')+'</h4>'+list(doc.flow,'ol'):doc.screens.length?'<h4>'+t('화면','Screens')+'</h4>'+list(doc.screens):'')+
+      '<h4>'+t('데이터','Data')+'</h4>'+list(doc.data)+
+      '<button type="button" class="quiet" data-act="requirements-doc">'+t('문서 받기 (.md)','Download (.md)')+'</button></article>';
+  }
+  function requirementsMarkdown(spec,brief){
+    const doc=requirementSections(spec,brief),line=value=>String(value??'').replace(/\s+/g,' ').trim();
+    return ['# '+line(spec?.name||t('요구사항 문서','Requirements')),'',...doc.overview.map(([k,v])=>'- **'+k+'**: '+line(v)),'','## '+t('기능 요구사항','Functional requirements'),
+      ...doc.features.flatMap(f=>['','### '+f.id+' '+line(f.name)+(f.screen?' ('+line(f.screen)+')':''),...(f.action?[line(f.action)+(f.outcome?' → '+line(f.outcome):'')]:[]),...f.acceptance.map(c=>'- [ ] '+line(c))]),
+      ...(doc.flow.length?['','## '+t('사용자 동선','User flow'),...doc.flow.map((row,i)=>(i+1)+'. '+line(row))]:doc.screens.length?['','## '+t('화면','Screens'),...doc.screens.map(row=>'- '+line(row))]:[]),
+      '','## '+t('데이터','Data'),...doc.data.map(row=>'- '+line(row)),''].join('\n');
+  }
+  function downloadRequirements(spec,brief){save('requirements.md',requirementsMarkdown(spec,brief));}
+  globalThis.OfficeFeaturePlan=Object.freeze({render,visual,diagram,download,requirements,requirementsMarkdown,downloadRequirements});
 })();

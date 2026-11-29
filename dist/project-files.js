@@ -8,7 +8,7 @@
   const fields=new Set(('name brief target mode stage createdAt planned generatedSpec generatedQuestions recommendations answers '+
     'wireLayout designIndex designBatch designKit keyColor colorPalette colorMode fontId designDraft composition '+
     'generatedHtml prototypeHtml previousArtifact acceptanceTests prototypeAcceptanceTests browserReview poChecks research releaseReview '+
-    'stageRequests agentReviews specialistRuns log workflowHistory figmaUrl figmaReference destination modelUsage designImages imageAttempts automaticUIMock uiMockProvider uiMockOrder uiMockRules automaticImages uiMockReference visualAssetsVersion visualAssetFiles visualAssetDraftFiles sampleDataVersion error errorCode').split(' '));
+    'stageRequests agentReviews specialistRuns log workflowHistory figmaUrl figmaReference destination modelUsage designImages imageAttempts automaticUIMock uiMockProvider uiMockOrder uiMockRules automaticImages uiMockReference visualAssetsVersion visualAssetFiles visualAssetDraftFiles sampleDataVersion paletteVersion error errorCode').split(' '));
   const lists=['generatedQuestions','acceptanceTests','prototypeAcceptanceTests','poChecks','stageRequests','specialistRuns','log','workflowHistory','modelUsage'];
   const dictionaries=['generatedSpec','recommendations','answers','designDraft','composition','browserReview','research','releaseReview','agentReviews','previousArtifact','designImages','imageAttempts','figmaReference'];
   const stringFields=['name','generatedHtml','prototypeHtml','figmaUrl','destination','colorPalette','colorMode','fontId','error','errorCode'];

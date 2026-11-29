@@ -29,7 +29,7 @@
     const request = text(brief, 16000);
     const kind = profile({ brief: request });
     const id = globalThis.crypto?.randomUUID?.() || ('p-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,10));
-    return { id, name: titleFor(request, kind), brief: request, mode: mode === 'guided' ? 'guided' : 'auto', colorMode: mode === 'guided' ? 'neutral' : 'topic', target: Object.hasOwn(platforms, target) ? target : 'web', stage: 0, answers: {}, designKit: 'auto', designIndex: mode === 'guided' ? flowDesignId : 0, designBatch: 0, createdAt: new Date().toISOString() };
+    return { id, name: titleFor(request, kind), brief: request, mode: mode === 'guided' ? 'guided' : 'auto', colorMode: mode === 'guided' ? 'neutral' : 'topic', paletteVersion: 2, target: Object.hasOwn(platforms, target) ? target : 'web', stage: 0, answers: {}, designKit: 'auto', designIndex: mode === 'guided' ? flowDesignId : 0, designBatch: 0, createdAt: new Date().toISOString() };
   }
   function questions(project) {
     const kind = profile(project);
@@ -71,17 +71,19 @@
       ...(userFlow.length >= 2 && userFlow.every(step => screens.includes(step.screen) && step.action) ? {userFlow} : {}),
       description: text(generated.description, 1200) || text(project.brief, 1200) };
   }
+  // One type family for every candidate: the Apple system face first, then the closest face each platform ships.
+  const appFont='-apple-system, BlinkMacSystemFont, Apple SD Gothic Neo, SF Pro Text, Pretendard, Noto Sans KR, Malgun Gothic, system-ui, sans-serif';
   const art = [
-    ['스튜디오', '#254e45', '#eff4ee', '#b9dd9e', 'system-ui, sans-serif', '유연한 카드', 'grid', 18, 24],
-    ['에디토리얼', '#642e31', '#faf4ed', '#edc8a5', 'Georgia, "Batang", serif', '활자 중심', 'editorial', 4, 28],
-    ['인덱스', '#293d66', '#edf2f9', '#b5caf1', 'ui-monospace, monospace', '정렬된 목록', 'index', 0, 20],
-    ['모노', '#292831', '#f7f6f4', '#e0d66e', 'system-ui, sans-serif', '고대비 사이드바', 'sidebar', 8, 24],
-    ['플로우', '#584980', '#f4f1fa', '#cebbeb', 'Verdana, sans-serif', '중앙 집중', 'focus', 28, 32],
-    ['코발트', '#203b84', '#f2f5ff', '#b6caff', 'Verdana, sans-serif', '양단 편집', 'editorial', 2, 32],
-    ['포레스트', '#214b36', '#eff7ee', '#b4ddb4', 'Georgia, "Batang", serif', '목차와 본문', 'sidebar', 12, 24],
-    ['테라코타', '#743e2d', '#fff4ed', '#efb791', 'system-ui, sans-serif', '여백이 넓은 카드', 'grid', 24, 28],
-    ['블루프린트', '#1b4e69', '#edf7fa', '#a4d8e6', 'ui-monospace, monospace', '집중형 패널', 'focus', 6, 24],
-    ['로즈', '#763654', '#fbf1f4', '#f1c0d1', 'Georgia, "Batang", serif', '촘촘한 목록', 'index', 0, 16]
+    ['스튜디오', '#254e45', '#eff4ee', '#b9dd9e', appFont, '유연한 카드', 'grid', 18, 24],
+    ['에디토리얼', '#642e31', '#faf4ed', '#edc8a5', appFont, '활자 중심', 'editorial', 4, 28],
+    ['인덱스', '#293d66', '#edf2f9', '#b5caf1', appFont, '정렬된 목록', 'index', 0, 20],
+    ['모노', '#292831', '#f7f6f4', '#e0d66e', appFont, '고대비 사이드바', 'sidebar', 8, 24],
+    ['플로우', '#584980', '#f4f1fa', '#cebbeb', appFont, '중앙 집중', 'focus', 28, 32],
+    ['코발트', '#203b84', '#f2f5ff', '#b6caff', appFont, '양단 편집', 'editorial', 2, 32],
+    ['포레스트', '#214b36', '#eff7ee', '#b4ddb4', appFont, '목차와 본문', 'sidebar', 12, 24],
+    ['테라코타', '#743e2d', '#fff4ed', '#efb791', appFont, '여백이 넓은 카드', 'grid', 24, 28],
+    ['블루프린트', '#1b4e69', '#edf7fa', '#a4d8e6', appFont, '집중형 패널', 'focus', 6, 24],
+    ['로즈', '#763654', '#fbf1f4', '#f1c0d1', appFont, '촘촘한 목록', 'index', 0, 16]
   ];
   const layoutNames=['스튜디오','에디토리얼','인덱스','모노','플로우','칼럼','목차','갤러리','도면','목록'];
   const flowDesignId=art.findIndex(row=>row[6]==='focus');
@@ -148,6 +150,9 @@
       }
       if(!accent){accent='#576981';ko='슬레이트 블루';en='Slate blue';}
     }
+    // From palette version 2 the ink and the page take the accent's hue (a deep brand colour and a tinted paper)
+    // instead of plain black on white, so a finished screen has colour fields to work with.
+    if(project?.paletteVersion===2&&validKey(accent))return {colors:mixedColors(accent.slice(1),0),ko,en};
     return {colors:[neutralColors[0],neutralColors[1],accent],ko,en};
   }
   const mixId=/^mix:([0-9a-f]{6}):(\d{1,7})$/;
@@ -823,7 +828,9 @@
       const checkAssets=project.visualAssetsVersion===1&&project.stage>=3&&!(project.stage===3&&project.generatedHtml===project.prototypeHtml)&&(project.generatedSpec?.visualAssets?.length?'block':'note');
       const args=sampleGroup?[ticket,sampleGroup]:[ticket,typeof project.generatedHtml!=='string',layoutOnly&&!mapInstalled?[]:plan.cases,project.composition?.layout||null,layoutOnly,mapInstalled,componentLabels,referenceGrid,checkAssets];
       const inspect=sampleGroup?globalThis.OfficeSampleData.browserProbe:browserProbe;
-      const probe = '<script>(' + inspect.toString() + ')(...' + encodeData(args) + ');<\/script>';
+      // Both probes measure the settled layout: an element still fading or sliding in reads as hidden or undersized.
+      const settled='<style>*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important;transition-delay:0s!important}</style>';
+      const probe = settled + '<script>(' + inspect.toString() + ')(...' + encodeData(args) + ');<\/script>';
       frame.srcdoc = displayed.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/i, policy => policy + probe);
       document.body.append(host);
       container.append(frame);

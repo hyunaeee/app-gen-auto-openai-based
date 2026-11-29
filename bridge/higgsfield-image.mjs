@@ -210,6 +210,18 @@ function jobObjects(value){
   if(value?.data?.jobs&&Array.isArray(value.data.jobs))return value.data.jobs;
   return [value?.job||value?.data||value];
 }
+// The create command has answered with a job object, a wrapped list, a bare list of
+// ids and plain text across CLI builds. The job is already billed once it answers, so
+// one unambiguous job id in the reply is enough to go on and collect the result.
+function submittedJobs(raw){
+  let jobs=[];
+  try{jobs=jobObjects(JSON.parse(raw)).map(job=>typeof job==='string'?{id:job}:job);}catch{}
+  const usable=job=>job&&(job.result_url||job.results||uuid.test(job.id||job.job_id||''));
+  if(jobs.length===1&&usable(jobs[0]))return jobs;
+  if(jobs.length>1)return jobs;
+  const ids=[...new Set(raw.match(/[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}/gi)||[])];
+  return ids.length===1?[{id:ids[0]}]:[];
+}
 function proJobType(raw){
   const catalog=JSON.parse(raw);
   const models=[catalog,catalog?.items,catalog?.models,catalog?.data,catalog?.data?.models,catalog?.data?.items].find(Array.isArray)||[];
@@ -260,7 +272,7 @@ export async function generatePersonalMock({folder,prompt,target,aspectRatio,sig
     if(!['16:9','9:16','2:3','1:1'].includes(ratio))throw incomplete();
     const modelId=proJobType(await run(folder,['model','list','--image','--json'],context));
     const raw=await run(folder,['generate','create',modelId,'--prompt',prompt,'--aspect_ratio',ratio,'--resolution','1k','--json'],{...context,timeout:90000});
-    const jobs=jobObjects(JSON.parse(raw));
+    const jobs=submittedJobs(raw);
     if(jobs.length!==1||!jobs[0])throw incomplete();
     let job=jobs[0];
     // Wait for the one submitted operation. Separating submit from wait keeps
@@ -273,6 +285,9 @@ export async function generatePersonalMock({folder,prompt,target,aspectRatio,sig
     }
     if(!job||job.status&&job.status!=='completed')throw incomplete();
     return await downloadImage(mediaUrl(job),guard,fetchImpl);
-  }catch(e){if(e instanceof StudioError)throw e;throw guard.aborted?new StudioError(504,'image_timeout','시안 생성 확인 시간이 지났습니다. 다시 요청하기 전에 Higgsfield 개인 작업 기록을 확인해 주세요.'):incomplete();}
+  }catch(e){
+    // Name the failing CLI step only. Its output can carry account details.
+    if(!(e instanceof StudioError))console.error('Higgsfield 이미지 단계 실패: '+(String(e?.cmd||'').match(/\b(?:workspace|model|generate) \w+/)?.[0]||e?.name||'unknown'));
+    if(e instanceof StudioError)throw e;throw guard.aborted?new StudioError(504,'image_timeout','시안 생성 확인 시간이 지났습니다. 다시 요청하기 전에 Higgsfield 개인 작업 기록을 확인해 주세요.'):incomplete();}
   finally{await unlink(configPath).catch(()=>{});}
 }

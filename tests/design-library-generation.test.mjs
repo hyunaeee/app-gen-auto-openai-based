@@ -489,3 +489,41 @@ test('a reply that fails validation is requested once more before the stage stop
   await assert.rejects(job('specialist',data,{async runModel(){calls++;return {value:{deliverable:'',recommendations:[]}};}}),{code:'invalid_output'});
   assert.equal(calls,2);
 });
+
+test('each design system brings its own shape and motion, and motion stops when reduced motion is requested',()=>{
+  const sheets=library.list().map(kit=>library.previewCSS(kit.id,{colors:['#202020','#ffffff','#225bc7']}));
+  const shape=css=>css.match(/--mo-control-radius:[^}]+/)[0];
+  assert.equal(new Set(sheets.map(shape)).size,sheets.length);
+  for(const [index,kit] of library.list().entries()){
+    assert.match(sheets[index],/@keyframes mo-rise/);
+    assert.match(sheets[index],/@media\(prefers-reduced-motion:reduce\)\{[^}]*\[data-mo-motion\][^}]*animation:none/);
+    assert.match(library.guidance(kit.id),/data-mo-motion="stagger"/);
+  }
+  assert.match(library.previewCSS('carbon',{}),/--mo-control-radius:0px/);
+  assert.match(library.previewCSS('material',{}),/--mo-control-radius:999px/);
+});
+
+test('every system carries result motions and tells the builder to choose one per key action unprompted',()=>{
+  for(const kit of library.list()){
+    const css=library.previewCSS(kit.id,{}),guide=library.guidance(kit.id);
+    for(const name of ['stamp','pop','slide','fill','shake','draw','burst'])assert.match(css,new RegExp('@keyframes mo-'+name+'\\{'),kit.id+' '+name);
+    for(const name of ['stamp','pop','celebrate','fill','slide','shake','draw'])assert.ok(guide.includes('"'+name+'"'),kit.id+' guidance '+name);
+    assert.match(guide,/요청하지 않아도/);
+    assert.match(css,/prefers-reduced-motion:reduce\)\{[^@]*celebrate"\]\)::after\{display:none\}/);
+  }
+});
+
+test('the design reference study searches the web, other specialist calls do not, and a study without a search is rejected',async()=>{
+  const study={brief:'카페 스탬프 앱',roleId:'bora',specialistStage:3,purpose:'디자인 사례 조사 · 같은 종류의 서비스가 핵심 화면을 어떻게 디자인하는지'};
+  const good={deliverable:'적립 앱 세 곳은 첫 화면에 카드와 남은 개수를 크게 둔다.',recommendations:['스탬프 카드를 첫 화면 상단에 두세요.']};
+  const seen=[];
+  const run=searches=>({async runModel(request){seen.push([request.review,request.instructions.includes('웹 검색')]);return {value:good,searches,opened:new Set()};}});
+  const result=await job('specialist',study,run(3));
+  assert.deepEqual(seen.at(-1),[true,true]);
+  assert.equal(result.searchEvents,3);
+  await assert.rejects(job('specialist',study,run(0)),{code:'invalid_output'});
+  await job('specialist',{...study,purpose:'버튼 대비 검토'},run(0));
+  assert.deepEqual(seen.at(-1),[false,false]);
+  await job('specialist',{...study,specialistStage:2},run(0));
+  assert.equal(seen.at(-1)[0],false);
+});

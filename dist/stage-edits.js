@@ -117,7 +117,29 @@
   function element(tag,text = '') {
     const el = document.createElement(tag); el.textContent = text; return el;
   }
-  function mount(host,p,stage,submit,report) {
+  // The element the owner pointed at in the preview, kept per stage until the request is sent or cleared.
+  const selections = new Map();
+  function showSelection(key) {
+    const chip = document.querySelector('[data-edit-selection]');
+    if (!chip || chip.dataset.key !== key) return;
+    const text = selections.get(key);
+    chip.hidden = !text;
+    chip.firstElementChild.textContent = text ? '고른 곳 · ' + text : '';
+  }
+  function attach(text) {
+    const key = document.getElementById('stage-edit-text')?.dataset.key;
+    if (!key || typeof text !== 'string' || !text.trim()) return;
+    selections.set(key,text.trim().slice(0,200));
+    showSelection(key);
+    document.getElementById('stage-edit-text').focus({preventScroll:true});
+  }
+  function picking(on) {
+    const button = document.querySelector('[data-edit-pick]');
+    if (!button) return;
+    button.setAttribute('aria-pressed',String(on));
+    button.textContent = on ? '고르기 취소' : '화면에서 고르기';
+  }
+  function mount(host,p,stage,submit,report,canPick=false) {
     const key = p.id + ':' + stage, form = element('form'), title = element('h3',stageNames[stage]+' 수정 요청');
     host.className = 'stage-edits';
     const label = element('label','변경할 내용'), input = element('textarea'), send = element('button','수정 요청 반영');
@@ -131,16 +153,31 @@
     form.onsubmit = async event => {
       event.preventDefault();
       if (inputsInFlight.has(key)) return;
-      const original = input.value;
+      const original = input.value, selected = selections.get(key);
       inputsInFlight.add(key); send.disabled = true;
       try {
-        await submit(stage,original);
+        await submit(stage,selected ? '고른 곳: ' + selected + '\n' + original : original);
+        if (selections.get(key) === selected) {selections.delete(key); showSelection(key);}
         if (drafts.get(key) === original) {drafts.delete(key); if (input.value === original) input.value = '';}
       } catch (error) {report(error.message);}
       finally {inputsInFlight.delete(key); const current = document.getElementById('stage-edit-text'); if (current?.dataset.key === key) {current.form.querySelector('button[type=submit]').disabled = false; current.value = drafts.get(key) || '';}}
     };
     input.dataset.key = key;
-    form.append(label,input,send); host.append(title,form);
+    const chip = element('p'), clear = element('button','지우기');
+    chip.className = 'edit-selection'; chip.dataset.editSelection = ''; chip.dataset.key = key;
+    clear.type = 'button'; clear.className = 'quiet'; clear.onclick = () => {selections.delete(key); showSelection(key);};
+    chip.append(element('span'),clear);
+    const tools = element('div'); tools.className = 'edit-tools';
+    if (canPick) {
+      const pick = element('button','화면에서 고르기');
+      pick.type = 'button'; pick.className = 'quiet'; pick.dataset.editPick = ''; pick.setAttribute('aria-pressed','false');
+      pick.title = '보드의 앱 화면에서 바꿀 곳을 눌러 요청에 붙입니다.';
+      pick.onclick = () => host.dispatchEvent(new CustomEvent('mo-pick-request',{bubbles:true}));
+      tools.append(pick);
+    }
+    tools.append(send);
+    form.append(label,chip,input,tools); host.append(title,form);
+    showSelection(key);
     const requests = (p.stageRequests || []).filter(row=>row.stage===stage);
     if (requests.length) {
       const history = element('details'), list = element('ol');
@@ -167,5 +204,5 @@
       host.append(button);
     }
   }
-  window.OfficeStageEdits = Object.freeze({change,pending,failed,applied,backup,regenerate,mount});
+  window.OfficeStageEdits = Object.freeze({change,pending,failed,applied,backup,regenerate,mount,attach,picking});
 })();
