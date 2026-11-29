@@ -513,17 +513,23 @@ test('every system carries result motions and tells the builder to choose one pe
   }
 });
 
-test('the design reference study searches the web, other specialist calls do not, and a study without a search is rejected',async()=>{
-  const study={brief:'카페 스탬프 앱',roleId:'bora',specialistStage:3,purpose:'디자인 사례 조사 · 같은 종류의 서비스가 핵심 화면을 어떻게 디자인하는지'};
-  const good={deliverable:'적립 앱 세 곳은 첫 화면에 카드와 남은 개수를 크게 둔다.',recommendations:['스탬프 카드를 첫 화면 상단에 두세요.']};
-  const seen=[];
-  const run=searches=>({async runModel(request){seen.push([request.review,request.instructions.includes('웹 검색')]);return {value:good,searches,opened:new Set()};}});
-  const result=await job('specialist',study,run(3));
-  assert.deepEqual(seen.at(-1),[true,true]);
-  assert.equal(result.searchEvents,3);
-  await assert.rejects(job('specialist',study,run(0)),{code:'invalid_output'});
-  await job('specialist',{...study,purpose:'버튼 대비 검토'},run(0));
-  assert.deepEqual(seen.at(-1),[false,false]);
-  await job('specialist',{...study,specialistStage:2},run(0));
-  assert.equal(seen.at(-1)[0],false);
+test('the design study reads guidance the launcher fetched, gets no search tool, and stops when nothing could be fetched',async()=>{
+  const study={brief:'카페 스탬프 앱',target:'ios',roleId:'bora',specialistStage:3,purpose:'디자인 지침 조사 · 공식 디자인 지침이 핵심 화면과 결과 순간을 어떻게 디자인하라고 하는지'};
+  const good={deliverable:'Layout 문서는 중요한 내용을 위쪽에 두라고 권한다.',recommendations:['스탬프 카드를 첫 화면 상단에 두세요. (Layout)']};
+  const documents=[{title:'Layout',url:'https://developer.apple.com/tutorials/data/design/human-interface-guidelines/layout.json',fetchedAt:'2026-11-30T00:00:00.000Z',excerpts:['Place the most important content near the top.']}];
+  const seen=[],asked=[];
+  const run=found=>({async readDesign(target){asked.push(target);return found;},
+    async runModel(request){seen.push([request.review,request.input.designDocuments?.length||0]);return {value:good,searches:0,opened:new Set()};}});
+  const result=await job('specialist',study,run(documents));
+  // The platform alone picks the pages, and the model reads them without a search tool.
+  assert.deepEqual(asked,['ios']);
+  assert.deepEqual(seen.at(-1),[false,1]);
+  assert.equal(result.recommendations.length,1);
+  await assert.rejects(job('specialist',study,run([])),{code:'design_sources_unavailable'});
+  assert.equal(seen.length,1);
+  await job('specialist',{...study,purpose:'버튼 대비 검토'},run(documents));
+  assert.deepEqual(seen.at(-1),[false,0]);
+  await job('specialist',{...study,specialistStage:2},run(documents));
+  assert.deepEqual(seen.at(-1),[false,0]);
+  assert.equal(asked.length,2);
 });

@@ -91,7 +91,7 @@
     const changed=current?.profileStatus!==profileStatus||current?.profile?.email!==profile?.email||current?.profile?.nickname!==profile?.nickname;
     current={token:data.token,vaultKey:data.vaultKey,subject,profile,profileStatus,modelPolicyVersion:data.modelPolicyVersion===1?1:0,agentWorkflowVersion:data.agentWorkflowVersion===1?1:0,imageGenerationAvailable:data.imageGenerationAvailable===true,resumableJobs:data.resumableJobs===true,role:identity.role||'owner',isOwner:identity.isOwner??(identity.role!=='guest'),cloudAvailable:identity.cloudAvailable===true,backupEnabled:identity.backupEnabled===true};
     current.accountId=typeof data.accountId==='string'?data.accountId:'';current.workspaceKeyVersion=data.workspaceKeyVersion===1?1:0;
-    current.specialistWorkflowVersion=data.specialistWorkflowVersion===1?1:0;current.designResearchVersion=data.designResearchVersion===1?1:0;
+    current.specialistWorkflowVersion=data.specialistWorkflowVersion===1?1:0;current.designResearchVersion=[1,2].includes(data.designResearchVersion)?data.designResearchVersion:0;
     current.designReferenceVersion=data.designReferenceVersion===1?1:0;
     current.figmaDraftVersion=data.figmaDraftVersion===1?1:0;
     current.screenComponentVersion=data.screenComponentVersion===1?1:0;

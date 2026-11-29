@@ -2,7 +2,7 @@ const text={type:'string'};
 const list=items=>({type:'array',items});
 const object=properties=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false});
 const methods=['api','feed','permitted-crawl','upload','manual','unresolved'];
-const states=['sample','connection-needed','user-input'];
+const states=['sample','connection-needed','user-input','verified'];
 const sampleRecord=object({name:text,detail:text,children:list(text)});
 export const sampleSchema=object({reason:text,collections:list(object({id:text,screen:text,kind:{type:'string',enum:['list','detail','related']},saved:{type:'string',enum:['none','records','children']},records:list(sampleRecord)}))});
 export const samplePlanBrief='spec.sampleData.collections에는 서로 다른 예시가 필요한 주요 데이터 목록을 화면별로 적으세요. 목록마다 짧은 영문 소문자 id, 정확한 화면명, 서로 다른 가상의 records 3~12개(보통 3개)를 만드세요. 각 record의 name은 실제로 표시할 제목, detail은 그 항목에만 있는 구분 정보입니다. 단순 목록은 kind=list, 항목별 상세는 detail, 부모 선택에 따라 자식 목록이 바뀌면 related입니다. related는 모든 부모에 서로 다른 자식 이름을 children 2~12개씩 넣습니다. 다른 종류는 children=[]입니다. 보관함이 있으면 무엇을 보관하는지 saved=records 또는 children, 없으면 none. 예시 책방 3곳이면 각 책방에 다른 책을 적어도 2권씩 두세요. 한 카드 안의 장식 배지만 늘리지 마세요. 개인정보·실제 API/수집 결과와 예시를 구분하세요. 사용자 기록이나 업로드 목록을 체험하는 예시는 분리된 예시 모드에서만 제공하고 실제 보관함은 비워 두세요. 실데이터만 요청했거나 단일 대상 계산·도구 등 목록 예시가 무의미하면 collections=[]로 두고 reason에 구체적 이유를 적으세요. 예시 목록을 만드는 경우도 reason에 실제로 무엇을 시험할지 짧게 쓰세요. 실제 사진이 필요하지 않은 항목은 고유한 텍스트 행으로 디자인해도 됩니다.';

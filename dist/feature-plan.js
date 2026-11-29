@@ -7,7 +7,7 @@
   const names={
     api:['공식 API','Official API'],feed:['공식 피드','Official feed'],'permitted-crawl':['허용 범위 내 수집','Permitted crawl'],
     upload:['파일 가져오기','File import'],manual:['직접 입력','Manual entry'],unresolved:['방법 확인 필요','Method to confirm'],
-    sample:['예시 데이터','Sample data'],'connection-needed':['외부 연동 대기','Connection needed'],'user-input':['사용자가 제공','User supplied']
+    sample:['예시 데이터','Sample data'],'connection-needed':['외부 연동 대기','Connection needed'],'user-input':['사용자가 제공','User supplied'],verified:['실행기가 확인한 실제 자료','Verified by the launcher']
   };
   const label=key=>Object.hasOwn(names,key)?t(...names[key]):t('확인 필요','To confirm');
   const records=(spec,key)=>Array.isArray(spec?.[key])?spec[key].filter(x=>x&&typeof x==='object').slice(0,20):[];
@@ -45,11 +45,13 @@
     const first=Math.max(0,features.findIndex(f=>items(f.sourceIds).length));
     const selector=features.length>1?'<select data-feature-choice aria-label="'+t('흐름을 볼 기능','Feature to inspect')+'">'+features.map((f,i)=>'<option value="'+i+'"'+(i===first?' selected':'')+'>'+h(f.name)+'</option>').join('')+'</select>':'';
     const samples=globalThis.OfficeSampleData?.valid(spec.sampleData,spec.screens)?spec.sampleData.collections:[];
-    const previews=samples.map(group=>'<details class="plan-scope"><summary>'+h(group.screen)+' · '+t('예시 '+group.records.length+'개',group.records.length+' examples')+
+    // A list the launcher matched against OpenStreetMap holds real places, so it is not called an example.
+    const real=new Set(sources.some(s=>s.id==='osm-places'&&s.status==='verified')?features.filter(f=>items(f.sourceIds).includes('osm-places')).map(f=>f.screen):[]);
+    const previews=samples.map(group=>'<details class="plan-scope"><summary>'+h(group.screen)+' · '+(real.has(group.screen)?t('실제 장소 '+group.records.length+'곳 · OpenStreetMap',group.records.length+' real places · OpenStreetMap'):t('예시 '+group.records.length+'개',group.records.length+' examples'))+
       '</summary><dl>'+group.records.map(row=>line(row.name,[row.detail,...row.children].join(' · '))).join('')+'</dl></details>').join('');
     return '<section class="plan-summary" data-feature-plan><h3>'+t('기능 정의','Feature definitions')+'</h3>'+features.map(detail).join('')+
       (sources.length?'<h4>'+t('데이터 연결 계획','Data connection plan')+'</h4>'+sources.map(sourceCard).join(''):'')+
-      (previews?'<h4>'+t('테스트할 예시','Examples to test')+'</h4>'+previews:'')+
+      (previews?'<h4>'+t('테스트할 목록','Lists to test')+'</h4>'+previews:'')+
       '<div class="fp-flow"><div class="fp-head"><h4>'+t('기능·데이터 흐름','Feature and data flow')+'</h4>'+selector+'</div><div data-feature-graph aria-live="polite">'+visual(spec,first)+'</div></div>'+
       '<details class="plan-scope"><summary>'+t('Dosik에서 흐름도 열기','Open the flowchart in Dosik')+'</summary><p>'+t('Mermaid 파일을 내려받고 텍스트를 복사해 Dosik의 From Mermaid에 붙여넣으세요.','Download the Mermaid file, copy its text, and paste it into From Mermaid in Dosik.')+'</p>'+
       '<button type="button" class="quiet" data-act="feature-diagram">'+t('흐름도 받기 (.mmd)','Download flowchart (.mmd)')+'</button><p>'+t('Dosik v1.0.0 다운로드','Download Dosik v1.0.0')+'</p><ul class="fp-downloads">'+

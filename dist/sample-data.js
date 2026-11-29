@@ -61,7 +61,7 @@
         const included=(el,label)=>text(el).includes(norm(label));
         const list=await enter('list',prefix);
         const notice=await until(()=>find('notice',prefix),group.screen+'에서 예시 데이터임을 표시해 주세요.');
-        assert(/예시|샘플|가상|sample|fictional|demo/i.test(text(notice)),group.screen+'의 예시 안내 문구를 확인하세요.');
+        assert(/예시|샘플|가상|sample|fictional|demo|OpenStreetMap/i.test(text(notice)),group.screen+'의 예시 또는 출처 안내 문구를 확인하세요.');
         for(const [i,record] of records.entries()){
           const row=find('record',recordKey(i),list);
           assert(row&&included(row,record.name),group.screen+' 목록에서 '+record.name+'을 찾을 수 없습니다.');

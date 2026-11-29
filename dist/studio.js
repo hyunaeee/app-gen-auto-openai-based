@@ -1228,11 +1228,11 @@
     p.paletteVersion=2;
     try{await storage.save(p);}catch(error){delete p.paletteVersion;throw error;}
   }
-  // Before a design is built or rebuilt, the designer looks up how comparable services design the same screens.
+  // Before a design is built or rebuilt, the designer reads the platform's published design guidance, which the launcher fetches.
   // One study per project. A failed study never stops the build.
   async function studyDesign(p){
-    if(C.workspace?.specialistWorkflowVersion!==1||C.workspace?.designResearchVersion!==1)return;
-    const purpose='디자인 사례 조사 · 같은 종류의 서비스가 핵심 화면과 결과 순간을 어떻게 디자인하는지';
+    if(C.workspace?.specialistWorkflowVersion!==1||C.workspace?.designResearchVersion!==2)return;
+    const purpose='디자인 지침 조사 · 공식 디자인 지침이 핵심 화면과 결과 순간을 어떻게 디자인하라고 하는지';
     const earlier=window.OfficeSpecialists.eligible(p,3).find(row=>row.roleId==='bora'&&row.purpose===purpose);
     // A finished study is kept. A failed one is tried again the next time the design is built.
     if(earlier?.status==='done')return;
