@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#141416">
+  <title>사용법 · 나오너</title>
+  <link rel="icon" href="/assets/mark.svg">
+  <link rel="stylesheet" href="/start.css">
+  <script defer src="/locale.js"></script>
+  <script defer src="/start.js"></script>
+</head>
+<body>
+  <header class="start-top">
+    <a class="start-brand" href="/" aria-label="나오너 홈" data-en-label="MO home"><img src="/assets/mark.svg" width="34" height="34" alt="MO"><b data-en="MO">나오너</b></a>
+    <span data-language-slot></span>
+  </header>
+  <main class="start">
+    <section class="start-hero">
+      <h1 data-en="How to use MO">나오너 사용법</h1>
+      <p data-en="MO builds with the Codex on your own computer. Install a small launcher once; after that you only keep it open and press one button.">나오너는 내 컴퓨터의 Codex로 앱을 만듭니다. 실행기를 한 번 설치해 두면, 그다음부터는 실행기를 켜고 버튼 하나만 누르면 됩니다.</p>
+      <nav class="start-jump" aria-label="바로 가기" data-en-label="Jump to">
+        <a href="#prepare" data-en="1. Prepare">1. 준비하기</a>
+        <a href="#first" data-en="2. First sign-in">2. 처음 들어가기</a>
+        <a href="#daily" data-en="3. Every day">3. 매일 쓰기</a>
+        <a href="#device" data-en="4. Another computer">4. 다른 컴퓨터</a>
+        <a href="#trouble" data-en="When it fails">안 될 때</a>
+      </nav>
+    </section>
+
+    <section id="prepare" class="start-step">
+      <h2><span>1</span><b data-en="Prepare once">한 번만 준비하기</b></h2>
+      <ol>
+        <li><strong data-en="Install Node.js 22 or later.">Node.js 22 이상을 설치합니다.</strong> <a href="https://nodejs.org/en/download" target="_blank" rel="noopener" data-en="Download Node.js">Node.js 받기</a></li>
+        <li><strong data-en="Install the Codex CLI and sign in with your paid ChatGPT account.">Codex CLI를 설치하고 본인의 유료 ChatGPT 계정으로 로그인합니다.</strong> <a href="https://developers.openai.com/codex/cli/" target="_blank" rel="noopener" data-en="Codex installation guide">Codex 설치 안내</a></li>
+        <li><strong data-en="Download the launcher for your computer and unzip it.">내 컴퓨터에 맞는 실행기를 받아 압축을 풉니다.</strong>
+          <div class="start-downloads">
+            <a class="start-button" href="/assets/naoner-windows.zip" download data-en="Launcher for Windows">Windows 실행기 받기</a>
+            <a class="start-button" href="/assets/naoner-macos.zip" download data-en="Launcher for macOS">macOS 실행기 받기</a>
+          </div>
+        </li>
+      </ol>
+      <p class="start-note" data-en="Builds use your own ChatGPT subscription, so each person needs their own Codex sign-in.">제작에는 각자의 ChatGPT 구독을 쓰기 때문에 사람마다 자기 Codex 로그인이 필요합니다.</p>
+    </section>
+
+    <section id="first" class="start-step">
+      <h2><span>2</span><b data-en="First sign-in">처음 들어가기</b></h2>
+      <ol>
+        <li><strong data-en="Open the launcher.">실행기를 켭니다.</strong> <span data-en="On Windows open ">Windows에서는 </span><code>start-naoner.cmd</code><span data-en=", on a Mac ">, Mac에서는 </span><code>start-naoner.command</code><span data-en=". Keep the window open.">를 엽니다. 창은 켜 둡니다.</span></li>
+        <li><strong data-en="Open the invitation link from the studio owner in this browser.">운영자에게 받은 초대 링크를 이 브라우저에서 엽니다.</strong></li>
+        <li><strong data-en="Select “Open with my PC account”.">‘내 PC 계정으로 작업실 열기’를 누릅니다.</strong> <span data-en="If the browser asks for local network access, allow it.">브라우저가 로컬 네트워크 접근을 물으면 허용합니다.</span></li>
+      </ol>
+      <p class="start-note" data-en="Joining and signing in finish together. The studio owner sees your ChatGPT email or nickname in the member list.">가입과 로그인이 함께 끝납니다. 운영자의 멤버 목록에는 내 ChatGPT 이메일이나 닉네임이 표시됩니다.</p>
+    </section>
+
+    <section id="daily" class="start-step">
+      <h2><span>3</span><b data-en="Every day">매일 쓰기</b></h2>
+      <ol>
+        <li><strong data-en="Open the launcher.">실행기를 켭니다.</strong></li>
+        <li><strong data-en="Open MO and select “Open with my PC account”.">나오너에 들어와 ‘내 PC 계정으로 작업실 열기’를 누릅니다.</strong></li>
+      </ol>
+      <p class="start-note" data-en="Keep the launcher and the studio tab open while a build is running. If you close the tab, reopen the studio to continue from the saved stage.">제작이 도는 동안에는 실행기와 작업실 탭을 켜 둡니다. 탭을 닫았다면 작업실을 다시 열어 저장된 단계에서 이어갑니다.</p>
+    </section>
+
+    <section id="device" class="start-step">
+      <h2><span>4</span><b data-en="Use another computer">다른 컴퓨터에서 쓰기</b></h2>
+      <ol>
+        <li><strong data-en="On the computer you already use, set a workspace password.">쓰던 컴퓨터에서 작업실 암호를 정합니다.</strong> <span data-en="Go to My projects → Project storage → Open on another device.">‘내 프로젝트 → 저장 공간 → 다른 기기에서 열기’에 있습니다.</span></li>
+        <li><strong data-en="On the new computer, repeat step 1 with the same ChatGPT account and workspace.">새 컴퓨터에서 같은 ChatGPT 계정과 워크스페이스로 1번 준비를 합니다.</strong></li>
+        <li><strong data-en="Open the launcher, select “Open with my PC account” and enter the workspace password once.">실행기를 켜고 ‘내 PC 계정으로 작업실 열기’를 누른 뒤 작업실 암호를 한 번 입력합니다.</strong></li>
+      </ol>
+      <figure>
+        <img src="/assets/onboarding-password.png" width="1280" height="900" loading="lazy" alt="새 컴퓨터의 로그인 화면. 버튼 아래에 작업실 암호 입력란과 ‘이 기기에서 이어서 쓰기’ 버튼이 보인다." data-en-alt="Sign-in page on a new computer. A workspace password field and a “Continue on this device” button appear below the main button.">
+        <figcaption data-en="The password field appears on a new computer of an account that already has a workspace.">이미 작업실이 있는 계정으로 새 컴퓨터에서 들어오면 암호 입력란이 나타납니다.</figcaption>
+      </figure>
+      <p class="start-note" data-en="After that, this computer also opens with the button alone. Projects kept in cloud backup follow you; turn cloud backup on if yours is off.">그다음부터는 이 컴퓨터에서도 버튼만 누르면 열립니다. 클라우드 백업에 올라간 프로젝트가 함께 열리니, 백업이 꺼져 있다면 켜 두세요.</p>
+    </section>
+
+    <section id="trouble" class="start-step">
+      <h2><span>?</span><b data-en="When it fails">안 될 때</b></h2>
+      <dl>
+        <dt data-en="“The launcher is unreachable”">‘실행기와 연결이 끊겼습니다’</dt>
+        <dd data-en="The launcher must run on the same computer as this browser. Open it there and allow local network access for this site. A launcher running on another computer does not count.">실행기는 지금 브라우저를 쓰는 바로 그 컴퓨터에서 켜져 있어야 합니다. 그 컴퓨터에서 실행기를 켜고 이 사이트의 로컬 네트워크 접근을 허용하세요. 다른 컴퓨터에 켜 둔 실행기로는 연결되지 않습니다.</dd>
+        <dt data-en="“Ask the studio owner for an invitation link”">‘운영자에게 초대 링크를 받아 연 뒤 다시 시도해 주세요’</dt>
+        <dd data-en="Open the invitation link in this browser first, then press the button again. If the link was turned off or replaced, ask for a new one.">초대 링크를 이 브라우저에서 먼저 연 뒤 버튼을 다시 누르세요. 링크가 꺼졌거나 바뀌었다면 새 링크를 받아야 합니다.</dd>
+        <dt data-en="“The workspace password is incorrect”">‘작업실 암호가 맞지 않습니다’</dt>
+        <dd data-en="Set a new password on the computer you already use, then try again. Ten wrong attempts lock the request for an hour.">쓰던 컴퓨터에서 새 암호를 정한 뒤 다시 시도하세요. 열 번 틀리면 한 시간 동안 잠깁니다.</dd>
+        <dt data-en="“The signed-in Codex account does not match”">‘현재 Codex 계정 또는 워크스페이스가 이 설치의 소유자와 다릅니다’</dt>
+        <dd data-en="Close the launcher, sign in to Codex with the account you used before, then open the launcher again.">실행기를 닫고 전에 쓰던 계정으로 Codex에 다시 로그인한 뒤 실행기를 여세요.</dd>
+        <dt data-en="The launcher file does not open on a Mac">Mac에서 실행 파일이 열리지 않을 때</dt>
+        <dd><span data-en="In Terminal, type ">터미널에 </span><code>/bin/sh</code><span data-en=" and a space, drag start-naoner.command into the window and press Return.">와 공백을 입력한 뒤 start-naoner.command 파일을 터미널로 끌어다 놓고 Return 키를 누르세요.</span></dd>
+      </dl>
+    </section>
+
+    <section class="start-step start-owner">
+      <h2><span>+</span><b data-en="If you run the studio">운영자라면</b></h2>
+      <p data-en="Create an invitation link under Members → Invitation link and send it. One link works for several people, and you can turn it off or replace it at any time. People who already joined keep their access.">‘멤버 관리 → 초대 링크’에서 링크를 만들어 보내세요. 링크 하나를 여러 사람이 쓸 수 있고, 언제든 끄거나 새 링크로 바꿀 수 있습니다. 이미 가입한 사람은 그대로 접속합니다.</p>
+    </section>
+
+    <p class="start-back"><a class="start-button primary" href="/" data-en="Go to MO">나오너로 가기</a></p>
+  </main>
+</body>
+</html>

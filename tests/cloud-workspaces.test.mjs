@@ -32,12 +32,12 @@ function fixture(){
     const raw=headers['Set-Cookie'];
     return {status:res.statusCode,data,cookie:(Array.isArray(raw)?raw[0]:raw||'').split(';')[0]};
   }
-  async function login(user,as=user,overrides={}){
+  async function login(user,as=user,overrides={},extra={}){
     const c=await api('session',null,'',{},'GET');
     const iat=Math.floor(Date.now()/1000);
     const payload=Buffer.from(JSON.stringify({purpose:'little-office-session',aud:origin,nonce:c.data.nonce,exp:iat+3600,iat,...overrides})).toString('base64url');
     const assertion=payload+'.'+sign(null,Buffer.from(payload),user.privateKey).toString('base64url');
-    return api('session',null,c.cookie,{assertion,...(as?{publicKey:as.pem}:{})});
+    return api('session',null,c.cookie,{assertion,...(as?{publicKey:as.pem}:{}),...extra});
   }
   return {owner,login,api,entries,interruptNextRemoval:()=>{interruptRemoval=true;}};
 }
@@ -129,4 +129,56 @@ test('two installations restore only their encrypted records after a new login; 
   await api('account','remove',admin.cookie,{subject:a.subject});
   await api('account','invite',admin.cookie,{publicKey:a.pem,label:'다시 초대'});
   assert.equal((await call(a,await login(a),'list')).data.records[0].revision,8);
+});
+
+test('an invitation link enrolls a signed launcher until the owner turns it off or replaces it',async()=>{
+  const {owner,login,api}=fixture(),guest=account(),late=account(),id={expectedSubject:owner.subject};
+  const admin=await login(owner,null);
+  assert.equal((await api('account','status',admin.cookie,id)).data.joinCode,null);
+  assert.equal((await login(guest,guest,{},{invite:randomBytes(32).toString('base64url')})).data.code,'invite_invalid');
+  const first=(await api('account','link',admin.cookie,{...id,enabled:true})).data.joinCode;
+  assert.match(first,/^[A-Za-z0-9_-]{43}$/);
+  assert.equal((await login(guest)).data.code,'membership_required');
+  assert.equal((await login(late,guest,{},{invite:first})).status,401);
+  const joined=await login(guest,guest,{},{invite:first,label:'reader@example.invalid'});
+  assert.equal(joined.status,200);assert.equal(joined.data.role,'guest');
+  assert.deepEqual((await api('account','status',admin.cookie,id)).data.members.map(m=>[m.subject,m.label]),[[guest.subject,'reader@example.invalid']]);
+  assert.equal((await api('account','link',joined.cookie,{expectedSubject:guest.subject,enabled:true})).status,403);
+  assert.equal((await api('account','status',joined.cookie,{expectedSubject:guest.subject})).data.joinCode,undefined);
+  const second=(await api('account','link',admin.cookie,{...id,enabled:true})).data.joinCode;
+  assert.notEqual(second,first);
+  assert.equal((await login(late,late,{},{invite:first})).data.code,'invite_invalid');
+  assert.equal((await api('account','link',admin.cookie,{...id,enabled:false})).data.joinCode,null);
+  assert.equal((await login(late,late,{},{invite:second})).data.code,'invite_invalid');
+  assert.equal((await login(guest)).status,200);
+});
+
+test('a workspace password releases the sealed installation key only to its verifier and limits wrong attempts',async()=>{
+  const {owner,login,api}=fixture(),guest=account(),device=account(),other=account();
+  const b64=n=>randomBytes(n).toString('base64url'),accountId=b64(32),verifier=b64(32);
+  const sealed={accountId,salt:b64(16),verifier,iv:b64(12),data:b64(200)};
+  const admin=await login(owner,null),link=(await api('account','link',admin.cookie,{expectedSubject:owner.subject,enabled:true})).data.joinCode;
+  const member=await login(guest,guest,{},{invite:link}),mine={expectedSubject:guest.subject};
+  assert.equal((await api('key','put','',sealed)).status,401);
+  assert.equal((await api('key','status',member.cookie,{...mine,accountId})).data.set,false);
+  assert.equal((await api('key','put',member.cookie,{...mine,...sealed,salt:'short'})).status,400);
+  assert.equal((await api('key','put',member.cookie,{...mine,...sealed})).data.set,true);
+  assert.equal((await api('key','status',member.cookie,{...mine,accountId})).data.set,true);
+  // A new device of the same account is asked for the password before it could enroll as a second, empty member.
+  const asked=await login(device,device,{},{accountId,invite:link});
+  assert.equal(asked.status,403);assert.equal(asked.data.code,'workspace_password_required');assert.equal(asked.data.salt,sealed.salt);
+  assert.equal((await api('key','get','',{accountId,verifier:b64(32)})).data.code,'password_wrong');
+  assert.equal((await api('key','get','',{accountId,verifier},'POST','https://other.example')).status,403);
+  assert.deepEqual((await api('key','get','',{accountId,verifier})).data,{iv:sealed.iv,data:sealed.data});
+  assert.equal((await api('key','get','',{accountId:b64(32),verifier})).status,404);
+  // Another installation cannot replace the key while its holder can still sign in.
+  const second=await login(other,other,{},{invite:link});
+  assert.equal((await api('key','put',second.cookie,{expectedSubject:other.subject,...sealed})).data.code,'key_taken');
+  const fresh=await login(device,device,{},{accountId,invite:link,fresh:true});
+  assert.equal(fresh.status,200);assert.equal(fresh.data.subject,device.subject);
+  for(let i=0;i<10;i++)assert.equal((await api('key','get','',{accountId,verifier:b64(32)})).data.code,'password_wrong');
+  assert.equal((await api('key','get','',{accountId,verifier})).status,429);
+  await api('account','remove',admin.cookie,{expectedSubject:owner.subject,subject:guest.subject});
+  assert.equal((await api('key','get','',{accountId,verifier})).status,404);
+  assert.equal((await login(account(),null,{},{accountId})).status,401);
 });

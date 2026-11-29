@@ -1,6 +1,26 @@
 (() => {
   const base = 'http://127.0.0.1:4317';
-  let current, inFlight,sessionEpoch=0;
+  let current, inFlight,sessionEpoch=0,pendingRestore=null,startFresh=false;
+  const inviteKey='mo.join.v1';
+  // An invitation link is kept until this browser signs in, because the launcher is usually started afterwards.
+  function storedInvite(){
+    try{const saved=JSON.parse(localStorage.getItem(inviteKey));return /^[A-Za-z0-9_-]{43}$/.test(saved?.code)&&Date.now()-saved.at<30*86400000?saved.code:null;}
+    catch{return null;}
+  }
+  function forgetInvite(){try{localStorage.removeItem(inviteKey);}catch{}}
+  function keepInvite(code){
+    if(!/^[A-Za-z0-9_-]{43}$/.test(code))return false;
+    try{localStorage.setItem(inviteKey,JSON.stringify({code,at:Date.now()}));return true;}catch{return false;}
+  }
+  async function launcherKey(token,body){
+    let response,data;
+    try{
+      response=await fetch(base+'/api/workspace-key',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify(body),signal:AbortSignal.timeout(35000)});
+      data=await response.json();
+    }catch(error){throw networkError(error,true);}
+    if(!response.ok)throw Object.assign(new Error(data.reason||t('실행기에서 작업실 암호를 처리하지 못했습니다.','The launcher could not process the workspace password.')),{code:data.code});
+    return data;
+  }
   const pendingJobs=new Map();
   const t=(ko,en)=>window.OfficeLocale?.t(ko,en)??ko;
   function connectionMessage(code){
@@ -53,16 +73,25 @@
       throw error;
     }
     if(epoch!==sessionEpoch)throw switched();
-    const auth=await siteFetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({assertion:data.assertion,publicKey:data.publicKey})});
+    const invite=storedInvite(),claimed=readProfile(data.profile);
+    const auth=await siteFetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({assertion:data.assertion,publicKey:data.publicKey,accountId:data.accountId,
+      ...(startFresh?{fresh:true}:{}),...(invite?{invite,label:(claimed?.nickname||claimed?.email||'').slice(0,64)}:{})})});
     const identity=await auth.json();
-    if(!auth.ok)throw Object.assign(new Error(identity.reason||'이 설치의 공개키를 운영자에게 전달해 초대를 받은 후 다시 로그인하세요.'),{code:identity.code});
+    if(!auth.ok){
+      pendingRestore=identity.code==='workspace_password_required'&&data.accountId?{token:data.token,accountId:data.accountId,salt:identity.salt}:null;
+      if(identity.code==='invite_invalid')forgetInvite();
+      throw Object.assign(new Error(identity.reason||'운영자에게 초대 링크를 받아 연 뒤 다시 시도해 주세요.'),{code:identity.code});
+    }
+    pendingRestore=null;startFresh=false;
+    if(invite)forgetInvite();
     if(epoch!==sessionEpoch || (identity.subject && data.installationId && identity.subject!==data.installationId))throw switched();
     const subject=identity.subject||data.installationId||'';
     if(current && current.subject!==subject){clearSession();location.reload();throw switched();}
     const profile=readProfile(data.profile),profileStatus=profile?'ready':data.profile?'unverified':'legacy';
     const changed=current?.profileStatus!==profileStatus||current?.profile?.email!==profile?.email||current?.profile?.nickname!==profile?.nickname;
     current={token:data.token,vaultKey:data.vaultKey,subject,profile,profileStatus,modelPolicyVersion:data.modelPolicyVersion===1?1:0,agentWorkflowVersion:data.agentWorkflowVersion===1?1:0,imageGenerationAvailable:data.imageGenerationAvailable===true,resumableJobs:data.resumableJobs===true,role:identity.role||'owner',isOwner:identity.isOwner??(identity.role!=='guest'),cloudAvailable:identity.cloudAvailable===true,backupEnabled:identity.backupEnabled===true};
-    current.specialistWorkflowVersion=data.specialistWorkflowVersion===1?1:0;
+    current.accountId=typeof data.accountId==='string'?data.accountId:'';current.workspaceKeyVersion=data.workspaceKeyVersion===1?1:0;
+    current.specialistWorkflowVersion=data.specialistWorkflowVersion===1?1:0;current.designResearchVersion=data.designResearchVersion===1?1:0;
     current.designReferenceVersion=data.designReferenceVersion===1?1:0;
     current.figmaDraftVersion=data.figmaDraftVersion===1?1:0;
     current.screenComponentVersion=data.screenComponentVersion===1?1:0;
@@ -152,7 +181,32 @@
     if(!r.ok){if(identityErrors.has(data.code))invalidateProfile(session);const error=new Error(data.reason||'계정 백업에 연결할 수 없습니다.');error.code=data.code;throw error;}
     return data;
   }
-  window.OfficeConnection={ensure,api,connectionMessage,
+  window.OfficeConnection={ensure,api,connectionMessage,keepInvite,
+    get invited(){return Boolean(storedInvite());},
+    // On a new device of an account that already has a workspace: fetch its key with the password, then sign in again.
+    async restoreWorkspace(password){
+      if(!pendingRestore)throw new Error(t('작업실 열기를 다시 눌러 주세요.','Select “Open with my PC account” again.'));
+      const {token,accountId,salt}=pendingRestore;
+      const {verifier}=await launcherKey(token,{action:'verifier',password,salt});
+      const reply=await siteFetch('/api/workspace-key/get',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({accountId,verifier})});
+      const sealed=await reply.json().catch(()=>({}));
+      if(!reply.ok)throw Object.assign(new Error(sealed.reason||t('작업실 암호를 확인하지 못했습니다.','Could not check the workspace password.')),{code:sealed.code});
+      await launcherKey(token,{action:'restore',password,salt,iv:sealed.iv,data:sealed.data});
+      pendingRestore=null;
+      return ensure(true);
+    },
+    startFresh(){startFresh=true;pendingRestore=null;return ensure(true);},
+    async workspacePasswordSet(){
+      const session=await ensure();
+      if(!session.workspaceKeyVersion||!session.accountId||!session.cloudAvailable)return null;
+      return (await cloudRequest('/api/workspace-key/status',{accountId:session.accountId})).set===true;
+    },
+    async setWorkspacePassword(password){
+      const session=await ensure();
+      if(!session.workspaceKeyVersion)throw new Error(t('최신 나오너 실행기를 받아 다시 연 뒤 시도해 주세요.','Open the latest MO launcher and try again.'));
+      const sealed=await post('workspace-key',{action:'wrap',password},35000,true,session.subject);
+      await cloudRequest('/api/workspace-key/put',sealed);
+    },
     async connectPersonalImage(showProgress,workspaceId){
       let session=await ensure();
       const subject=session.subject;
@@ -193,8 +247,8 @@
     },
     get workspace(){
       if(!current)return null;
-      const {subject,role,isOwner,cloudAvailable,backupEnabled,profile,profileStatus,modelPolicyVersion,agentWorkflowVersion,specialistWorkflowVersion,designReferenceVersion,screenComponentVersion,stageSkillsVersion,uiMockReferenceVersion,imageGenerationAvailable,uiMockProviderVersion,visualAssetsVersion,higgsfieldImageAvailable,figmaDraftVersion}=current;
-      return Object.freeze({personalImageLoginVersion:current.personalImageLoginVersion,personalOAuthLinkVersion:current.personalOAuthLinkVersion,sampleDataVersion:current.sampleDataVersion,subject,role,isOwner,cloudAvailable,backupEnabled,profile,profileStatus,modelPolicyVersion,agentWorkflowVersion,specialistWorkflowVersion,designReferenceVersion,screenComponentVersion,stageSkillsVersion,uiMockReferenceVersion,imageGenerationAvailable,uiMockProviderVersion,visualAssetsVersion,higgsfieldImageAvailable,figmaDraftVersion});
+      const {subject,role,isOwner,cloudAvailable,backupEnabled,profile,profileStatus,modelPolicyVersion,agentWorkflowVersion,specialistWorkflowVersion,designResearchVersion,designReferenceVersion,screenComponentVersion,stageSkillsVersion,uiMockReferenceVersion,imageGenerationAvailable,uiMockProviderVersion,visualAssetsVersion,higgsfieldImageAvailable,figmaDraftVersion}=current;
+      return Object.freeze({personalImageLoginVersion:current.personalImageLoginVersion,personalOAuthLinkVersion:current.personalOAuthLinkVersion,sampleDataVersion:current.sampleDataVersion,subject,role,isOwner,cloudAvailable,backupEnabled,profile,profileStatus,modelPolicyVersion,agentWorkflowVersion,specialistWorkflowVersion,designResearchVersion,designReferenceVersion,screenComponentVersion,stageSkillsVersion,uiMockReferenceVersion,imageGenerationAvailable,uiMockProviderVersion,visualAssetsVersion,higgsfieldImageAvailable,figmaDraftVersion});
     },
     async setNickname(nickname){
       const epoch=sessionEpoch,session=await ensure();

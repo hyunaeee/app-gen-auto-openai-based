@@ -11,9 +11,9 @@ createServer(async (req,res)=>{
     const url=new URL(req.url,'http://127.0.0.1:4318');
     if (req.headers.host!=='127.0.0.1:4318') {res.writeHead(403);return res.end();}
     if(url.pathname==='/home-options.html'){res.writeHead(308,{Location:'/'});return res.end();}
-    const cloudRoute=/^\/api\/(project-vault|account|figma)\/([a-z]+)$/.exec(url.pathname);
+    const cloudRoute=/^\/api\/(project-vault|account|figma|workspace-key)\/([a-z]+)$/.exec(url.pathname);
     if (url.pathname==='/'||url.pathname==='/api/session'||cloudRoute) {
-      req.query=cloudRoute?{view:cloudRoute[1]==='project-vault'?'vault':cloudRoute[1],action:cloudRoute[2]}:{view:url.pathname==='/'?'home':'session'};
+      req.query=cloudRoute?{view:{'project-vault':'vault','workspace-key':'key'}[cloudRoute[1]]||cloudRoute[1],action:cloudRoute[2]}:{view:url.pathname==='/'?'home':'session'};
       if(req.method==='POST') {
         const limit=cloudRoute?.[2]==='put'?4196352:8192;
         let body=''; for await(const chunk of req){body+=chunk; if(Buffer.byteLength(body)>limit){res.writeHead(413);return res.end();}}
@@ -23,7 +23,7 @@ createServer(async (req,res)=>{
     }
     const sample=url.pathname==='/samples/design-methods/e-rules.json'||
       /^\/samples\/(?:bookshop|component-comparison|design-methods)\/(?:assets\/)?[a-zA-Z0-9_-]+\.(?:html|js|css|svg|png|webp|jpe?g|txt|woff2)$/.test(url.pathname);
-    if(!sample&&!/^\/(?:assets\/[a-zA-Z0-9_.-]+|[a-z-]+\.(?:js|css|svg))$/.test(url.pathname)) {res.writeHead(404);return res.end();}
+    if(!sample&&!/^\/(?:assets\/[a-zA-Z0-9_.-]+|[a-z-]+\.(?:js|css|svg)|start\.html)$/.test(url.pathname)) {res.writeHead(404);return res.end();}
     const data=await readFile(path.join(root,'dist',url.pathname));
     res.writeHead(200,{'Content-Type':mime[path.extname(url.pathname)]||'application/octet-stream','X-Content-Type-Options':'nosniff'});
     res.end(data);

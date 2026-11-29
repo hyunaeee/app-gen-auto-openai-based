@@ -91,3 +91,4 @@ body:has(.gate) { background:var(--home-base); color:var(--home-ink); }
   .resume-meta { flex-basis:calc(100% - 3rem); }
   .resume-action { margin-left:auto; }
 }
+.invite-link{max-width:42rem;margin:1rem 0;background:var(--panel);border:1px solid var(--stroke);border-radius:8px;padding:1.3rem}.invite-link h2{font-size:1.2rem;margin-bottom:.6rem}.invite-link p{color:var(--secondary);font-size:.85rem}.invite-link .invite-row{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.75rem}.invite-link input{flex:1 1 16rem;min-width:0;padding:.5rem .65rem;border:1px solid var(--line,var(--stroke));border-radius:8px;background:var(--surface,transparent);color:var(--ink,inherit);font:inherit}.member-panel details summary{cursor:pointer;font-weight:650}

@@ -10,7 +10,8 @@
     { "source": "/api/session", "destination": "/api/site?view=session" },
     { "source": "/api/figma/:action", "destination": "/api/site?view=figma&action=:action" },
     { "source": "/api/project-vault/:action", "destination": "/api/site?view=vault&action=:action" },
-    { "source": "/api/account/:action", "destination": "/api/site?view=account&action=:action" }
+    { "source": "/api/account/:action", "destination": "/api/site?view=account&action=:action" },
+    { "source": "/api/workspace-key/:action", "destination": "/api/site?view=key&action=:action" }
   ],
   "headers": [
     { "source": "/assets/:name.mmd", "headers": [{ "key": "Content-Type", "value": "text/plain; charset=utf-8" }] },

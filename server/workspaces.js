@@ -1,4 +1,4 @@
-import { createHash, createPublicKey, randomUUID } from 'node:crypto';
+import { createHash, createPublicKey, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 
 export class WorkspaceError extends Error {
   constructor(status, code, reason) {super(reason); this.status=status; this.code=code;}
@@ -10,6 +10,8 @@ const directoryKey='naoner/v1/members.json';
 const validId=/^(?:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}|p-[a-z0-9]{1,12}-[a-z0-9]{1,8})$/;
 const validTag=/^[a-f0-9]{64}$/;
 const validSubject=/^[A-Za-z0-9_-]{43}$/;
+const validLabel=label=>typeof label==='string' && Boolean(label.trim()) && label.trim().length<=64 && !/[\u0000-\u001f\u007f]/.test(label);
+const memberLimit=()=>new WorkspaceError(409,'member_limit','초대 가능한 실행기 수에 도달했습니다.');
 const maxBytes=3*1024*1024; // Leaves room for base64 and metadata under the Function request/response limit.
 const maxTotal=32*1024*1024;
 export const requestLimit=4*Math.ceil(maxBytes/3)+2048;
@@ -89,7 +91,21 @@ export function newWorkspaces(blobs, ownerSubject) {
     const isOwner=subject===ownerSubject, enabled=backupAllowed(subject,dir);
     if(!isOwner&&!enabled)throw new WorkspaceError(403,'membership_required','사용 권한을 확인해 주세요.');
     return {authenticated:true,subject,role:isOwner?'owner':'guest',isOwner,installationId:subject,backupEnabled:enabled,
-      cloudEnabled:enabled,cloudAvailable:true,...(isOwner&&includeMembers?{members:dir.members.map(({subject,label,createdAt})=>({subject,label,createdAt}))}:{})};
+      cloudEnabled:enabled,cloudAvailable:true,...(isOwner&&includeMembers?{members:dir.members.map(({subject,label,createdAt})=>({subject,label,createdAt})),joinCode:dir.joinCode||null}:{})};
+  }
+  // An invitation link lets a launcher enroll its own public key; the owner can still remove it.
+  async function join(publicKey,code,label) {
+    const guest=publicIdentity(publicKey);
+    if(typeof code!=='string'||!validSubject.test(code)||guest.subject===ownerSubject)return false;
+    let accepted=false;
+    await change(directoryKey,newDirectory,current=>{
+      const expected=Buffer.from(String(current.joinCode||'')),given=Buffer.from(code);
+      accepted=expected.length===given.length&&timingSafeEqual(expected,given);
+      if(!accepted||current.members.some(m=>m.subject===guest.subject))return false;
+      if(current.members.length>=64)throw memberLimit();
+      current.members.push({...guest,label:validLabel(label)?label.trim():'초대 링크로 가입',createdAt:Date.now(),via:'link'});return true;
+    });
+    return accepted;
   }
   async function account(subject,action,body) {
     if(body.expectedSubject!==undefined&&body.expectedSubject!==subject || action==='backup'&&body.expectedSubject!==subject)throw new WorkspaceError(409,'workspace_changed','다른 사용자가 로그인했습니다. 새로고침해 주세요.');
@@ -101,11 +117,18 @@ export function newWorkspaces(blobs, ownerSubject) {
         if(current.ownerBackup===body.enabled)return false;
         current.ownerBackup=body.enabled;return true;
       }
+      if(action==='link'){
+        if(typeof body.enabled!=='boolean')throw bad();
+        if(!body.enabled&&!current.joinCode)return false;
+        // Turning the link on always issues a new code, so an older link stops working.
+        if(body.enabled)current.joinCode=randomBytes(32).toString('base64url');else delete current.joinCode;
+        return true;
+      }
       if(action==='invite'){
         const guest=publicIdentity(body.publicKey);
-        if(guest.subject===ownerSubject || typeof body.label!=='string' || !body.label.trim() || body.label.trim().length>64 || /[\u0000-\u001f\u007f]/.test(body.label))throw bad();
+        if(guest.subject===ownerSubject || !validLabel(body.label))throw bad();
         if(current.members.some(m=>m.subject===guest.subject))return false;
-        if(current.members.length>=64)throw new WorkspaceError(409,'member_limit','초대 가능한 실행기 수에 도달했습니다.');
+        if(current.members.length>=64)throw memberLimit();
         current.members.push({...guest,label:body.label.trim(),createdAt:Date.now()});return true;
       }
       if(action==='remove'){
@@ -191,5 +214,51 @@ export function newWorkspaces(blobs, ownerSubject) {
     }else if(retired)await blobs.remove(root+retired).catch(()=>{});
     return {record:meta(confirmed)};
   }
-  return {member,account,vault,status};
+  // A workspace password lets another device of the same Codex account fetch the installation key.
+  // The launcher encrypts that key; this server stores the ciphertext and a hash of the password-derived verifier.
+  const keyPath=id=>'naoner/v1/keys/'+id+'.json';
+  const token=(value,min,max)=>typeof value==='string'&&value.length>=min&&value.length<=max&&/^[A-Za-z0-9_-]+$/.test(value);
+  const digest=value=>createHash('sha256').update('naoner/workspace-key/v1\0').update(value).digest();
+  async function keyHolder(accountId) {
+    if(typeof accountId!=='string'||!validSubject.test(accountId))return null;
+    const doc=(await blobs.read(keyPath(accountId)))?.value;
+    if(!doc?.subject||(doc.subject!==ownerSubject&&!await member(doc.subject)))return null;
+    return doc;
+  }
+  const keySalt=async accountId=>(await keyHolder(accountId))?.salt||null;
+  async function key(subject,action,body) {
+    if(typeof body.accountId!=='string'||!validSubject.test(body.accountId))throw bad();
+    const path=keyPath(body.accountId);
+    if(action==='get'){
+      if(!token(body.verifier,43,43))throw bad();
+      if(!await keyHolder(body.accountId))throw new WorkspaceError(404,'key_missing','이 계정에 저장된 작업실 암호가 없습니다.');
+      let outcome,found;
+      await change(path,()=>({}),doc=>{
+        const now=Date.now(),recent=(doc.fails||[]).filter(time=>now-time<3600000);
+        if(recent.length>=10){outcome='locked';return false;}
+        const expected=Buffer.from(String(doc.check||''),'hex'),given=digest(body.verifier);
+        if(expected.length===given.length&&timingSafeEqual(expected,given)){
+          outcome='ok';found={iv:doc.iv,data:doc.data};
+          if(!doc.fails?.length)return false;
+          doc.fails=[];return true;
+        }
+        outcome='wrong';doc.fails=[...recent,now];return true;
+      });
+      if(outcome==='locked')throw new WorkspaceError(429,'password_locked','암호를 여러 번 틀렸습니다. 한 시간 뒤에 다시 시도해 주세요.');
+      if(outcome!=='ok')throw new WorkspaceError(403,'password_wrong','작업실 암호가 맞지 않습니다.');
+      return found;
+    }
+    if(!subject)throw new WorkspaceError(401,'login_required','로그인 후 다시 시도해 주세요.');
+    if(body.expectedSubject!==subject)throw new WorkspaceError(409,'workspace_changed','다른 사용자가 로그인했습니다. 새로고침해 주세요.');
+    if(action==='status')return {set:(await blobs.read(path))?.value?.subject===subject};
+    if(action!=='put'||!token(body.salt,22,22)||!token(body.verifier,43,43)||!token(body.iv,16,16)||!token(body.data,64,2000))throw bad();
+    const holder=await keyHolder(body.accountId);
+    if(holder&&holder.subject!==subject)throw new WorkspaceError(409,'key_taken','이 계정의 작업실 암호는 다른 기기에서 이미 정했습니다. 그 기기에서 암호를 바꿔 주세요.');
+    await change(path,()=>({}),doc=>{
+      Object.assign(doc,{subject,salt:body.salt,check:digest(body.verifier).toString('hex'),iv:body.iv,data:body.data,updatedAt:Date.now(),fails:[]});
+      return true;
+    });
+    return {set:true};
+  }
+  return {member,join,keySalt,key,account,vault,status};
 }

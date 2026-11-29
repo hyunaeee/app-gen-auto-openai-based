@@ -6,7 +6,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parent.parent
 SHARED = (
     "bridge/member.mjs", "bridge/run.mjs", "bridge/owner.mjs", "bridge/recovery.mjs",
-    "bridge/vault.mjs", "bridge/jobs.mjs", "bridge/research.mjs", "bridge/codex.mjs",
+    "bridge/vault.mjs", "bridge/workspace-key.mjs", "bridge/jobs.mjs", "bridge/research.mjs", "bridge/codex.mjs",
     "bridge/compositions.mjs", "bridge/supervisor.mjs", "bridge/design-image.mjs", "bridge/higgsfield-image.mjs",
     "bridge/figma-draft.mjs", "bridge/figma-layout.mjs",
     "bridge/stage-skills.mjs", "bridge/feature-spec.mjs", "bridge/art-direction.mjs", "dist/artifact-security.js", "dist/stage-skills.js", "dist/ui-mock-reference.js",

@@ -97,7 +97,15 @@ export function createHandler(options={}) {
     const claims=candidate && verifyProof(body.assertion,candidate.publicKey,origin);
     if(!claims || cookieValue(req,prefix+'nonce')!==claims.nonce || Math.floor(Date.now()/1000)-claims.iat>180) return json(res,401,{code:'invalid_session',reason:'등록한 실행기에서 로그인을 다시 시도해 주세요.'});
     const isOwner=candidate.subject===owner?.subject;
-    if(!isOwner && (!service || (await service.member(candidate.subject))?.publicKey!==candidate.publicKey))return json(res,403,{code:'membership_required',reason:'소유자에게 이 실행기의 초대를 요청해 주세요.'});
+    if(!isOwner && (!service || (await service.member(candidate.subject))?.publicKey!==candidate.publicKey)){
+      // The signature above proves this launcher holds the key, so a valid invitation link can enroll it.
+      if(!service)return json(res,403,{code:'membership_required',reason:'운영자에게 초대 링크를 받아 연 뒤 다시 시도해 주세요.'});
+      // The same Codex account already has a workspace elsewhere: offer its key before enrolling a second, empty one.
+      const salt=body.fresh===true?null:await service.keySalt(body.accountId);
+      if(salt)return json(res,403,{code:'workspace_password_required',reason:'이 계정으로 쓰던 작업실이 있습니다. 작업실 암호를 입력하면 이 기기에서 이어서 씁니다.',salt});
+      if(body.invite===undefined)return json(res,403,{code:'membership_required',reason:'운영자에게 초대 링크를 받아 연 뒤 다시 시도해 주세요.'});
+      if(!await service.join(candidate.publicKey,body.invite,body.label))return json(res,403,{code:'invite_invalid',reason:'초대 링크가 꺼졌거나 새 링크로 바뀌었습니다. 운영자에게 새 링크를 요청해 주세요.'});
+    }
     const details=await info(candidate.subject);
     const pemBody=candidate.publicKey.split('\n').slice(1,-2).join('');
     const sessionValue=(isOwner?'':'g'+Buffer.from(pemBody,'base64').toString('base64url')+'.')+body.assertion;
@@ -132,12 +140,23 @@ export function createHandler(options={}) {
     if(action==='callback'||action==='disconnect')res.setHeader('Set-Cookie',prefix+'figma=; Max-Age=0'+suffix);
     return json(res,200,data);
   }
+  if(view==='key'){
+    const action=req.query?.action || url.searchParams.get('action');
+    if(!['status','put','get'].includes(action))return json(res,404,{reason:'페이지를 찾을 수 없습니다.'});
+    if(req.method!=='POST')return json(res,405,{code:'method_not_allowed',reason:'지원하지 않는 요청입니다.'});
+    if(req.headers.origin!==origin)return json(res,403,{code:'origin_mismatch',reason:'허용된 스튜디오에서 다시 시도해 주세요.'});
+    // A new device has no session yet, so 'get' is checked by the password verifier instead.
+    if(!active&&action!=='get')return json(res,401,{code:'login_required',reason:'로그인 후 다시 시도해 주세요.'});
+    const body=readBody(8192);
+    if(!service)throw unavailable();
+    return json(res,200,await service.key(principal,action,body));
+  }
   if(view==='vault'||view==='account'){
     if(req.method!=='POST')return json(res,405,{code:'method_not_allowed',reason:'지원하지 않는 요청입니다.'});
     if(req.headers.origin!==origin)return json(res,403,{code:'origin_mismatch',reason:'허용된 스튜디오에서 다시 시도해 주세요.'});
     if(!active)return json(res,401,{code:'login_required',reason:'로그인 후 다시 시도해 주세요.'});
     const action=req.query?.action || url.searchParams.get('action');
-    if(!(view==='vault'?['list','get','put','usage']:['status','invite','remove','backup']).includes(action))return json(res,404,{reason:'페이지를 찾을 수 없습니다.'});
+    if(!(view==='vault'?['list','get','put','usage']:['status','invite','remove','backup','link']).includes(action))return json(res,404,{reason:'페이지를 찾을 수 없습니다.'});
     const body=readBody(view==='vault'&&action==='put'?requestLimit:8192);
     if(!service){
       if(view==='account'&&action==='status')return json(res,200,{...await info(principal),members:[]});

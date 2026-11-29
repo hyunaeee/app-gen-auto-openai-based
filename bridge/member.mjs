@@ -5,7 +5,7 @@ import { join, posix, resolve, win32 } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { authenticatedAccount, serveBridge } from './run.mjs';
 import {loginPersonalHiggsfield} from './higgsfield-image.mjs';
-import { enroll, fingerprint, getOwner } from './owner.mjs';
+import { enroll, fingerprint, getOwner, loadOwnerRecord } from './owner.mjs';
 import { exportWithPassword, password, readRecovery, restoreInstallation } from './recovery.mjs';
 import { StudioError } from './codex.mjs';
 
@@ -24,6 +24,12 @@ async function selected(root){
 async function select(root,id){
   const temp=join(root,randomUUID()+'.tmp');
   await writeFile(temp,id,{flag:'wx',mode:0o600});await rename(temp,join(root,'selected.txt'));
+}
+// A workspace password restores the key of another device into its own folder and selects it.
+export async function adoptInstallation(home,record,account){
+  const id=loadOwnerRecord(record).installationId,target=join(home,id);
+  await enroll(target,account,record);await select(home,id);
+  return target;
 }
 async function main(args){
   if(Number(process.versions.node.split('.')[0])<22)throw new StudioError(400,'node_version','Node.js 22 이상을 설치한 뒤 실행하세요.');
@@ -66,8 +72,8 @@ async function main(args){
     await exportWithPassword(folder,account,resolve(arg));return;
   }
   if(option==='--public-key'){console.log(owner.publicPem);return;}
-  console.log('처음 초대받는 기기라면 아래 공개키 파일을 운영자에게 보내세요. 기존 설치를 복구했다면 바로 작업실을 열 수 있습니다.\n'+join(folder,'config','owner-public.pem')+'\n\n'+owner.publicPem+'\n'+productionOrigin+' 에서 내 PC 계정으로 작업실 열기를 누르세요. 실행기 창을 열어 두세요.');
-  serveBridge({folder,origins:new Set([productionOrigin])});
+  console.log(productionOrigin+' 에서 내 PC 계정으로 작업실 열기를 누르세요. 실행기 창을 열어 두세요.\n\n처음이라면 운영자에게 받은 초대 링크를 먼저 여세요. 다른 기기에서 쓰던 계정이면 작업실 암호를 한 번 입력합니다.\n운영자가 공개키를 요청하면 아래 파일을 보내세요.\n'+join(folder,'config','owner-public.pem')+'\n\n'+owner.publicPem);
+  serveBridge({folder,origins:new Set([productionOrigin]),adopt:(record,current)=>adoptInstallation(home,record,current)});
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))main(process.argv.slice(2)).catch(e=>{
   console.error(e instanceof StudioError?e.message:e.code==='EEXIST'?'대상 파일이 이미 있습니다. 새 파일 이름을 입력하세요.':'나오너 실행기를 시작하지 못했습니다. 설치 안내를 확인하세요.');
