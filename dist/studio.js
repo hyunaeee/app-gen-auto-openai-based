@@ -365,8 +365,24 @@
       const title=h(p.name||p.brief),id=h(p.id);
       const choice='<label class="project-select"><input type="checkbox" data-select-project="'+id+'" aria-label="'+t(title+' 선택','Select '+title)+'" '+(selectedProjects.has(p.id)?'checked ':'')+(deletingProjects?'disabled':'')+'></label>';
       const wire=hasWirePlan(p)?'<a class="project-wire-link" href="#wireframe/'+encodeURIComponent(p.id)+'" aria-label="'+h(t((p.name||p.brief)+' 와이어프레임 체험','Try wireframe for '+(p.name||p.brief)))+'">'+t('와이어프레임 체험','Try wireframe')+'</a>':'';
-      return '<div class="project-list-item">'+choice+'<button class="project-row" data-act="open" data-id="'+id+'"><i>'+icon(p.target==='web'?'screen':'box',22)+'</i><span><strong translate="no">'+title+'</strong><small>'+h(labels[p.target]||p.target)+' · '+(p.mode==='auto'?'자율 진행':'질문하며 진행')+' · '+date(p.updated)+'</small></span>'+badge(p.stage===5?'준비 완료':short[p.stage],p.stage===5?'green':'purple')+'</button>'+wire+btn('delete-project',t('삭제','Delete'),'project-delete','data-id="'+id+'" aria-label="'+t(title+' 삭제','Delete '+title)+'" aria-haspopup="dialog" '+(deletingProjects?'disabled':''))+'</div>';
+      return '<div class="project-list-item">'+choice+'<button class="project-row" data-act="open" data-id="'+id+'"><i class="project-thumb" data-thumb="'+id+'" aria-hidden="true">'+icon(p.target==='web'?'screen':'box',22)+'</i><span><strong translate="no">'+title+'</strong><small>'+h(labels[p.target]||p.target)+' · '+(p.mode==='auto'?'자율 진행':'질문하며 진행')+' · '+date(p.updated)+'</small></span>'+badge(p.stage===5?'준비 완료':short[p.stage],p.stage===5?'green':'purple')+'</button>'+wire+btn('delete-project',t('삭제','Delete'),'project-delete','data-id="'+id+'" aria-label="'+t(title+' 삭제','Delete '+title)+'" aria-haspopup="dialog" '+(deletingProjects?'disabled':''))+'</div>';
     }).join('')+'</div>';
+  }
+  // Small live first screens in the project list. A project with nothing to show yet keeps its icon.
+  function mountListThumbs(){
+    for(const slot of root.querySelectorAll('.project-thumb[data-thumb]')){
+      const p=projects.find(item=>item.id===slot.dataset.thumb);
+      let frame;
+      try{frame=p&&p.planned&&window.OfficeBoard.coverFor(p,getSpec(p),design(p));}catch{}
+      if(!frame?.html)continue;
+      const mobile=p.target==='ios'||p.target==='android',width=mobile?390:1024,height=mobile?844:680;
+      const preview=document.createElement('iframe');
+      preview.setAttribute('sandbox','');preview.tabIndex=-1;preview.referrerPolicy='no-referrer';preview.setAttribute('inert','');
+      preview.title='';preview.loading='lazy';
+      Object.assign(preview.style,{width:width+'px',height:height+'px',transform:'scale('+(112/width)+')'});
+      window.OfficeProjectFonts.frame(preview,frame.html,p.fontId);
+      slot.classList.add('has-preview');slot.replaceChildren(preview);
+    }
   }
   async function deleteProjects(items){
     if(!items.length||deletingProjects||document.querySelector('.project-delete-dialog'))return;
@@ -490,6 +506,7 @@
       const backup=account.cloudAvailable?(account.backupEnabled?' · 암호화 클라우드 백업 켜짐':' · 클라우드 백업 꺼짐'):' · 클라우드 백업 연결 전';
       const toggle=account.isOwner&&account.cloudAvailable?btn('cloud-backup',account.backupEnabled?'클라우드 백업 끄기':'암호화 클라우드 백업 켜기','quiet'):'';
       shell('<div class="title"><div><div class="eyebrow">PROJECT LIBRARY</div><h1>내 프로젝트</h1></div>'+btn('new',icon('plus')+' 새 프로젝트','primary')+'</div><div class="section-heading"><span role="status">'+h(storage.notice||'개인 PC 백업 연결됨'+backup)+'</span><div class="actions">'+toggle+btn('refresh','다시 동기화','quiet')+'</div></div>'+'<section class="storage-panel" data-storage-panel></section>'+list(),'내 프로젝트');
+      mountListThumbs();
       void window.OfficeStoragePanel.mount(root.querySelector('[data-storage-panel]'),{vault:storage,connection:C,projects,say,refresh:async()=>{projects=await storage.load(projects,id=>id===runId);render();}}).catch(e=>say(e.message));
       return;
     }
