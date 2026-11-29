@@ -5,7 +5,8 @@
   function demand(value){
     const text=String(value||'').replace(/(?:로드|마인드|사이트|비트|히트|개념)\s*맵|(?:학습|생활|진로|편집)\s*지도|\b(?:mind|site|road|heat|bit|concept)\s*maps?\b/gi,' ');
     if(/(?:지도|맵)(?:\s*(?:기능|화면|서비스))?\s*(?:는|를|가|이|은|도)?\s*(?:제외|제거|삭제|빼|없이|필요\s*없|넣지|쓰지|사용하지)|\b(?:without|no|remove|exclude|disable)\s+(?:a\s+|the\s+)?(?:interactive\s+)?maps?\b/i.test(text))return false;
-    if(/(?:지도(?:\s*(?:앱|보기|기반|에서|로|상에|에\s*(?:표시|핀|장소|마커|보기))|[\s.,!?]|$)|지도(?:를|는|와|가|의|에)|길\s*찾기|경로\s*탐색|위치\s*기반|주변\s*(?:맛집|카페|가게|시설|장소|매장|약국|책방)|매장\s*찾기|장소\s*(?:핀|찾기|좌표)|위도.{0,8}경도|오픈스트리트맵|\b(?:maps?|openstreetmap|geolocation|nearby places|store locator|latitude.{0,15}longitude)\b)/i.test(text))return true;
+    // 「달성했는지도」, 「갈지도」처럼 어미로 붙은 「지도」는 지도 요청이 아니다.
+    if(/(?:(?<![가-힣])지도(?:\s*(?:앱|보기|기반|에서|로|상에|에\s*(?:표시|핀|장소|마커|보기))|[\s.,!?]|$)|(?<![가-힣])지도(?:를|는|와|가|의|에)|길\s*찾기|경로\s*탐색|위치\s*기반|주변\s*(?:맛집|카페|가게|시설|장소|매장|약국|책방)|매장\s*찾기|장소\s*(?:핀|찾기|좌표)|위도.{0,8}경도|오픈스트리트맵|\b(?:maps?|openstreetmap|geolocation|nearby places|store locator|latitude.{0,15}longitude)\b)/i.test(text))return true;
     return null;
   }
   function requested(input={}){

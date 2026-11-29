@@ -9,6 +9,10 @@ const original='<!doctype html><html><head><title>지도</title><meta http-equiv
 test('map selection honors geographic intent and the latest applied edit',()=>{
   assert.equal(maps.requested({brief:'맛집 지도를 만들어줘'}),true);
   assert.equal(maps.requested({brief:'프로젝트 로드맵과 마인드맵'}),false);
+  // The verb ending 「-는지도」 is not a request for a map.
+  assert.equal(maps.requested({brief:'하루 목표를 채우고 이번 주에 며칠 달성했는지도 봅니다.'}),false);
+  assert.equal(maps.requested({brief:'늦을지도 모르는 약속을 알려 주는 앱'}),false);
+  assert.equal(maps.requested({brief:'동네 지도 앱'}),true);
   assert.equal(maps.requested({brief:'맛집 지도',stageRequests:[{text:'지도 기능은 빼 주세요'}]}),false);
   assert.equal(maps.requested({brief:'맛집 지도',stageRequests:[{text:'지도 기능은 빼 주세요',state:'failed'}]}),true);
   assert.equal(maps.requested({brief:'여행 기록',spec:{features:['장소를 지도에 표시']}}),true);
