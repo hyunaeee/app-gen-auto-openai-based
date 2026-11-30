@@ -47,7 +47,7 @@ function fixtures() {
     Object.assign(seed,{stage:1,brief:'여행 사진 포트폴리오 전시',mode:fixtureMode==='images-auto'?'auto':'guided',automaticImages:fixtureMode==='images-auto'});
   }
   if(supervised){
-    Object.assign(seed,{mode:'guided',stage:fixtureMode==='supervisor-layout'?3:1,designIndex:0,designKit:null,generatedHtml:null,prototypeHtml:null});
+    Object.assign(seed,{mode:'guided',stage:['supervisor-layout','supervisor-look'].includes(fixtureMode)?3:1,designIndex:0,designKit:null,generatedHtml:null,prototypeHtml:null});
     seed.generatedSpec={...spec,features:['도서 추가','책 목록 보기'],screens:['목록','상세'],
       userFlow:[{screen:'목록',action:'책을 선택합니다.'},{screen:'상세',action:'상세 정보를 읽습니다.'}]};
   }
@@ -68,7 +68,7 @@ function fixtures() {
   window.OfficeProjectVault=Vault;
   window.record=async()=>store.decode(await store.read(id));
   window.OfficeConnection={
-    workspace:{subject:'A'.repeat(43),isOwner:true,uiMockReferenceVersion:1,imageGenerationAvailable:!proAvailable&&(imageFixture||generatedMock),uiMockProviderVersion:proAvailable?1:0,higgsfieldImageAvailable:proAvailable,specialistWorkflowVersion:specialists?1:0,...(supervised?{agentWorkflowVersion:1}:{})},async ensure(force){if(force)fixture.reconnections++;return {...this.workspace,vaultKey:btoa('0'.repeat(32))};},
+    workspace:{subject:'A'.repeat(43),isOwner:true,uiMockReferenceVersion:1,imageGenerationAvailable:!proAvailable&&(imageFixture||generatedMock),uiMockProviderVersion:proAvailable?1:0,higgsfieldImageAvailable:proAvailable,specialistWorkflowVersion:specialists?1:0,...(supervised?{agentWorkflowVersion:1}:{}),...(fixtureMode==='supervisor-look'?{screenLookVersion:1}:{})},async ensure(force){if(force)fixture.reconnections++;return {...this.workspace,vaultKey:btoa('0'.repeat(32))};},
     async api(name,data,projectId,resume,operationId){
       if(visualFixture&&name==='plan')return {spec:seed.generatedSpec,questions:[],recommendations:{wireLayout:1}};
       if(visualFixture&&name==='design-image'){
@@ -121,7 +121,8 @@ function fixtures() {
         if(fixtureMode==='ui-mock-pro')return {html:html('시안에서 읽은 규칙을 쓴 화면'),acceptanceTests:[],usedUIMockReference:true,uiMockRulesDigest:data.uiMockRules.digest};
       }
       const last=data.stageRequests?.at(-1), state=await record();
-      fixture.calls.push({name,stage:last?.stage,text:last?.text,designId:data.design?.id,handoffStage:data.handoffStage,durable:state.stageRequests?.find(r=>r.text===last?.text)?.state});
+      fixture.calls.push({name,stage:last?.stage,text:last?.text,designId:data.design?.id,handoffStage:data.handoffStage,durable:state.stageRequests?.find(r=>r.text===last?.text)?.state,
+        capture:data.screenCaptureId,captureOnly:data.captureOnly,previous:data.previousFindings?.length,lookChecks:data.checks?.filter(row=>row.label==='화면 캡처 검토').length||undefined});
       if(specialists){
         if(name==='specialist')return {worker:'specialist',roleId:data.roleId,purpose:data.purpose,deliverable:'입력과 결과 화면을 검토했습니다.',recommendations:['저장된 기록을 목록에 표시하세요.'],usage:{id:'fixture-'+data.roleId,model:'gpt-6.2-sol'}};
         if(name==='build')fixture.forwarded=data.specialistAdvice;
@@ -138,11 +139,19 @@ function fixtures() {
       }
       if(supervised){
         sessionStorage.setItem('fixture-calls',JSON.stringify(fixture.calls));
-        if(name==='build' && fixtureMode==='supervisor-layout'){
-          const attempt=fixture.calls.filter(call=>call.name==='build').length;
-          const css=OfficeDesignLibrary.compositionCSS('grid',16)+(attempt===2?'@media(min-width:640px){[data-mo-region="collection"]{display:block!important}}':'');
-          return {worker:'implementation',composition:{version:1,layout:'grid',id:attempt===1?1:0},
-            html:'<!doctype html><html lang="ko"><head><title>동네책방</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'</style></head><body><main data-office-screen="0" data-mo-composition="grid"><section data-mo-region="lead"><h1>목록</h1><button id="show">책 정보 보기</button></section><section data-mo-region="collection"><article id="info">신간 안내</article><article>이달의 책</article></section></main><script>document.getElementById("show").onclick=()=>document.getElementById("info").textContent="선택한 책의 정보";</script></body></html>',
+        if(name==='look'){
+          // The screen arrives whole, as the launcher needs it to take a picture.
+          if(!data.html.startsWith('<!doctype html')||data.target!=='web'||!data.spec.screens.length)throw Error('Unexpected capture request');
+          if(data.captureOnly)return {captureId:'capture-only',captures:['첫 화면']};
+          const first=fixture.calls.filter(call=>call.name==='look').length===1;
+          return {worker:'visual-review',captureId:first?'capture-1':'capture-2',captures:['첫 화면'],summary:first?'버튼 글자가 잘려 보입니다.':'정돈된 화면입니다.',
+            findings:first?[{screen:'첫 화면',problem:'버튼 글자가 오른쪽에서 잘립니다.',fix:'버튼 너비를 넓히세요.'}]:[],usage:{id:'look-'+fixture.calls.length,model:'gpt-6.2-sol',inputTokens:100,outputTokens:20}};
+        }
+        if(name==='build' && ['supervisor-layout','supervisor-look'].includes(fixtureMode)){
+          const attempt=fixture.calls.filter(call=>call.name==='build').length,look=fixtureMode==='supervisor-look';
+          const css=OfficeDesignLibrary.compositionCSS('grid',16)+(attempt===2&&!look?'@media(min-width:640px){[data-mo-region="collection"]{display:block!important}}':'');
+          return {worker:'implementation',composition:{version:1,layout:'grid',id:attempt===1&&!look?1:0},
+            html:'<!doctype html><html lang="ko"><head><title>동네책방</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'</style></head><body><main data-office-screen="0" data-mo-composition="grid"><section data-mo-region="lead"><h1>목록</h1><button id="show">책 정보 보기</button></section><section data-mo-region="collection"><article id="info">신간 안내</article><article>이달의 책'+(look?' '+attempt:'')+'</article></section></main><script>document.getElementById("show").onclick=()=>document.getElementById("info").textContent="선택한 책의 정보";</script></body></html>',
             acceptanceTests:[{label:'책 정보 열기',steps:[{action:'click',selector:'#show'},{action:'assertText',selector:'#info',value:'선택한 책의 정보'}]}]};
         }
         if(name==='build')return {worker:'prototype',html:'<!doctype html><html lang="ko"><head><title>책장</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>main{display:grid;gap:12px}button{min-height:48px}</style></head><body><main><section data-office-screen="0"><h1>목록</h1><button id="show">상세로</button></section><section data-office-screen="1"><h2>상세</h2><p id="info">책을 고르세요.</p></section></main><script>document.getElementById("show").onclick=()=>document.getElementById("info").textContent="책 제목을 확인했습니다.";</script></body></html>',
@@ -530,6 +539,21 @@ function fixtures() {
     assert.equal(repaired.agentReviews[3].status,'passed');
     assert.deepEqual(await layout.page.evaluate(()=>fixture.calls.map(c=>c.name)),['build','build','build','supervise']);
     await layout.context.close();
+    // The finished design is photographed and reviewed; a finding goes back to the builder with the picture, then the repaired screen is reviewed again.
+    const looked=await setup('supervisor-look');
+    await looked.page.locator('[data-act="advance"]').click();
+    await until(async()=>(await state(looked.page)).stage===4);
+    const lookCalls=await looked.page.evaluate(()=>fixture.calls);
+    assert.deepEqual(lookCalls.map(call=>call.name),['build','look','build','look','supervise']);
+    assert.equal(lookCalls[2].capture,'capture-1');assert.equal(lookCalls[2].lookChecks,1);
+    assert.equal(lookCalls[1].previous,undefined);assert.equal(lookCalls[3].previous,1);
+    assert.equal(lookCalls[4].capture,'capture-2','The supervisor is shown the picture of the screen it judges');
+    const reviewed=await state(looked.page);
+    assert.equal(reviewed.visualReview.rounds,1);assert.deepEqual(reviewed.visualReview.findings,[]);
+    assert.match(reviewed.generatedHtml,/이달의 책 2/);
+    assert.equal(reviewed.log.filter(row=>row.title==='화면 캡처 검토').length,2);
+    assert.equal(reviewed.agentReviews[3].status,'passed');
+    await looked.context.close();
     const pictured=await setup('images-guided'),imagePage=pictured.page;
     await imagePage.locator('[data-image-instruction]').fill('첫 화면 여행 사진');
     await imagePage.locator('[data-act="generate-image"]').click();

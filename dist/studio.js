@@ -118,7 +118,7 @@
     const selected=design(p);
     const frame=p.figmaUrl&&p.figmaReference?.url===p.figmaUrl?p.figmaReference:null;
     if(frame&&C.workspace?.designReferenceVersion===0)throw new Error(t('선택한 Figma 프레임을 사용하려면 최신 나오너 실행기로 다시 연결해 주세요.','Reconnect with the latest MO launcher to use the selected Figma frame.'));
-    return {projectId:p.id,brief:p.brief,target:p.target,mode:p.mode,team:T.staff(p,p.stage).map(m=>({role:m.title,assignment:m.assignment})),
+    return {projectId:p.id,brief:p.brief,target:p.target,mode:p.mode,selfCheckVersion:1,team:T.staff(p,p.stage).map(m=>({role:m.title,assignment:m.assignment})),
       ...(p.visualAssetsVersion===1&&C.workspace?.visualAssetsVersion===1?{visualAssetsVersion:1}:{}),
       ...(p.sampleDataVersion===1?{sampleDataVersion:1}:{}),
       ...(p.uiMockReference?{uiMockReferenceKey:p.uiMockReference.digest}:{}),
@@ -1106,7 +1106,7 @@
     // A final artifact or a QA handoff must pass the independent browser checks.
     const localBlock=stage>=2&&defects.length>0;
     const result=localBlock?{passed:false,summary:t('브라우저 검사를 통과하지 못했습니다.','Browser checks failed.'),
-      findings:defects.map(c=>c.label+' · '+c.detail)}:await modelCall(original,'supervise',input);
+      findings:defects.map(c=>c.label+' · '+c.detail)}:await modelCall(original,'supervise',stage===3?{...input,screenCaptureId:await currentCapture(p)}:input);
     if(typeof result.passed!=='boolean'||!result.summary||!Array.isArray(result.findings))throw new Error(t('감독 검토 결과를 확인할 수 없습니다. 다시 시도해 주세요.','The supervisor returned an incomplete review. Retry this handoff.'));
     const receipt={key,stage,status:result.passed?'passed':'blocked',summary:result.summary,findings:result.findings,at:Date.now(),source:localBlock?'browser':'supervisor'};
     if(revisionId)original.revisionReview={...receipt,id:revisionId};
@@ -1160,8 +1160,74 @@
     if(p.uiMockOrder==='image-first'&&!p.uiMockReference)throw Error(t('UI 시안을 첨부하거나 생성한 뒤 디자인을 적용하세요.','Attach or generate a UI mockup before applying the design.'));
     busy='고른 디자인으로 화면을 만들고 있어요';render();
     await buildStageScreen(p,'final',feedback);p.research=null;
+    await refineFromCaptures(p);
     if(p.uiMockOrder==='image-first')addLog(p,'시안을 기준으로 디자인 구현',p.uiMockRules?.observations?.[0]||p.name);
     else addLog(p,guided?'디자인 선택 반영':'디자인 자동 선택',design(p).name+' · '+design(p).style);
+  }
+  // The launcher opens the finished screen in a browser without a window and takes pictures of it. A reviewer reads the pictures,
+  // and what it finds goes back to the builder together with the pictures. At most two reviews and two repairs for one build.
+  const screenShots=new Map();
+  async function lookAtScreen(p,previous,captureOnly=false){
+    const owner=projects.find(item=>item.id===p.id)||p,stage=workflowStages.get(owner)??p.stage;
+    const title=t('화면 캡처 검토','Screen capture review');
+    const row=captureOnly?null:history?.start(owner,{stage,key:'screen-look',kind:'validation',title});
+    if(row){await storage.save(owner);render();}
+    const spec=getSpec(p),selected=design(p);
+    const input={projectId:p.id,target:p.target,brief:p.brief,html:p.generatedHtml,captureOnly,
+      spec:{name:spec.name,description:spec.description,screens:spec.screens,features:spec.features},
+      design:{name:selected.name,style:selected.style,colors:selected.colors},...(previous?.length?{previousFindings:previous}:{})};
+    try{
+      const result=await withLiveAssignment(p,title,t('완성 화면을 찍어서 살펴보고 있어요.','Photographing the finished screen and reading it.'),()=>C.api('look',input,undefined,false,row?.id));
+      if(typeof result.captureId!=='string'||!captureOnly&&(typeof result.summary!=='string'||!Array.isArray(result.findings)))throw Error(t('화면 캡처 검토 결과를 확인할 수 없습니다.','The capture review returned an incomplete result.'));
+      history?.finish(row,result.findings?.length?'failed':'done',captureOnly?'':result.summary);
+      if(!captureOnly)window.OfficeModelUsage.record(owner,'supervise',result.usage);
+      return result;
+    }catch(error){history?.finish(row,error.transport?'waiting':'failed',error.message);throw error;}
+  }
+  async function refineFromCaptures(p){
+    if(C.workspace?.screenLookVersion!==1)return;
+    const fingerprint=window.OfficeSupervisor.fingerprint;
+    let previous=[];
+    for(let round=0;round<2;round++){
+      const source=await fingerprint(p.generatedHtml);
+      if(p.visualReview?.source===source)return;
+      busy=t('완성 화면을 찍어서 살펴보고 있어요','Photographing the finished screen and reading it');render();
+      let result;
+      try{result=await lookAtScreen(p,previous);}
+      catch(error){
+        // A lost connection is retried with the stage. Any other failure leaves the design as built.
+        if(error.transport)throw error;
+        addLog(p,t('화면 캡처 검토 건너뜀','Capture review skipped'),error.message);return;
+      }
+      const findings=result.findings.map(row=>(row.screen?row.screen+' · ':'')+row.problem+' → '+row.fix);
+      addLog(p,t('화면 캡처 검토','Screen capture review'),result.summary+(findings.length?' · '+t('고칠 곳 ','To fix: ')+findings.length:''));
+      if(!findings.length){
+        screenShots.set(p.id,{source,id:result.captureId});
+        p.visualReview={source,rounds:round,summary:result.summary,findings:[],captures:result.captures,at:Date.now()};
+        await storage.save(p);return;
+      }
+      busy=t('캡처에서 찾은 문제를 고치고 있어요','Fixing what the captures showed');render();
+      const fix=await modelCall(p,'build',{...apiInput(p),phase:'final',screenCaptureId:result.captureId,checks:findings.map(detail=>({label:'화면 캡처 검토',ok:false,detail}))});
+      if(!fix.html)throw new Error(t('캡처 검토에서 찾은 문제의 수정본을 받지 못했습니다.','No repaired screen was returned for the capture review.'));
+      storeBuild(p,fix);
+      const repaired=await fingerprint(p.generatedHtml);
+      if(p.workflowBuild)p.workflowBuild.source=repaired;
+      // After the second repair the build goes to the supervisor, who is shown a fresh picture.
+      p.visualReview={source:round?repaired:source,rounds:round+1,summary:result.summary,findings,captures:result.captures,at:Date.now()};
+      await storage.save(p);
+      p.browserReview=await recordedBrowserCheck(p);
+      previous=findings;
+    }
+  }
+  // The design handoff is judged with a picture of the screen as it is now.
+  async function currentCapture(p){
+    if(C.workspace?.screenLookVersion!==1||!p.generatedHtml)return undefined;
+    const source=await window.OfficeSupervisor.fingerprint(p.generatedHtml),kept=screenShots.get(p.id);
+    if(kept?.source===source)return kept.id;
+    try{
+      const {captureId}=await lookAtScreen(p,null,true);
+      screenShots.set(p.id,{source,id:captureId});return captureId;
+    }catch(error){if(error.transport)throw error;return undefined;}
   }
   async function buildStageScreen(p,phase,feedback){
     const input={...apiInput(p),phase,...(feedback.length?{checks:feedback}:{})};
@@ -1530,12 +1596,13 @@
       if(environment)throw new Error(environment.detail);
       return rows.filter(c=>!c.ok&&c.severity==='block');
     };
-    const first=[...failures(),...feedback];
-    if(first.length){
-      const fix=await modelCall(p,'build',{...apiInput(p),phase,checks:first});
+    // The self-check is strict, so a repair gets a second attempt before the stage stops.
+    let open=[...failures(),...feedback];
+    for(let attempt=0;open.length;attempt++){
+      if(attempt===2)throw new Error('검수에서 수정을 요청했습니다. '+open.map(c=>c.label).join(', '));
+      const fix=await modelCall(p,'build',{...apiInput(p),phase,checks:open});
       if(fix.html){storeBuild(p,fix,phase==='prototype');p.browserReview=await recordedBrowserCheck(p);}
-      const remaining=failures();
-      if(remaining.length)throw new Error('검수에서 수정을 요청했습니다. '+remaining.map(c=>c.label).join(', '));
+      open=failures();
     }
   }
   async function recheckSource(p,prototype){

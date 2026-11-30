@@ -155,7 +155,7 @@ function exactSource(value) {
   return null;
 }
 
-export async function generate({instructions,input,imageInput,schema,review,route,ownerCheck,signal},connect=openRpc) {
+export async function generate({instructions,input,imageInput,screenImages,schema,review,route,ownerCheck,signal},connect=openRpc) {
   const {model,effort}=route;
   const {rpc,cwd,close}=await connect(review);
   try {
@@ -213,6 +213,8 @@ export async function generate({instructions,input,imageInput,schema,review,rout
       if(signal?.aborted)return onAbort();
       const content=[{type:'text',text:JSON.stringify(input)}];
       if(imageInput)content.push({type:'image',url:imageInput});
+      // Pictures of the running screen follow the attached reference, in the order the input lists them.
+      for(const url of screenImages||[])content.push({type:'image',url});
       rpc.request('turn/start',{threadId,input:content,model,effort,serviceTier:standardTier,serviceTierForTurn:standardTier,outputSchema:schema,approvalPolicy:'never',sandboxPolicy:{type:'readOnly',networkAccess:false}},60000).catch(finish);
     });
   } finally {await close();}

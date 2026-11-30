@@ -390,11 +390,13 @@
   function acceptancePlan(project) {
     const cases = globalThis.OfficeMaps?.acceptance(project.generatedHtml,project.acceptanceTests)??project.acceptanceTests;
     if (typeof project.generatedHtml !== 'string' || cases == null) return { cases: [] };
-    if (!Array.isArray(cases) || cases.length > 3) return { cases: [], error: '기능 시나리오는 최대 세 개의 배열이어야 합니다.' };
+    if (!Array.isArray(cases) || cases.length > 9) return { cases: [], error: '기능 시나리오는 최대 아홉 개의 배열이어야 합니다.' };
     const normalized = [];
+    // Scenarios that name the feature they prove come from a build made for the strict self-check.
+    const strict = cases.some(candidate => typeof candidate?.feature === 'string');
     for (const candidate of cases) {
       const label = text(candidate?.label,120);
-      if (!label || !Array.isArray(candidate.steps) || !candidate.steps.length || candidate.steps.length > 8) return { cases: [], error: '각 시나리오에는 제목과 1~8개의 단계가 필요합니다.' };
+      if (!label || !Array.isArray(candidate.steps) || !candidate.steps.length || candidate.steps.length > 10) return { cases: [], error: '각 시나리오에는 제목과 1~10개의 단계가 필요합니다.' };
       const steps = [];
       let acted = false, verified = false;
       for (const [index,step] of candidate.steps.entries()) {
@@ -407,9 +409,9 @@
         steps.push({ action:op,selector,value });
       }
       if (!verified) return { cases: [], error: label + '에 조작 후 결과를 확인하는 검증 단계를 추가하세요.' };
-      normalized.push({ label,steps });
+      normalized.push(strict ? { feature:text(candidate.feature,140),label,steps } : { label,steps });
     }
-    return { cases: normalized };
+    return strict ? { cases: normalized, strict: true } : { cases: normalized };
   }
   function reviewSignature(source,plan,composition,samples) {
     const original='viewport-v2/' + sourceSignature(source) + '/' + sourceSignature(JSON.stringify(plan))+
@@ -507,12 +509,21 @@
   }
 
   // Runs only inside the temporary sandbox, with a fresh, opaque origin.
-  function browserProbe(ticket, local, cases, layout, layoutOnly, inspectMap, componentLabels, referenceGrid, checkAssets) {
+  function browserProbe(ticket, local, cases, layout, layoutOnly, inspectMap, componentLabels, referenceGrid, checkAssets, strictFeatures) {
     if(inspectMap)document.documentElement.setAttribute('data-mo-map-probe','');
     const faults = [];
+    // A press can answer without touching the page: a dialog, a timer that updates later, a drawing frame, a copy or a share.
+    // The strict self-check counts each of these as a response, so they are noted before the app's own code runs.
+    let responses = 0;
+    const ownTimer = setTimeout.bind(window);
+    if (strictFeatures) {
+      const note = (owner,name) => { try { const original = owner[name]; if (typeof original === 'function') owner[name] = function(...args) { responses++; return original.apply(this,args); }; } catch {} };
+      for (const name of ['alert','confirm','prompt','print','setTimeout','setInterval','requestAnimationFrame']) note(window,name);
+      note(navigator,'share'); if (navigator.clipboard) note(navigator.clipboard,'writeText');
+    }
     addEventListener('error', e => { if (e.message) faults.push(String(e.message).slice(0,160)); });
     addEventListener('unhandledrejection', () => faults.push('처리되지 않은 비동기 오류'));
-    const wait = ms => new Promise(resolve => setTimeout(resolve,ms));
+    const wait = ms => new Promise(resolve => ownTimer(resolve,ms));
     const shown = el => el && el.getClientRects().length > 0 && (typeof el.checkVisibility === 'function' ? el.checkVisibility({visibilityProperty:true,opacityProperty:true}) : getComputedStyle(el).visibility !== 'hidden');
     const seenComponents=new Set();
     const measuredLabels=new Set(),measuredGlyphs=new Set(),lowContrast=new Set(),smallGlyphs=new Set();
@@ -636,8 +647,18 @@
       Object.getOwnPropertyDescriptor(proto,property).set.call(el,checked ? step.value === 'true' : step.value);
       el.dispatchEvent(new Event('input',{bubbles:true})); el.dispatchEvent(new Event('change',{bubbles:true}));
     }
+    const outcomes = [];
     async function runCase(test,result) {
       const evidence = [];
+      // The checks after the last action are what the scenario proves. If all of them already hold before anything is done,
+      // the scenario would pass on an app that does nothing.
+      const lastAction = test.steps.findLastIndex(step => !step.action.startsWith('assert'));
+      const proof = test.steps.slice(lastAction+1);
+      const provenAlready = Boolean(strictFeatures) && proof.length > 0 && proof.every(step => {
+        const target = document.querySelector(step.selector);
+        return observe(target && document.body.contains(target) ? target : null,step).ok;
+      });
+      const record = ok => outcomes.push({feature:test.feature||'',label:test.label,ok});
       for (const [index,step] of test.steps.entries()) {
         let observed;
         try {
@@ -659,10 +680,50 @@
           if (!isAssertion) await Promise.resolve();
           observeComponents();
         } catch(error) {
-          result('기능 · '+test.label,false,(index+1)+'단계 '+step.action+' '+compact(step.selector)+' · '+compact(error.message),'block');return;
+          result('기능 · '+test.label,false,(index+1)+'단계 '+step.action+' '+compact(step.selector)+' · '+compact(error.message),'block');record(false);return;
         }
       }
-      result('기능 · '+test.label,true,test.steps.length+'단계 실행 · '+evidence.join(' · ').slice(0,520),'block');
+      if (provenAlready) {
+        result('기능 · '+test.label,false,'조작하기 전에도 이미 참인 검증입니다. 마지막 조작으로 새로 생기거나 바뀐 결과를 확인하도록 시나리오를 고치세요 · '+evidence.join(' · ').slice(0,360),'block');record(false);return;
+      }
+      result('기능 · '+test.label,true,test.steps.length+'단계 실행 · '+evidence.join(' · ').slice(0,520),'block');record(true);
+    }
+    // Every planned feature needs a scenario that names it and passes.
+    function reportCoverage(result) {
+      for (const name of strictFeatures) {
+        const own = outcomes.filter(row => row.feature === name), passed = own.filter(row => row.ok);
+        result('기능 검증 · '+name,passed.length > 0,passed.length ? '통과한 시나리오 '+passed.length+'개 · '+passed.map(row => row.label).join(', ').slice(0,300)
+          : own.length ? '이 기능의 시나리오가 통과하지 못했습니다 · '+own.map(row => row.label).join(', ').slice(0,300) : '이 기능을 확인하는 시나리오가 없습니다. feature에 기능 이름을 그대로 적은 시나리오를 추가하세요.','block');
+      }
+    }
+    // Presses each button that is on screen after the scenarios and reports the ones that change nothing.
+    async function pressEverything(result) {
+      const state = () => [...document.querySelectorAll('input,textarea,select')].map(el => ['checkbox','radio'].includes(el.type) ? el.checked : el.value).join('\u0001')
+        + '\u0002' + location.hash + '\u0002' + scrollX + ',' + scrollY + '\u0002' + [...document.querySelectorAll('dialog[open],[open]')].length;
+      const name = el => compact(el.getAttribute('aria-label') || el.innerText || el.title || el.id || el.tagName).slice(0,28);
+      const candidates = () => [...document.body.querySelectorAll('button,[role="button"],a[href^="#"]')].filter(el => shown(el) && !el.matches(':disabled,[aria-disabled="true"]')
+        && !el.closest('[data-mo-map],.mo-place-map,[download]') && el.getBoundingClientRect().width > 0
+        // The destination already open and the tab already chosen have nothing left to change.
+        && !el.matches('[aria-current]:not([aria-current="false"]),[aria-selected="true"]'));
+      const pressed = new Set(), dead = [];
+      let changes = 0;
+      const watcher = new MutationObserver(list => { changes += list.length; });
+      watcher.observe(document.documentElement,{subtree:true,childList:true,attributes:true,characterData:true});
+      for (let turn = 0; turn < 14; turn++) {
+        const el = candidates().find(item => !pressed.has(item));
+        if (!el) break;
+        pressed.add(el);
+        // A form the browser refuses to submit answers with its own message, which leaves no trace in the page.
+        const form = el.form || el.closest('form');
+        if (form && (el.type === 'submit' || !el.type) && !form.checkValidity()) continue;
+        const label = name(el), before = state(), focused = document.activeElement;
+        changes = 0; responses = 0;
+        try { el.click(); } catch {}
+        await wait(90);
+        if (!changes && !responses && before === state() && focused === document.activeElement) dead.push(label);
+      }
+      watcher.disconnect();
+      if (pressed.size) result('눌러도 반응 없는 버튼',!dead.length,'화면에 보이는 버튼 '+pressed.size+'개를 눌러 봤습니다 · '+(dead.length ? '변화가 없는 버튼 '+dead.slice(0,5).join(', ')+' · 누르면 결과나 실행하지 못한 이유가 화면에 나타나야 합니다.' : '모두 화면에 변화가 있었습니다.'),'block');
     }
     addEventListener('load', () => setTimeout(async () => {
       const output = [];
@@ -787,6 +848,7 @@
           result('초기 조작 요소', reachable, first ? '표시된 조작 요소 ' + controls.length + '개와 첫 요소의 키보드 포커스를 검사했습니다.' : '초기 화면에서 조작 요소를 찾지 못했습니다. 정적 화면이거나 추가 확인이 필요합니다.', 'note');
           if (!cases.length) result('핵심 기능 시나리오',false,'미검증 · 생성된 소스에 실행용 기능 시나리오가 제공되지 않았습니다.','note');
           for (const test of cases) await runCase(test,result);
+          if (strictFeatures) reportCoverage(result);
         }
         if(componentLabels&&!layoutOnly){
           observeComponents();
@@ -796,6 +858,8 @@
         if(measuredGlyphs.size)result('탐색 아이콘 크기',!smallGlyphs.size,'탐색 아이콘 '+measuredGlyphs.size+'개 실측 · '+(smallGlyphs.size?[...smallGlyphs].slice(0,3).join(', '):'모두 18px 이상'),'note');
         if(checkAssets)result('실제 이미지 표시',!badArtwork.size,badArtwork.size?'기획한 이미지 대신 직접 그린 큰 그림 요소가 있습니다. 해당 요소를 지우거나 기획한 이미지로 바꾸세요 · '+[...badArtwork].slice(0,6).join(', '):'검수 중 표시한 화면에서 모델 이미지와 큰 시각 요소를 대조했습니다.',checkAssets);
         await verifyMap();
+        // Last, because pressing everything leaves the app in whatever state the presses produce.
+        if (strictFeatures && !local) await pressEverything(result);
       } catch(e) { faults.push(String(e.message || e).slice(0,160)); }
       result('초기 실행 오류',faults.length === 0, faults.length ? faults.join(' · ').slice(0,340) : '초기 실행에서 JavaScript 예외와 처리되지 않은 비동기 오류가 관찰되지 않았습니다.', 'block');
       parent.postMessage({officeProbe:ticket,checks:output},'*');
@@ -821,12 +885,13 @@
       const receive = evt => {
         if (evt.source === frame.contentWindow && evt.data?.officeProbe === ticket && Array.isArray(evt.data.checks)) finish(evt.data.checks);
       };
-      const timeout=sampleGroup?7000+sampleGroup.records.length*5000:6500+plan.cases.reduce((n,t)=>n+t.steps.length*550,0);
+      const timeout=sampleGroup?7000+sampleGroup.records.length*5000:6500+plan.cases.reduce((n,t)=>n+t.steps.length*550,0)+(plan.strict?2500:0);
       const timer = setTimeout(() => finish([{...check('브라우저 검수 환경',false,'검사 프레임에서 제한 시간 안에 결과를 받지 못했습니다. 스튜디오 탭을 표시한 뒤 현재 소스로 다시 검수해 주세요.', 'block'),environment:true}]),timeout);
       window.addEventListener('message',receive);
       // With no planned artwork there is no image to connect, so a large decorative element is reported without blocking the handoff.
       const checkAssets=project.visualAssetsVersion===1&&project.stage>=3&&!(project.stage===3&&project.generatedHtml===project.prototypeHtml)&&(project.generatedSpec?.visualAssets?.length?'block':'note');
-      const args=sampleGroup?[ticket,sampleGroup]:[ticket,typeof project.generatedHtml!=='string',layoutOnly&&!mapInstalled?[]:plan.cases,project.composition?.layout||null,layoutOnly,mapInstalled,componentLabels,referenceGrid,checkAssets];
+      const args=sampleGroup?[ticket,sampleGroup]:[ticket,typeof project.generatedHtml!=='string',layoutOnly&&!mapInstalled?[]:plan.cases,project.composition?.layout||null,layoutOnly,mapInstalled,componentLabels,referenceGrid,checkAssets,
+        plan.strict&&!layoutOnly?(project.generatedSpec?.featureDetails||[]).map(detail=>detail.name).filter(name=>typeof name==='string'&&name):null];
       const inspect=sampleGroup?globalThis.OfficeSampleData.browserProbe:browserProbe;
       // Both probes measure the settled layout: an element still fading or sliding in reads as hidden or undersized.
       const settled='<style>*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important;transition-delay:0s!important}</style>';
