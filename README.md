@@ -2,6 +2,8 @@
 
 한 줄 요청에서 기획안, 와이어프레임, 기능·보안 검수, 디자인 시안과 출시용 소스를 만드는 개인 작업실입니다. Vercel은 로그인 화면과 작업 UI를 제공합니다. 실제 생성과 웹 검색에는 등록한 PC에서 실행되는 공식 Codex와 소유자의 ChatGPT 구독을 사용합니다.
 
+![나오너 첫 화면. 만들고 싶은 앱을 적는 입력란과 내 PC 계정으로 작업실 열기 버튼, 그 아래 추천 프로젝트 카드가 보인다.](docs/images/home.png)
+
 ## 로그인 없이 동네책방 체험하기
 
 서점 세 곳 중 한 곳을 고르고, 그곳의 신간을 내 책장에 담아 보세요. 아래는 공개 와이어프레임에서 **초록문서점 → 씨앗을 세는 저녁 → 내 책장** 순서로 눌러 본 화면입니다. [동네책방 와이어프레임 열기](https://me-owner.vercel.app/samples/design-methods/wireframe.html) · [사진과 표지가 있는 완성 앱 열기](https://me-owner.vercel.app/samples/design-methods/demo.html?app=f)
@@ -45,7 +47,9 @@
 
 로그인 화면의 **사용법 보기**를 누르면 준비, 첫 로그인, 매일 쓰기, 다른 컴퓨터에서 쓰기, 안 될 때의 순서로 정리한 [사용법 페이지](https://me-owner.vercel.app/start.html)가 열립니다. 로그인하지 않아도 볼 수 있습니다.
 
-![로그인 화면의 작업실 열기 버튼 아래에 사용법 보기 버튼이 있다.](docs/images/gate-guide-link.png)
+| 로그인 화면의 사용법 보기 | 사용법 페이지 |
+| --- | --- |
+| ![로그인 화면의 작업실 열기 버튼 아래에 사용법 보기 버튼이 있다.](docs/images/gate-guide-link.png) | ![나오너 사용법 페이지. 한 번만 준비하기와 처음 들어가기 순서가 번호와 함께 적혀 있다.](docs/images/start-guide.png) |
 
 ### 초대 멤버
 
@@ -72,7 +76,7 @@ Codex에서 본인의 유료 ChatGPT 계정을 확인하면 계정별 설치 키
 
 ### 저장소를 복제해 내 운영 계정으로 시작하기
 
-이 비공개 저장소에 대한 권한이 있는 GitHub 계정, Node.js 22 이상, `codex app-server`를 제공하는 Codex CLI를 준비합니다. 실행기가 지원하는 유료 ChatGPT 계정으로 로그인합니다. [OpenAI 공식 Codex CLI 설치·로그인](https://learn.chatgpt.com/docs/codex/cli)
+Node.js 22 이상과 `codex app-server`를 제공하는 Codex CLI를 준비합니다. 실행기가 지원하는 유료 ChatGPT 계정으로 로그인합니다. [OpenAI 공식 Codex CLI 설치·로그인](https://learn.chatgpt.com/docs/codex/cli)
 
 ```sh
 git clone https://github.com/hyunaeee/app-gen-auto-openai-based.git
@@ -110,6 +114,8 @@ Vercel이 로그인에 사용하는 파일은 공개키입니다. `.private/`, �
 브라우저와 개인 실행기가 연결되어 있을 때 다음 단계로 넘어갑니다. 탭을 닫으면 실행기에 이미 보낸 작업은 끝날 수 있고, 작업실을 다시 열면 저장한 단계에서 이어갑니다. **사이트 백업 완료**는 해당 버전이 개인 계정의 클라우드에 저장됐다는 뜻입니다.
 
 **작업실 → 디자인 참고 자료 → 화면별 자동 컴포넌트**에서 각 화면에 선택된 유형을 확인할 수 있습니다. 제작기는 화면 이름과 사용자 동선을 바탕으로 장소·콘텐츠·작업·일정·지표·대화·입력·상세·목록 컴포넌트를 고릅니다. 컴포넌트 코드는 생성된 앱에 포함되며, 실제 레코드의 날짜·제목·상태와 새로 추가된 항목에 적용됩니다. [컬러 완성 화면 비교](https://me-owner.vercel.app/samples/component-comparison/index.html)
+
+![동네책방의 두 버전. 왼쪽 이전 버전은 서점 사진을 목록 위에 놓았고 오른쪽 현재 버전은 사진을 카드 안에 넣었다.](docs/images/component-comparison.png)
 
 **디자인 라이브러리**에서는 같은 메모 화면으로 12개 시스템의 버튼, 입력창, 체크리스트를 비교합니다. 여기에서 색 조합을 시험하거나 UI 스타터와 아이콘 원본 8종을 다운로드할 수 있습니다. 프로젝트에서는 원하는 디자인 후보를 선택하고, 이미 제작된 화면의 변경은 미리 본 뒤 적용합니다.
 
@@ -153,6 +159,8 @@ Vercel이 로그인에 사용하는 파일은 공개키입니다. `.private/`, �
 **이 브라우저에서 내 다음 자동 프로젝트에도 사용**을 체크하고 설정을 적용하면 다음 프로젝트에서 같은 모델과 한도를 씁니다. 디자인 단계에서 저장한 기본값을 해제할 수 있습니다. Nano Banana Pro는 Higgsfield 개인 크레딧을 쓰고, GPT Image 2는 개인 OpenAI API로 결제합니다. **제작 과정**에 그림을 몇 장 저장했는지 표시됩니다. [동네책방 앱과 제작 과정](https://me-owner.vercel.app/samples/design-methods/index.html)
 
 새 프로젝트는 그리드와 키라인을 먼저 정합니다. 선택한 시안의 팔레트·배치에 맞춰 사진과 표지, 삽화, 48px 이상으로 쓰는 아이콘을 생성합니다. **그림별 확인·다시 생성**에서 한 장씩 살펴보고 바꿀 수 있습니다. **참고 시안**에서 직접 PNG·JPEG를 첨부할 수 있습니다. 그림은 앱과 다운로드 패키지에 들어갑니다. [동네책방 화면 비교](https://me-owner.vercel.app/samples/design-methods/index.html#assets)
+
+![동네책방의 서점의 신간 화면 비교. 왼쪽 기존 앱 D는 책 한 권을 크게 보여 주고 오른쪽 앱 F는 표지 그림이 있는 신간 세 권을 목록으로 보여 준다.](docs/images/bookshop-before-after.png)
 
 Nano Banana Pro를 쓰려면 Windows 또는 Mac에 Higgsfield CLI를 설치한 뒤 **디자인 → 이미지 제작 설정 → Higgsfield 개인 계정 연결**을 누르세요. **Higgsfield에서 로그인**을 열어 같은 컴퓨터에서 승인하면 나오너가 개인 공간과 모델을 확인합니다. 실행기가 개인 공간 ID를 요청하면 공식 Higgsfield의 개인 워크스페이스 설정에서 복사해 입력하세요. [Higgsfield CLI 설치 안내](https://github.com/higgsfield-ai/cli#quickstart)
 
