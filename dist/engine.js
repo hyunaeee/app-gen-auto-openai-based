@@ -895,7 +895,7 @@
       const inspect=sampleGroup?globalThis.OfficeSampleData.browserProbe:browserProbe;
       // Both probes measure the settled layout: an element still fading or sliding in reads as hidden or undersized.
       const settled='<style>*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important;transition-delay:0s!important}</style>';
-      const probe = settled + '<script>(' + inspect.toString() + ')(...' + encodeData(args) + ');<\/script>';
+      const probe = settled + frameLinks + '<script>(' + inspect.toString() + ')(...' + encodeData(args) + ');<\/script>';
       frame.srcdoc = displayed.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/i, policy => policy + probe);
       document.body.append(host);
       container.append(frame);
@@ -1076,5 +1076,9 @@
     link.href=href; link.download=filename; document.body.append(link); link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(href),30000);
     return {filename,blob};
   }
-  window.OfficeEngine = Object.freeze({createProject,questions,spec,designs,designCandidates,chosenDesign,palettes,neutralColors,topicPalette,resolvePalette,contrastInk:accentInk,applyProjectKit,checks,renderArtifact,verifyArtifact,exportProject,packageFiles,archive,storeGuide});
+  // A page shown through srcdoc resolves "#section" against the studio's own address, so following such a link
+  // would load the studio inside the frame. The link is turned into a move within the framed page instead.
+  const frameLinks='<script data-mo-frame-links>addEventListener("click",e=>{const a=e.target instanceof Element&&e.target.closest(\'a[href^="#"]\');if(!a||e.defaultPrevented)return;e.preventDefault();const id=a.getAttribute("href");if(id.length>1)location.hash=id;else scrollTo(0,0);});<\/script>';
+  function inFrame(html){return typeof html==='string'&&!html.includes('data-mo-frame-links')&&/<\/body>/i.test(html)?html.replace(/<\/body>(?![\s\S]*<\/body>)/i,frameLinks+'</body>'):html;}
+  window.OfficeEngine = Object.freeze({createProject,inFrame,questions,spec,designs,designCandidates,chosenDesign,palettes,neutralColors,topicPalette,resolvePalette,contrastInk:accentInk,applyProjectKit,checks,renderArtifact,verifyArtifact,exportProject,packageFiles,archive,storeGuide});
 })();

@@ -1,0 +1,1504 @@
+{
+ "owner": "8bsite",
+ "license": "MIT",
+ "copyright": "Copyright (c) 2026 8B (https://8b.com)",
+ "importedAt": "2026-11-30",
+ "templates": [
+  {
+   "id": "accountant",
+   "repo": "accountant-website-template",
+   "sha": "5eb9700837d44f1b3d2086c64377d708b315afeb",
+   "size": 124580,
+   "terms": [
+    "세무사",
+    "회계사",
+    "세무",
+    "기장",
+    "accountant"
+   ]
+  },
+  {
+   "id": "accounting-firm",
+   "repo": "accounting-firm-website-template",
+   "sha": "34b44d3a53a87414704210b3b46c2a96dfe37507",
+   "size": 98171,
+   "terms": [
+    "회계법인",
+    "세무법인",
+    "회계",
+    "사무소",
+    "accounting",
+    "firm"
+   ]
+  },
+  {
+   "id": "app-landing-page",
+   "repo": "app-landing-page-template",
+   "sha": "6ca6a7f30887305d3330a27af7ab6e3b73f57e61",
+   "size": 137841,
+   "terms": [
+    "앱",
+    "소개",
+    "앱",
+    "랜딩",
+    "어플",
+    "소개",
+    "landing",
+    "page"
+   ]
+  },
+  {
+   "id": "arcade-bar",
+   "repo": "arcade-bar-website-template",
+   "sha": "062f08f0ba893d1d291dd09a5d06fd53203df325",
+   "size": 100333,
+   "terms": [
+    "오락실",
+    "게임바",
+    "아케이드",
+    "arcade"
+   ]
+  },
+  {
+   "id": "architecture",
+   "repo": "architecture-website-template",
+   "sha": "7ec5c2f4f1ca2e22ab17c95c1f3e9d2bf3035cca",
+   "size": 109442,
+   "terms": [
+    "건축",
+    "건축사",
+    "설계",
+    "사무소",
+    "architecture"
+   ]
+  },
+  {
+   "id": "art-gallery",
+   "repo": "art-gallery-website-template",
+   "sha": "6e42c9d4e91664c67779d6d6c22a8b7e0cdef555",
+   "size": 119154,
+   "terms": [
+    "갤러리",
+    "미술관",
+    "화랑",
+    "전시",
+    "작가",
+    "gallery"
+   ]
+  },
+  {
+   "id": "bakery",
+   "repo": "bakery-website-template",
+   "sha": "1b287f8345e80024115f9e741c5fcdcdde2f2523",
+   "size": 124197,
+   "terms": [
+    "베이커리",
+    "빵집",
+    "제과",
+    "빵",
+    "bakery"
+   ]
+  },
+  {
+   "id": "bike-rental",
+   "repo": "bike-rental-website-template",
+   "sha": "6e5d899366944311221e780e3c45a839d493f8be",
+   "size": 111533,
+   "terms": [
+    "자전거",
+    "대여",
+    "자전거",
+    "bike",
+    "rental"
+   ]
+  },
+  {
+   "id": "birth-center",
+   "repo": "birth-center-website-template",
+   "sha": "2db78c320e1c75eb2de4dfc47b07e88d8c294df5",
+   "size": 126817,
+   "terms": [
+    "산부인과",
+    "조산원",
+    "산후조리",
+    "출산",
+    "birth",
+    "center"
+   ]
+  },
+  {
+   "id": "board-game-cafe",
+   "repo": "board-game-cafe-website-template",
+   "sha": "3ca0504b2bb8671c9a8671a4b44573de2d78ea21",
+   "size": 112526,
+   "terms": [
+    "보드게임",
+    "보드게임카페",
+    "board",
+    "game",
+    "cafe"
+   ]
+  },
+  {
+   "id": "boat-tour",
+   "repo": "boat-tour-website-template",
+   "sha": "e83a5e4eeba939aff54a813790ed31b532af3d2b",
+   "size": 105028,
+   "terms": [
+    "유람선",
+    "보트",
+    "요트",
+    "투어",
+    "boat",
+    "tour"
+   ]
+  },
+  {
+   "id": "boutique-hotel",
+   "repo": "boutique-hotel-website-template",
+   "sha": "5c9020a1550f36eb831831f31edfedbb89be66d3",
+   "size": 106150,
+   "terms": [
+    "호텔",
+    "숙소",
+    "스테이",
+    "게스트하우스",
+    "한옥",
+    "숙박",
+    "boutique",
+    "hotel"
+   ]
+  },
+  {
+   "id": "bowling-alley",
+   "repo": "bowling-alley-website-template",
+   "sha": "4d50d39742f55cbde7100d5b84c863e81f37bf4f",
+   "size": 95303,
+   "terms": [
+    "볼링",
+    "볼링장",
+    "bowling",
+    "alley"
+   ]
+  },
+  {
+   "id": "brewery",
+   "repo": "brewery-website-template",
+   "sha": "b0c333327d79f31163ee419df409053223bd7efc",
+   "size": 118149,
+   "terms": [
+    "양조장",
+    "맥주",
+    "브루어리",
+    "수제맥주",
+    "막걸리",
+    "전통주",
+    "brewery"
+   ]
+  },
+  {
+   "id": "bubble-tea-shop",
+   "repo": "bubble-tea-shop-website-template",
+   "sha": "0d17c2cd44b5675f219ebe535772e0a4178a9d16",
+   "size": 99200,
+   "terms": [
+    "버블티",
+    "밀크티",
+    "음료",
+    "주스",
+    "bubble",
+    "shop"
+   ]
+  },
+  {
+   "id": "burger-restaurant",
+   "repo": "burger-restaurant-website-template",
+   "sha": "23bdb8c7040c275e650b6ebaf0c9fa1e4fdd1d75",
+   "size": 156329,
+   "terms": [
+    "버거",
+    "햄버거",
+    "수제버거",
+    "burger",
+    "restaurant"
+   ]
+  },
+  {
+   "id": "car-detailing",
+   "repo": "car-detailing-website-template",
+   "sha": "a7f269080485e4c62736de0c417bb4955eea9a68",
+   "size": 127645,
+   "terms": [
+    "디테일링",
+    "광택",
+    "차량",
+    "관리",
+    "썬팅",
+    "detailing"
+   ]
+  },
+  {
+   "id": "car-wash",
+   "repo": "car-wash-website-template",
+   "sha": "afc7a25e95cdfc15a9d09c534e0c3f15abeffa03",
+   "size": 98260,
+   "terms": [
+    "세차",
+    "세차장",
+    "wash"
+   ]
+  },
+  {
+   "id": "ceramic-tile",
+   "repo": "ceramic-tile-website-template",
+   "sha": "34fd653bc68c5cd19caaeec872f464507adcd44c",
+   "size": 182351,
+   "terms": [
+    "타일",
+    "세라믹",
+    "도기",
+    "ceramic",
+    "tile"
+   ]
+  },
+  {
+   "id": "cheese-shop",
+   "repo": "cheese-shop-website-template",
+   "sha": "5fa8f171cc18824e8a0f70f576336d53af2978b8",
+   "size": 124698,
+   "terms": [
+    "치즈",
+    "식료품",
+    "델리",
+    "반찬",
+    "cheese",
+    "shop"
+   ]
+  },
+  {
+   "id": "coding-school",
+   "repo": "coding-school-website-template",
+   "sha": "eebb34bccc3c4fa50019ac306b32b06088fbb3fd",
+   "size": 172598,
+   "terms": [
+    "코딩",
+    "개발",
+    "부트캠프",
+    "프로그래밍",
+    "교육",
+    "coding",
+    "school"
+   ]
+  },
+  {
+   "id": "coffee-roaster",
+   "repo": "coffee-roaster-website-template",
+   "sha": "7d681a5b2327dfec89d8e83611281945e897bfb4",
+   "size": 101980,
+   "terms": [
+    "카페",
+    "커피",
+    "로스터리",
+    "원두",
+    "로스팅",
+    "coffee",
+    "roaster"
+   ]
+  },
+  {
+   "id": "comedy-club",
+   "repo": "comedy-club-website-template",
+   "sha": "9f7498e6d4ad72757011b5365a028c25c67115fb",
+   "size": 124119,
+   "terms": [
+    "코미디",
+    "공연장",
+    "소극장",
+    "스탠드업",
+    "comedy",
+    "club"
+   ]
+  },
+  {
+   "id": "community",
+   "repo": "community-website-template",
+   "sha": "195733a2c58c24a9234350044fc663b7c060fbcc",
+   "size": 132689,
+   "terms": [
+    "커뮤니티",
+    "동호회",
+    "모임",
+    "동아리",
+    "community"
+   ]
+  },
+  {
+   "id": "construction-company",
+   "repo": "construction-company-website-template",
+   "sha": "fcb1984e5400e91db6d471d9f9e748393bb3eebc",
+   "size": 122447,
+   "terms": [
+    "건설",
+    "시공",
+    "건축",
+    "공사",
+    "construction",
+    "company"
+   ]
+  },
+  {
+   "id": "cooking-school",
+   "repo": "cooking-school-website-template",
+   "sha": "cd488f99cf32cff02a428ea68ffa17cfdc44c2df",
+   "size": 93592,
+   "terms": [
+    "요리",
+    "쿠킹",
+    "클래스",
+    "요리",
+    "교실",
+    "cooking",
+    "school"
+   ]
+  },
+  {
+   "id": "coworking",
+   "repo": "coworking-website-template",
+   "sha": "0752bf6f336bea06c2ebf6c4b6a6dd1df36835be",
+   "size": 192520,
+   "terms": [
+    "공유",
+    "오피스",
+    "코워킹",
+    "스터디카페",
+    "작업실",
+    "대관",
+    "coworking"
+   ]
+  },
+  {
+   "id": "creative-agency",
+   "repo": "creative-agency-website-template",
+   "sha": "1be4dd602126d26cd7dfb5a87aef9d7e75a85729",
+   "size": 115995,
+   "terms": [
+    "에이전시",
+    "광고",
+    "대행사",
+    "크리에이티브",
+    "creative",
+    "agency"
+   ]
+  },
+  {
+   "id": "dance-studio",
+   "repo": "dance-studio-website-template",
+   "sha": "084658a7d2d124f3473f26af5ac91f962b6cc3fc",
+   "size": 117421,
+   "terms": [
+    "댄스",
+    "무용",
+    "춤",
+    "발레",
+    "dance",
+    "studio"
+   ]
+  },
+  {
+   "id": "daycare",
+   "repo": "daycare-website-template",
+   "sha": "d2693f25ea64cc5821913ad54b77c0878623c0d6",
+   "size": 99204,
+   "terms": [
+    "어린이집",
+    "유치원",
+    "돌봄",
+    "키즈",
+    "daycare"
+   ]
+  },
+  {
+   "id": "design-studio",
+   "repo": "design-studio-website-template",
+   "sha": "cc3d6b00732640e4a29d4eaf35eaee35866061ac",
+   "size": 118227,
+   "terms": [
+    "디자인",
+    "스튜디오",
+    "디자이너",
+    "포트폴리오",
+    "design",
+    "studio"
+   ]
+  },
+  {
+   "id": "driving-school",
+   "repo": "driving-school-website-template",
+   "sha": "9d8dcda4723021f961323827aeb656d7d5a028a1",
+   "size": 111498,
+   "terms": [
+    "운전",
+    "학원",
+    "운전면허",
+    "driving",
+    "school"
+   ]
+  },
+  {
+   "id": "electric-moped",
+   "repo": "electric-moped-website-template",
+   "sha": "3e4ce0c92931b40d5943e13a02f76b0c32ecd038",
+   "size": 123545,
+   "terms": [
+    "전기",
+    "오토바이",
+    "스쿠터",
+    "이륜차",
+    "electric",
+    "moped"
+   ]
+  },
+  {
+   "id": "electric-scooter",
+   "repo": "electric-scooter-website-template",
+   "sha": "0c0f7655108a6c68f53ddd935fc049efd6802572",
+   "size": 122873,
+   "terms": [
+    "킥보드",
+    "전동",
+    "킥보드",
+    "electric",
+    "scooter"
+   ]
+  },
+  {
+   "id": "electrician",
+   "repo": "electrician-website-template",
+   "sha": "300fb35f59c99912ea861b05409f86d5595fd3e5",
+   "size": 94302,
+   "terms": [
+    "전기",
+    "공사",
+    "전기",
+    "기사",
+    "설비",
+    "electrician"
+   ]
+  },
+  {
+   "id": "event",
+   "repo": "event-website-template",
+   "sha": "690d121da6b94082eb6f42729bf3e0070309487a",
+   "size": 173236,
+   "terms": [
+    "행사",
+    "컨퍼런스",
+    "세미나",
+    "밋업",
+    "해커톤",
+    "스터디",
+    "event"
+   ]
+  },
+  {
+   "id": "farm-delivery",
+   "repo": "farm-delivery-website-template",
+   "sha": "564408b3acce57d8f4ab6ca824e4147de9cbae07",
+   "size": 100932,
+   "terms": [
+    "농장",
+    "농산물",
+    "직송",
+    "꾸러미",
+    "정기",
+    "배송",
+    "과일",
+    "채소",
+    "farm",
+    "delivery"
+   ]
+  },
+  {
+   "id": "fashion-brand",
+   "repo": "fashion-brand-website-template",
+   "sha": "111cf729d9ff42c5535f22675c1a3626373ce69d",
+   "size": 100962,
+   "terms": [
+    "패션",
+    "의류",
+    "옷",
+    "브랜드",
+    "fashion",
+    "brand"
+   ]
+  },
+  {
+   "id": "film-festival",
+   "repo": "film-festival-website-template",
+   "sha": "ebc5b7ef7dc7a5f12aeb29df54e6a6d5da1f9fc2",
+   "size": 92756,
+   "terms": [
+    "영화제",
+    "페스티벌",
+    "축제",
+    "film",
+    "festival"
+   ]
+  },
+  {
+   "id": "fitness-app-landing-page",
+   "repo": "fitness-app-landing-page-template",
+   "sha": "d12a9797d67fc67bb24229a25464cb28f521e651",
+   "size": 92878,
+   "terms": [
+    "운동",
+    "앱",
+    "헬스",
+    "앱",
+    "피트니스",
+    "앱",
+    "fitness",
+    "landing",
+    "page"
+   ]
+  },
+  {
+   "id": "fitness",
+   "repo": "fitness-website-template",
+   "sha": "398d92e23e7541060179c402cd39078ac283d052",
+   "size": 105597,
+   "terms": [
+    "헬스",
+    "헬스장",
+    "피트니스",
+    "PT",
+    "체육관",
+    "fitness"
+   ]
+  },
+  {
+   "id": "florist",
+   "repo": "florist-website-template",
+   "sha": "e4e077893418f6efc43a4a9e9f18ca5c0c209bcf",
+   "size": 114244,
+   "terms": [
+    "꽃집",
+    "플라워",
+    "꽃",
+    "화원",
+    "florist"
+   ]
+  },
+  {
+   "id": "football-club",
+   "repo": "football-club-website-template",
+   "sha": "8d8c79c2357a23336be1bb349f41eae6d8b0114a",
+   "size": 108113,
+   "terms": [
+    "축구",
+    "구단",
+    "스포츠",
+    "클럽",
+    "풋살",
+    "football",
+    "club"
+   ]
+  },
+  {
+   "id": "genealogy",
+   "repo": "genealogy-website-template",
+   "sha": "3cd42969b6a11593995630102618d2463158c95a",
+   "size": 114908,
+   "terms": [
+    "족보",
+    "가계도",
+    "기록",
+    "아카이브",
+    "genealogy"
+   ]
+  },
+  {
+   "id": "glamping",
+   "repo": "glamping-website-template",
+   "sha": "b349e91ac1a3e19347e81d4c978336646baee7c4",
+   "size": 145743,
+   "terms": [
+    "글램핑",
+    "캠핑",
+    "캠핑장",
+    "펜션",
+    "glamping"
+   ]
+  },
+  {
+   "id": "graphic-design-studio",
+   "repo": "graphic-design-studio-website-template",
+   "sha": "2a819f00fb0eb940a1e12c3f21da826a1a195966",
+   "size": 87242,
+   "terms": [
+    "그래픽",
+    "디자인",
+    "일러스트",
+    "브랜딩",
+    "graphic",
+    "design",
+    "studio"
+   ]
+  },
+  {
+   "id": "group-fitness",
+   "repo": "group-fitness-website-template",
+   "sha": "1206d434cd3f41476e533f13046606adce10f94d",
+   "size": 122990,
+   "terms": [
+    "크로스핏",
+    "그룹",
+    "운동",
+    "스피닝",
+    "클라이밍",
+    "group",
+    "fitness"
+   ]
+  },
+  {
+   "id": "hair-salon",
+   "repo": "hair-salon-website-template",
+   "sha": "370d2b3aef4dba5ee36351a411e31582e29b3eda",
+   "size": 120612,
+   "terms": [
+    "미용실",
+    "헤어",
+    "살롱",
+    "바버샵",
+    "이발",
+    "hair",
+    "salon"
+   ]
+  },
+  {
+   "id": "hardware-store",
+   "repo": "hardware-store-website-template",
+   "sha": "39e926c1bf46e3898f145df14e0d2bfb4a8a95dd",
+   "size": 125402,
+   "terms": [
+    "철물점",
+    "공구",
+    "자재",
+    "hardware",
+    "store"
+   ]
+  },
+  {
+   "id": "home-renovation",
+   "repo": "home-renovation-website-template",
+   "sha": "15faa2b2c6ca61192155337b04c8c60869145320",
+   "size": 121205,
+   "terms": [
+    "리모델링",
+    "인테리어",
+    "시공",
+    "집수리",
+    "home",
+    "renovation"
+   ]
+  },
+  {
+   "id": "ice-cream-shop",
+   "repo": "ice-cream-shop-website-template",
+   "sha": "20bbc2650d95547761758863f8c7a0e34fcbc0f1",
+   "size": 111975,
+   "terms": [
+    "아이스크림",
+    "젤라또",
+    "빙수",
+    "디저트",
+    "cream",
+    "shop"
+   ]
+  },
+  {
+   "id": "interior-design",
+   "repo": "interior-design-website-template",
+   "sha": "78949b1a4c6101c3a777a2e0298e9db0a5ca81f9",
+   "size": 141700,
+   "terms": [
+    "인테리어",
+    "디자인",
+    "실내",
+    "공간",
+    "디자인",
+    "interior",
+    "design"
+   ]
+  },
+  {
+   "id": "it-support",
+   "repo": "it-support-website-template",
+   "sha": "73ee479078cf267a92d067bd504143f1ac607751",
+   "size": 138762,
+   "terms": [
+    "IT",
+    "지원",
+    "유지보수",
+    "컴퓨터",
+    "수리",
+    "전산",
+    "support"
+   ]
+  },
+  {
+   "id": "jewelry",
+   "repo": "jewelry-website-template",
+   "sha": "93cc7f6892140b1d16633895fc35416228e8226a",
+   "size": 110262,
+   "terms": [
+    "주얼리",
+    "보석",
+    "반지",
+    "귀금속",
+    "액세서리",
+    "jewelry"
+   ]
+  },
+  {
+   "id": "korean-restaurant",
+   "repo": "korean-restaurant-website-template",
+   "sha": "bb30f8d9bf767b0077f002e83274b367e5f863c1",
+   "size": 185298,
+   "terms": [
+    "한식",
+    "한식당",
+    "식당",
+    "밥집",
+    "고깃집",
+    "국밥",
+    "분식",
+    "korean",
+    "restaurant"
+   ]
+  },
+  {
+   "id": "landscaping",
+   "repo": "landscaping-website-template",
+   "sha": "876268b075fdb4849a867c901180e99445b95491",
+   "size": 109265,
+   "terms": [
+    "조경",
+    "정원",
+    "가드닝",
+    "landscaping"
+   ]
+  },
+  {
+   "id": "language-course",
+   "repo": "language-course-website-template",
+   "sha": "209e48051c1d1d3c2bbd92ee2d7a1cc0bd429568",
+   "size": 116633,
+   "terms": [
+    "어학",
+    "회화",
+    "영어",
+    "강의",
+    "온라인",
+    "강의",
+    "language",
+    "course"
+   ]
+  },
+  {
+   "id": "language-school",
+   "repo": "language-school-website-template",
+   "sha": "1f37f6c8c7664a45395e0fbe968ff0a35b133bdc",
+   "size": 95427,
+   "terms": [
+    "어학원",
+    "외국어",
+    "학원",
+    "학원",
+    "language",
+    "school"
+   ]
+  },
+  {
+   "id": "law-firm",
+   "repo": "law-firm-website-template",
+   "sha": "162370f80ec32cadfc7303b1f3a00b3e0149464d",
+   "size": 108307,
+   "terms": [
+    "법률",
+    "변호사",
+    "법무법인",
+    "법무사",
+    "firm"
+   ]
+  },
+  {
+   "id": "lighting-store",
+   "repo": "lighting-store-website-template",
+   "sha": "213766d2f94c270fe0a8ad79795b62ac6c1284f3",
+   "size": 99873,
+   "terms": [
+    "조명",
+    "가구",
+    "리빙",
+    "소품",
+    "lighting",
+    "store"
+   ]
+  },
+  {
+   "id": "marketing-agency",
+   "repo": "marketing-agency-website-template",
+   "sha": "22a042779536357040225c6caf4cf73365e13d6d",
+   "size": 124737,
+   "terms": [
+    "마케팅",
+    "홍보",
+    "대행",
+    "컨설팅",
+    "marketing",
+    "agency"
+   ]
+  },
+  {
+   "id": "modeling-agency",
+   "repo": "modeling-agency-website-template",
+   "sha": "6feb2d19061f17c645d8a43b9cb6f7b0e3699f01",
+   "size": 104373,
+   "terms": [
+    "모델",
+    "에이전시",
+    "엔터",
+    "매니지먼트",
+    "modeling",
+    "agency"
+   ]
+  },
+  {
+   "id": "mortgage-broker",
+   "repo": "mortgage-broker-website-template",
+   "sha": "05002d8f554d428c185f28880569131cfb195e3b",
+   "size": 114994,
+   "terms": [
+    "대출",
+    "금융",
+    "보험",
+    "부동산",
+    "중개",
+    "mortgage",
+    "broker"
+   ]
+  },
+  {
+   "id": "motion-design-studio",
+   "repo": "motion-design-studio-website-template",
+   "sha": "ad4872c5d0744ca07867da2a0e44bd4ecfd114da",
+   "size": 118326,
+   "terms": [
+    "모션",
+    "영상",
+    "제작",
+    "프로덕션",
+    "영상",
+    "motion",
+    "design",
+    "studio"
+   ]
+  },
+  {
+   "id": "movie-theater",
+   "repo": "movie-theater-website-template",
+   "sha": "adf974c8c1536a99fb733f033bdbd5432b2f328d",
+   "size": 108997,
+   "terms": [
+    "영화관",
+    "극장",
+    "상영",
+    "movie",
+    "theater"
+   ]
+  },
+  {
+   "id": "museum",
+   "repo": "museum-website-template",
+   "sha": "8a523f432db98a8ce3a09d0345d04c8006b032db",
+   "size": 121626,
+   "terms": [
+    "박물관",
+    "전시관",
+    "기념관",
+    "museum"
+   ]
+  },
+  {
+   "id": "music-school",
+   "repo": "music-school-website-template",
+   "sha": "536a693a3f652f1d8c36a92cc4105e0ede88afc8",
+   "size": 131260,
+   "terms": [
+    "음악",
+    "학원",
+    "피아노",
+    "기타",
+    "레슨",
+    "실용음악",
+    "music",
+    "school"
+   ]
+  },
+  {
+   "id": "nail-salon",
+   "repo": "nail-salon-website-template",
+   "sha": "4126b3ece53b4cba27702e12ebb77acebc2be4db",
+   "size": 107137,
+   "terms": [
+    "네일",
+    "네일샵",
+    "속눈썹",
+    "뷰티",
+    "왁싱",
+    "nail",
+    "salon"
+   ]
+  },
+  {
+   "id": "nonprofit",
+   "repo": "nonprofit-website-template",
+   "sha": "eb0188ac071f909db6e4c58f9612c79786eca682",
+   "size": 114908,
+   "terms": [
+    "비영리",
+    "후원",
+    "기부",
+    "재단",
+    "봉사",
+    "nonprofit"
+   ]
+  },
+  {
+   "id": "outdoor-gear-rental",
+   "repo": "outdoor-gear-rental-website-template",
+   "sha": "b626fb81c2a88bedd1483c9a16152c81e7e0aef5",
+   "size": 110545,
+   "terms": [
+    "캠핑",
+    "장비",
+    "등산",
+    "장비",
+    "대여",
+    "아웃도어",
+    "outdoor",
+    "gear",
+    "rental"
+   ]
+  },
+  {
+   "id": "perfumery",
+   "repo": "perfumery-website-template",
+   "sha": "3471d5e222006bc22f04b35a7d26016dfc9020fb",
+   "size": 117878,
+   "terms": [
+    "향수",
+    "향",
+    "디퓨저",
+    "캔들",
+    "화장품",
+    "perfumery"
+   ]
+  },
+  {
+   "id": "pet-boarding",
+   "repo": "pet-boarding-website-template",
+   "sha": "9db074e9ce252f4c07ea7d2ae476473ca16c72ef",
+   "size": 115720,
+   "terms": [
+    "애견",
+    "호텔",
+    "반려동물",
+    "펫",
+    "유치원",
+    "미용",
+    "boarding"
+   ]
+  },
+  {
+   "id": "pharmacy",
+   "repo": "pharmacy-website-template",
+   "sha": "0054876c80262dceb62e6a42fdba110cb4c3ef12",
+   "size": 94078,
+   "terms": [
+    "약국",
+    "약",
+    "건강",
+    "pharmacy"
+   ]
+  },
+  {
+   "id": "pilates-studio",
+   "repo": "pilates-studio-website-template",
+   "sha": "d19b3af9aeff1aabc6389625c031096dc9d683c5",
+   "size": 87694,
+   "terms": [
+    "필라테스",
+    "요가",
+    "스튜디오",
+    "pilates",
+    "studio"
+   ]
+  },
+  {
+   "id": "pizzeria",
+   "repo": "pizzeria-website-template",
+   "sha": "a5cf14f4bb43affdae808031e12866463ed6c988",
+   "size": 116157,
+   "terms": [
+    "피자",
+    "화덕",
+    "이탈리안",
+    "파스타",
+    "pizzeria"
+   ]
+  },
+  {
+   "id": "planetarium",
+   "repo": "planetarium-website-template",
+   "sha": "8c03fe581584a1f390bada22b6fff5f2300ed454",
+   "size": 99532,
+   "terms": [
+    "천문대",
+    "과학관",
+    "체험관",
+    "planetarium"
+   ]
+  },
+  {
+   "id": "plumber",
+   "repo": "plumber-website-template",
+   "sha": "b385e98e3fd62f84284d2cda9892b73524987d87",
+   "size": 112667,
+   "terms": [
+    "배관",
+    "누수",
+    "설비",
+    "수리",
+    "기사",
+    "plumber"
+   ]
+  },
+  {
+   "id": "podcast",
+   "repo": "podcast-website-template",
+   "sha": "55a591f770dd3f39d62ced804ed344aa4c406e1d",
+   "size": 125839,
+   "terms": [
+    "팟캐스트",
+    "라디오",
+    "방송",
+    "뉴스레터",
+    "podcast"
+   ]
+  },
+  {
+   "id": "podiatrist",
+   "repo": "podiatrist-website-template",
+   "sha": "37847c2a1f84822b6fc52873bae2912fb2d49abc",
+   "size": 160558,
+   "terms": [
+    "병원",
+    "의원",
+    "정형외과",
+    "클리닉", "치과", "한의원", "피부과", "내과", "검진",
+    "진료",
+    "podiatrist"
+   ]
+  },
+  {
+   "id": "pottery-studio",
+   "repo": "pottery-studio-website-template",
+   "sha": "640b6c73524f90963ec2e19f3a92a3e10bc94bca",
+   "size": 106643,
+   "terms": [
+    "도자기",
+    "공방",
+    "원데이",
+    "클래스",
+    "공예",
+    "pottery",
+    "studio"
+   ]
+  },
+  {
+   "id": "print-shop",
+   "repo": "print-shop-website-template",
+   "sha": "6f34831d92fa657e4d120b12441b237cc295fd51",
+   "size": 117555,
+   "terms": [
+    "인쇄",
+    "출력",
+    "명함",
+    "현수막",
+    "print",
+    "shop"
+   ]
+  },
+  {
+   "id": "print-studio",
+   "repo": "print-studio-website-template",
+   "sha": "b46d94bf52b75112c29139a43206e4901d7dfc70",
+   "size": 107034,
+   "terms": [
+    "판화",
+    "리소",
+    "인쇄",
+    "스튜디오",
+    "독립출판",
+    "책방",
+    "print",
+    "studio"
+   ]
+  },
+  {
+   "id": "product-landing-page",
+   "repo": "product-landing-page-template",
+   "sha": "45ad9bda20050d0ce3368e92297119538db24ab8",
+   "size": 128863,
+   "terms": [
+    "제품",
+    "소개",
+    "상품",
+    "출시",
+    "신제품",
+    "product",
+    "landing",
+    "page"
+   ]
+  },
+  {
+   "id": "repair-shop",
+   "repo": "repair-shop-website-template",
+   "sha": "b688e274e3a236048a2bab502255dcf8f144bafe",
+   "size": 122055,
+   "terms": [
+    "수리",
+    "수선",
+    "정비",
+    "카센터",
+    "repair",
+    "shop"
+   ]
+  },
+  {
+   "id": "restaurant",
+   "repo": "restaurant-website-template",
+   "sha": "33636ae9f743aa64604f79e8de3f7cc2528e2a45",
+   "size": 95747,
+   "terms": [
+    "레스토랑",
+    "다이닝",
+    "식당",
+    "맛집",
+    "예약",
+    "restaurant"
+   ]
+  },
+  {
+   "id": "roller-rink",
+   "repo": "roller-rink-website-template",
+   "sha": "1bae9a3c1e8f94999fbdf57edcebc5d47259e682",
+   "size": 92675,
+   "terms": [
+    "롤러",
+    "스케이트",
+    "아이스링크",
+    "roller",
+    "rink"
+   ]
+  },
+  {
+   "id": "running-race",
+   "repo": "running-race-website-template",
+   "sha": "215b5a48c3b567d341946ca83ea10459b13110c8",
+   "size": 118518,
+   "terms": [
+    "마라톤",
+    "러닝",
+    "대회",
+    "달리기",
+    "running",
+    "race"
+   ]
+  },
+  {
+   "id": "saas-landing-page",
+   "repo": "saas-landing-page-template",
+   "sha": "c64c91adfa4bccfd8f7836e2c5dd0260e31d1a6c",
+   "size": 108211,
+   "terms": [
+    "서비스",
+    "소개",
+    "SaaS",
+    "솔루션",
+    "스타트업",
+    "구독",
+    "요금",
+    "saas",
+    "landing",
+    "page"
+   ]
+  },
+  {
+   "id": "sauna",
+   "repo": "sauna-website-template",
+   "sha": "685487d27822215df07018a161809e0ebcec1968",
+   "size": 109388,
+   "terms": [
+    "사우나",
+    "찜질방",
+    "스파",
+    "목욕",
+    "sauna"
+   ]
+  },
+  {
+   "id": "self-storage",
+   "repo": "self-storage-website-template",
+   "sha": "dbb70d48ab184f66956d7dff9427c03e02860564",
+   "size": 109945,
+   "terms": [
+    "창고",
+    "보관",
+    "이사",
+    "물류",
+    "self",
+    "storage"
+   ]
+  },
+  {
+   "id": "smart-home",
+   "repo": "smart-home-website-template",
+   "sha": "b57108164302ed8d6937f8c6de6921be56b508dc",
+   "size": 126632,
+   "terms": [
+    "스마트홈",
+    "가전",
+    "IoT",
+    "기기",
+    "smart",
+    "home"
+   ]
+  },
+  {
+   "id": "sneaker-store",
+   "repo": "sneaker-store-website-template",
+   "sha": "6c1bd2e746993f558daf502205cfdc7cd32cb6fb",
+   "size": 68081,
+   "terms": [
+    "신발",
+    "스니커즈",
+    "운동화",
+    "sneaker",
+    "store"
+   ]
+  },
+  {
+   "id": "speech-therapist",
+   "repo": "speech-therapist-website-template",
+   "sha": "ca765224d2dcb4f3409fcf4e4641f8c006df36ba",
+   "size": 117119,
+   "terms": [
+    "언어치료",
+    "상담",
+    "심리",
+    "치료",
+    "센터",
+    "speech",
+    "therapist"
+   ]
+  },
+  {
+   "id": "stationery-shop",
+   "repo": "stationery-shop-website-template",
+   "sha": "2da0479dc2d35947642388a2656b72e7759ad67f",
+   "size": 109288,
+   "terms": [
+    "문구",
+    "문구점",
+    "소품샵",
+    "굿즈",
+    "stationery",
+    "shop"
+   ]
+  },
+  {
+   "id": "stonemason",
+   "repo": "stonemason-website-template",
+   "sha": "03ac470e21bc961f73439b10bc90d049ced7b5b6",
+   "size": 117112,
+   "terms": [
+    "석재",
+    "석공",
+    "공방",
+    "목공",
+    "stonemason"
+   ]
+  },
+  {
+   "id": "streetwear-brand",
+   "repo": "streetwear-brand-website-template",
+   "sha": "dbb01abf4795144393525be493d2f95fac0dbac3",
+   "size": 90646,
+   "terms": [
+    "스트릿",
+    "의류",
+    "브랜드",
+    "굿즈",
+    "편집숍",
+    "streetwear",
+    "brand"
+   ]
+  },
+  {
+   "id": "swimming-pool",
+   "repo": "swimming-pool-website-template",
+   "sha": "5803e40bf1985f5f9e74da5c1de412cfdce367e2",
+   "size": 128198,
+   "terms": [
+    "수영장",
+    "수영",
+    "수영",
+    "강습",
+    "swimming",
+    "pool"
+   ]
+  },
+  {
+   "id": "tailor",
+   "repo": "tailor-website-template",
+   "sha": "1fd2b23af71d4c34e7dcdf2416c3b75271ae386d",
+   "size": 120912,
+   "terms": [
+    "맞춤",
+    "정장",
+    "양복",
+    "수선",
+    "한복",
+    "tailor"
+   ]
+  },
+  {
+   "id": "tile-store",
+   "repo": "tile-store-website-template",
+   "sha": "6eb40a534cf0aa3098335836cd06de1dbd57dfe0",
+   "size": 119104,
+   "terms": [
+    "타일",
+    "매장",
+    "건축",
+    "자재",
+    "벽지",
+    "tile",
+    "store"
+   ]
+  },
+  {
+   "id": "toy-store",
+   "repo": "toy-store-website-template",
+   "sha": "103b380662c67ee2bbece80b2adceaf6372a4c50",
+   "size": 129259,
+   "terms": [
+    "장난감",
+    "완구",
+    "키즈",
+    "유아용품",
+    "store"
+   ]
+  },
+  {
+   "id": "trampoline-park",
+   "repo": "trampoline-park-website-template",
+   "sha": "4c467f67e0ebc64762909aca2515a3026c257388",
+   "size": 156832,
+   "terms": [
+    "트램폴린",
+    "키즈카페",
+    "놀이",
+    "방방",
+    "trampoline",
+    "park"
+   ]
+  },
+  {
+   "id": "travel-agency",
+   "repo": "travel-agency-website-template",
+   "sha": "619b26a39628cfefb63c4b9cfa77d4e1faa18925",
+   "size": 104852,
+   "terms": [
+    "여행사",
+    "여행",
+    "투어",
+    "패키지",
+    "travel",
+    "agency"
+   ]
+  },
+  {
+   "id": "veterinary",
+   "repo": "veterinary-website-template",
+   "sha": "3463e1d20078fad326e2a220bad0e581234d7607",
+   "size": 123181,
+   "terms": [
+    "동물병원",
+    "수의사",
+    "반려동물",
+    "진료",
+    "veterinary"
+   ]
+  },
+  {
+   "id": "water-park",
+   "repo": "water-park-website-template",
+   "sha": "ac9756a63ea276618706fb4478e57386ef51c8df",
+   "size": 113525,
+   "terms": [
+    "워터파크",
+    "물놀이",
+    "놀이공원",
+    "테마파크",
+    "water",
+    "park"
+   ]
+  },
+  {
+   "id": "wedding-planner",
+   "repo": "wedding-planner-website-template",
+   "sha": "869b6fb1bdd97ef4fa5e5e0da953de226294b63d",
+   "size": 125077,
+   "terms": [
+    "웨딩",
+    "결혼",
+    "예식",
+    "스냅",
+    "돌잔치",
+    "wedding",
+    "planner"
+   ]
+  },
+  {
+   "id": "wellness-studio",
+   "repo": "wellness-studio-website-template",
+   "sha": "e0525e7a55ccf3d2b9945dc6d35183c42d4f5d26",
+   "size": 101934,
+   "terms": [
+    "명상",
+    "마사지",
+    "테라피",
+    "웰니스",
+    "피부",
+    "관리",
+    "에스테틱",
+    "wellness",
+    "studio"
+   ]
+  }
+ ]
+}

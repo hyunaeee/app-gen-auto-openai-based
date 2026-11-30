@@ -118,7 +118,7 @@
     const selected=design(p);
     const frame=p.figmaUrl&&p.figmaReference?.url===p.figmaUrl?p.figmaReference:null;
     if(frame&&C.workspace?.designReferenceVersion===0)throw new Error(t('선택한 Figma 프레임을 사용하려면 최신 나오너 실행기로 다시 연결해 주세요.','Reconnect with the latest MO launcher to use the selected Figma frame.'));
-    return {projectId:p.id,brief:p.brief,target:p.target,mode:p.mode,selfCheckVersion:1,team:T.staff(p,p.stage).map(m=>({role:m.title,assignment:m.assignment})),
+    return {projectId:p.id,brief:p.brief,target:p.target,mode:p.mode,selfCheckVersion:1,sitePageVersion:1,team:T.staff(p,p.stage).map(m=>({role:m.title,assignment:m.assignment})),
       ...(p.visualAssetsVersion===1&&C.workspace?.visualAssetsVersion===1?{visualAssetsVersion:1}:{}),
       ...(p.sampleDataVersion===1?{sampleDataVersion:1}:{}),
       ...(p.uiMockReference?{uiMockReferenceKey:p.uiMockReference.digest}:{}),
@@ -135,6 +135,8 @@
         throw Error(t('첨부한 시안에서 읽은 규칙으로 제작했는지 확인할 수 없어요.','The build could not be matched to the rules from your attached mockup.'));
     }else if(!prototype&&C.workspace?.agentWorkflowVersion===1){
       const expected=design(p),contract=result.composition;
+      // A one-page website has no first-screen candidate to match.
+      if(result.sitePage!==true)
       if(contract?.version!==1||contract.layout!==expected.layout||contract.id!==expected.id)
         throw new Error(t('구현 에이전트가 선택한 후보와 다른 디자인을 반환했습니다.','The implementation agent returned a different design than the one selected.'));
     }

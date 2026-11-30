@@ -39,6 +39,8 @@
     return source.replace(/<head(?:\s[^>]*)?>(?:\s*<meta\s+http-equiv=["']Content-Security-Policy["'][^>]*>)*/i,head=>head+style);
   }
   function frame(el,source,id){
+    // In-page links stay inside the framed page. A frame that runs no scripts is left as it is.
+    if(!el.hasAttribute('sandbox')||el.sandbox.contains('allow-scripts'))source=window.OfficeEngine?.inFrame?.(source)??source;
     const token={};frames.set(el,token);
     if(!get(id)){el.srcdoc=source;return;}
     const show=asset=>{if(frames.get(el)===token)el.srcdoc=decorate(source,id,asset);};

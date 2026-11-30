@@ -665,7 +665,7 @@
 
   function showFrame(iframe,source,fontId){
     if(window.OfficeProjectFonts)window.OfficeProjectFonts.frame(iframe,source,fontId);
-    else iframe.srcdoc=source;
+    else iframe.srcdoc=window.OfficeEngine?.inFrame?.(source)??source;
   }
   function mountCandidates(host,project,spec,designs){
     const stages=[...host.querySelectorAll('[data-candidate-thumb]')];

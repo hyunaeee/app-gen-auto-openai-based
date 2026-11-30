@@ -92,6 +92,8 @@ export async function captureScreens(html,target,{signal,browser}={}){
     const send=(method,params)=>link.send(method,params,sessionId);
     await send('Page.enable');
     await send('Emulation.setDeviceMetricsOverride',size);
+    // Sections that appear on scroll would be blank in a tall still picture, so the page is asked for its settled state.
+    await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
     const loaded=link.once('Page.loadEventFired',15000);
     await send('Page.navigate',{url:pathToFileURL(page).href});
     await loaded;
