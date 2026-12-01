@@ -17,6 +17,10 @@ const {chromium}=require('playwright');
         $('add').onclick=()=>{$('count').textContent=++count+'개';};
         $('memo-form').onsubmit=event=>{event.preventDefault();const row=document.createElement('li');row.textContent=$('memo').value;$('list').append(row);};
         $('help').onclick=()=>{$('tip').hidden=!$('tip').hidden;};
+        if($('back')){
+          $('back').onclick=()=>{$('count').hidden=true;$('back').hidden=true;$('return').hidden=false;};
+          $('return').onclick=()=>{$('count').hidden=false;$('back').hidden=false;$('return').hidden=true;};
+        }
         if($('ask'))$('ask').onclick=()=>{confirm('모두 지울까요?');};
         if($('later'))$('later').onclick=()=>{setTimeout(()=>{$('count').textContent='새로 고침';},400);};
       }
@@ -27,6 +31,12 @@ const {chromium}=require('playwright');
       const memo={feature:'메모 추가',label:'메모 저장',steps:[{action:'fill',selector:'#memo',value:'우유 적게'},{action:'click',selector:'#save',value:''},{action:'assertText',selector:'#list',value:'우유 적게'}]};
       // Clicks a real button, then checks a heading that was there from the start.
       const hollow={feature:'메모 추가',label:'메모 화면 확인',steps:[{action:'click',selector:'#help',value:''},{action:'assertText',selector:'h1',value:'단골도장'},{action:'assertPresent',selector:'#memo',value:''}]};
+      const revisit={feature:'도장 찍기',label:'돌아와서 도장 확인',steps:[
+        {action:'click',selector:'#back',value:''},{action:'click',selector:'#return',value:''},
+        {action:'assertText',selector:'#count',value:'1개'}]};
+      const unrelated={feature:'도장 찍기',label:'도움말로 도장 확인',steps:[
+        {action:'click',selector:'#add',value:''},{action:'click',selector:'#help',value:''},
+        {action:'assertText',selector:'#count',value:'2개'}]};
       const run=async(tests,extra='')=>{
         const p={...OfficeEngine.createProject('동네 카페 도장 적립 앱','auto'),designKit:null,stage:2,generatedHtml:screen(extra),acceptanceTests:tests,
           generatedSpec:{name:'단골도장',screens:['도장'],features:['도장 찍기','메모 추가'],featureDetails:[{name:'도장 찍기'},{name:'메모 추가'}]}};
@@ -34,11 +44,14 @@ const {chromium}=require('playwright');
         const rows=OfficeEngine.checks(p);
         const pick=label=>{const row=rows.find(item=>item.label===label);return row?{ok:row.ok,detail:row.detail,severity:row.severity}:null;};
         return {stamp:pick('기능 검증 · 도장 찍기'),memo:pick('기능 검증 · 메모 추가'),hollow:pick('기능 · 메모 화면 확인'),dead:pick('눌러도 반응 없는 버튼'),
+          revisit:pick('기능 · 돌아와서 도장 확인'),unrelated:pick('기능 · 도움말로 도장 확인'),
           blocked:rows.filter(row=>!row.ok&&row.severity==='block').map(row=>row.label)};
       };
       const legacy=test=>({label:test.label,steps:test.steps});
       return {
         good:await run([stamp,memo]),
+        revisit:await run([stamp,memo,revisit],'<button id="back">처음으로</button><button id="return" hidden>계수기로 돌아가기</button>'),
+        unrelated:await run([stamp,memo,unrelated]),
         uncovered:await run([stamp]),
         hollow:await run([stamp,hollow]),
         failing:await run([stamp,{...memo,steps:[...memo.steps.slice(0,2),{action:'assertText',selector:'#list',value:'없는 글'}]}]),
@@ -48,7 +61,10 @@ const {chromium}=require('playwright');
         legacy:await run([legacy(stamp),legacy(hollow)],'<button id="share">공유하기</button>'),
       };
     });
-    const {good,uncovered,hollow,failing,dead,answered,legacy}=results;
+    const {good,revisit,unrelated,uncovered,hollow,failing,dead,answered,legacy}=results;
+    assert.deepEqual(revisit.blocked,[],JSON.stringify(revisit));
+    assert.ok(revisit.revisit.ok);assert.match(revisit.revisit.detail,/1개/);
+    assert.equal(unrelated.unrelated.ok,false);assert.match(unrelated.unrelated.detail,/이미 참/);
     assert.deepEqual(good.blocked,[],JSON.stringify(good));
     assert.ok(good.stamp.ok&&good.memo.ok&&good.dead.ok);assert.match(good.memo.detail,/메모 저장/);
     assert.equal(good.stamp.severity,'block');

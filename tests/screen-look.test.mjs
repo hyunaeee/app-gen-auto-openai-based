@@ -72,7 +72,7 @@ test('the repairing builder and the design supervisor are shown the held picture
   await assert.rejects(job('build',{brief:request.brief,design,phase:'final',html,screenCaptureId:'../etc'},{runModel:refused}),{code:'invalid_input'});
 });
 
-test('the launcher accepts a screen with its pictures inside and reports whether it can take pictures',async t=>{
+test('the launcher accepts screens with embedded pictures for capture and authenticated Android review',async t=>{
   const folder=await mkdtemp(join(tmpdir(),'mo-look-test-'));
   t.after(()=>rm(folder,{recursive:true,force:true}));
   const account={type:'chatgpt',email:'owner@example.invalid',planType:'plus',workspaceName:'Local'};
@@ -81,17 +81,27 @@ test('the launcher accepts a screen with its pictures inside and reports whether
   let browser='C:/browser.exe';
   const probe=createServer();probe.listen(0,'127.0.0.1');await once(probe,'listening');const port=probe.address().port;await new Promise(done=>probe.close(done));
   const server=createBridge({folder,port,read:async()=>validateAccount(account),hasBrowser:async()=>browser,hasImageKey:()=>false,hasPersonalHiggsfield:async()=>false,
-    runJob:async()=>assert.fail('a look is not a model job'),
+    runJob:async()=>assert.fail('screen checks run locally'),
+    runAndroid:async(payload,{signal})=>{
+      assert.equal(signal.aborted,false);
+      assert.deepEqual(payload.journey,scenario);
+      return {device:'test-avd',ok:true,label:payload.journey.label,detail:String(payload.html.length)};
+    },
     runLook:async(payload,{ownerCheck})=>{ownerCheck(validateAccount(account));seen.push(payload.html.length);return {available:true,captureId:'id',captures:['첫 화면']};}});
   server.listen(port,'127.0.0.1');await once(server,'listening');t.after(()=>new Promise(done=>server.close(done)));
   const post=(path,body,token)=>fetch('http://127.0.0.1:'+port+path,{method:'POST',headers:{'Content-Type':'application/json',Origin:origin,...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});
   const connect=async()=>(await post('/connect',{nonce:randomBytes(32).toString('base64url')})).json();
   const session=await connect();
   assert.equal(session.screenLookVersion,1);
+  assert.equal(session.androidEmulator,1);
   browser=null;assert.equal((await connect()).screenLookVersion,0);
   assert.equal((await post('/api/look',{html})).status,401);
   // Larger than any model request, as a screen with its pictures inside is.
   const large=html.replace('</body>','<!--'+'x'.repeat(3_000_000)+'--></body>');
+  assert.equal((await post('/api/android-emulator',{html,journey:scenario})).status,401);
+  const device=await post('/api/android-emulator',{html:large,journey:scenario},session.token);
+  assert.equal(device.status,200);
+  assert.deepEqual(await device.json(),{device:'test-avd',ok:true,label:scenario.label,detail:String(large.length)});
   const answer=await post('/api/look',{html:large,target:'ios'},session.token);
   assert.equal(answer.status,200);assert.equal((await answer.json()).captureId,'id');
   assert.deepEqual(seen,[large.length]);

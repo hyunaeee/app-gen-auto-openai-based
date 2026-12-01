@@ -25,6 +25,12 @@ function accountFixture(){
   const projects=['ios','android','web'].flatMap(target=>[1,2,3,4,5].map(stage=>{
     const p=OfficeEngine.createProject('공연을 찾아보는 앱','guided',target);
     Object.assign(p,{id:'p-player-'+target+stage,name:target+' '+stage,planned:true,stage,generatedSpec:spec,wireLayout:0});
+    if(stage===4 && target!=='web'){
+      p.mobileReviewVersion=1;
+      p.generatedSpec={...spec,mobileJourney:{label:'공연 후기 열기',steps:[
+        {action:'click',selector:'#pick',value:''},{action:'assertText',selector:'#detail',value:'공연 후기'}
+      ]}};
+    }
     if(stage>=2)p.prototypeHtml=artifact('초안');
     if(stage>=4)p.generatedHtml=artifact('완성');
     return p;
@@ -45,7 +51,7 @@ async function assertDevice(host,target){
   if(target==='web')assert.equal(await host.locator('.board-runtime-device:visible').count(),0);
   return frame;
 }
-async function clickRuntime(host,target,version){
+async function clickRuntime(host,target,version,canSwitch=false){
   const el=await assertDevice(host,target),frame=el.contentFrame();
   const sandbox=(await el.getAttribute('sandbox')).split(/\s+/);
   assert.ok(sandbox.includes('allow-scripts')&&!sandbox.includes('allow-same-origin'));
@@ -59,6 +65,22 @@ async function clickRuntime(host,target,version){
   await bottom.scrollIntoViewIfNeeded();await bottom.click();
   const confirmation=frame.getByRole('button',{name:'확인했습니다'});await confirmation.waitFor();
   assert.ok(await confirmation.evaluate(node=>node.ownerDocument.scrollingElement.scrollTop>0));
+  const picker=host.getByRole('combobox',{name:'미리보기 기기'});
+  assert.equal(await picker.count(),canSwitch?1:0);
+  if(canSwitch){
+    const other=target==='ios'?'android':'ios';
+    const sizes={ios:[390,782],android:[376,780]};
+    assert.equal(await picker.inputValue(),target);
+    const measure=()=>confirmation.evaluate(node=>[node.ownerDocument.defaultView.innerWidth,node.ownerDocument.defaultView.innerHeight]);
+    assert.deepEqual(await measure(),sizes[target]);
+    for(const device of [other,target]){
+      await picker.selectOption(device);
+      const bezel=device==='ios'?'device-iphone-14-pro':'device-google-pixel-6-pro';
+      assert.ok(await host.locator('.board-run-canvas .'+bezel).isVisible());
+      assert.deepEqual(await measure(),sizes[device]);
+      assert.ok(await confirmation.evaluate(node=>node.ownerDocument.scrollingElement.scrollTop>0),'Changing preview must retain the active app and scroll');
+    }
+  }
   const expand=host.locator('[data-expand-app]:visible');
   if(await expand.count()){
     await expand.click();assert.equal(await expand.getAttribute('aria-expanded'),'true');
@@ -103,7 +125,7 @@ async function run(){
       try{await route.fulfill({path:path.join(root,'dist',url.pathname)});}catch{await route.fulfill({status:404});}
     });
     for(const [width,target,stage] of [[1440,'ios',1],[390,'web',1],[390,'android',2],
-      [1440,'ios',3],[1440,'web',4],[390,'ios',4],[320,'android',5],[1440,'web',5]]){
+      [1440,'ios',3],[1440,'web',4],[390,'ios',4],[320,'android',4],[320,'android',5],[1440,'web',5]]){
       const title=target+' '+stage,label=width+'px '+title;
       try{
         await page.setViewportSize({width,height:900});await page.goto(origin+'/#library');
@@ -115,12 +137,12 @@ async function run(){
         else{
           const play=board.locator('[data-board-mode="app"]');await play.waitFor();
           if(stage===3){await selectCandidate(page,board);await play.click();}else assert.equal(await play.getAttribute('aria-pressed'),'true');
-          await clickRuntime(board,target,stage<4?'초안':'완성');
+          await clickRuntime(board,target,stage<4?'초안':'완성',stage===4&&target!=='web');
           await board.locator('[data-board-mode="wire"]').click();await clickWire(board,target);
           if(stage===4){
             const id='p-player-'+target+stage;await page.goto(origin+'/#board/'+id);
             const standalone=page.locator('.board-workspace');await standalone.locator('[data-board-mode="app"]').click();
-            await clickRuntime(standalone,target,'완성');
+            await clickRuntime(standalone,target,'완성',target!=='web');
           }
         }
         if(stage===5)await clickRuntime(page.locator('[data-finished-project]'),target,'완성');

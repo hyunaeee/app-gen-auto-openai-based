@@ -108,9 +108,32 @@ function fixtures() {
     await summary.getByRole('button',{name:'「가계부」 열기'}).click();
     await page.getByRole('button',{name:'다시 시도'}).first().click();
     await waiting('p-two');
+
+    // A failed edit of the finished app keeps the last release. Its own run must stop at
+    // release preparation while the other app continues building in this tab.
+    await page.evaluate(()=>delete fixture.gates['p-one']);
+    await visit('p-one');
+    await page.getByLabel('변경할 내용').fill('독서 기록에 완독 표시 추가');
+    await page.getByRole('button',{name:'새 버전 만들기'}).click();
+    await waiting('p-one');
+    assert.deepEqual(await page.evaluate(()=>[...fixture.waiting].sort()),['p-one','p-two']);
+    await page.evaluate(()=>{location.hash='home';});
+    await summary.filter({hasText:'제작 중 2개'}).waitFor();
+    await page.evaluate(()=>fixture.fail('p-one'));
+    await toast(/「독서실」 제작이 출시 준비 단계에서 멈췄습니다/);
+    await page.waitForFunction(()=>fixture.stopped.some(event=>event.id==='p-one'&&event.stage==='출시 준비'));
+    await summary.filter({hasText:'제작 중 1개'}).filter({hasText:'확인 필요 1개'}).waitFor();
+    assert.deepEqual(await page.evaluate(()=>[...fixture.waiting]),['p-two']);
+    assert.deepEqual(await page.evaluate(()=>[...fixture.finished].sort()),['p-one','p-three']);
+    const failedEdit=await page.evaluate(()=>record('p-one'));
+    assert.equal(failedEdit.stage,5);
+    assert.equal(failedEdit.stageRequests.at(-1).newVersion,true);
+    assert.equal(failedEdit.stageRequests.at(-1).state,'failed');
+    assert.equal(failedEdit.stageRequests.at(-1).stage,4);
     await page.evaluate(()=>fixture.pass('p-two'));
     await page.waitForFunction(()=>fixture.finished.includes('p-two'));
     assert.equal(await stage('p-two'),5);
-    console.log('Passed two projects building together, a third waiting for a place, a stop announcement with a way back, and all three finishing.');
+    assert.deepEqual(await page.evaluate(()=>[...fixture.finished].sort()),['p-one','p-three','p-two']);
+    console.log('Passed concurrent builds, queued work, a stopped stage, and a failed release edit reported independently of another running build.');
   }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(e=>{console.error(e);process.exitCode=1;});

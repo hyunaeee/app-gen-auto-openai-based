@@ -289,6 +289,17 @@ select { min-height: 2.45rem; padding: .42rem 1.8rem .42rem .65rem; font-size: .
 .spin { width: 1.15rem; height: 1.15rem; border: 2px solid #6b5881; border-top-color: #d3bafa; border-radius: 50%; flex: 0 0 auto; animation: orbit 1s linear infinite; }
 @keyframes orbit { to { transform: rotate(360deg); } }
 .check-list { margin: 1rem 0; }
+.mobile-review-devices { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap:.75rem; margin:.7rem 0 1.25rem }
+.mobile-review-devices > div { border:1px solid var(--stroke); border-radius:.55rem; padding:.85rem; overflow-wrap:anywhere }
+.mobile-review-devices b { font-size:.9rem; margin-inline-end:.5rem }
+.mobile-review-devices p { margin-top:.55rem }
+.mobile-review-devices small { color:var(--secondary) }
+.android-device-review { margin:1rem 0; padding:1rem; border:1px solid var(--stroke); border-radius:.55rem }
+.android-device-review p { margin:.45rem 0 .7rem; color:var(--secondary); overflow-wrap:anywhere }
+.android-device-review [role=status] { margin-bottom:0 }
+.android-device-review [role=status]:empty { display:none }
+.android-device-review [data-state=passed] { color:var(--mint) }
+.android-device-review [data-state=failed] { color:#edc799 }
 .check-list > div { display: flex; align-items: flex-start; gap: .55rem; padding: .75rem 0; border-bottom: 1px solid var(--stroke); }
 .check-list > div > div { min-width: 0; }
 .check-list b { font-size: .95rem; }

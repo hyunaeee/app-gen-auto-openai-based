@@ -14,6 +14,8 @@ function fixtures() {
   const seed = createProject('독서실 기록 앱',fixtureMode==='auto'?'auto':'guided','web');
   Object.assign(seed,{id,name:spec.name,planned:true,designIndex:0,stage:['auto','select'].includes(fixtureMode)?3:5,generatedSpec:spec,generatedQuestions:[],
     answers:{},log:[],wireLayout:0,generatedHtml:html('기존 최종본'),prototypeHtml:html('기존 초안')});
+  if(fixtureMode==='version')Object.assign(seed,{answers:{audience:'단골 독자'},figmaUrl:'https://www.figma.com/design/Abc123/example',
+    research:{verified:true,summary:'이전 버전 검수'},generatedQuestions:[{id:'audience',question:'누가 쓰나요?',options:['단골 독자']}]});
   if(fixtureMode==='select'){
     delete seed.designIndex;
     Object.assign(seed,{name:'동네책방',designKit:'radix',colorMode:'neutral',
@@ -122,6 +124,7 @@ function fixtures() {
       }
       const last=data.stageRequests?.at(-1), state=await record();
       fixture.calls.push({name,stage:last?.stage,text:last?.text,designId:data.design?.id,handoffStage:data.handoffStage,durable:state.stageRequests?.find(r=>r.text===last?.text)?.state,
+        ...(fixtureMode==='version'?{id:data.projectId,revision:data.appRevision,source:data.html,plan:data.spec.description,storedHtml:state.generatedHtml}:{}),
         capture:data.screenCaptureId,captureOnly:data.captureOnly,previous:data.previousFindings?.length,lookChecks:data.checks?.filter(row=>row.label==='화면 캡처 검토').length||undefined});
       if(specialists){
         if(name==='specialist')return {worker:'specialist',roleId:data.roleId,purpose:data.purpose,deliverable:'입력과 결과 화면을 검토했습니다.',recommendations:['저장된 기록을 목록에 표시하세요.'],usage:{id:'fixture-'+data.roleId,model:'gpt-6.2-sol'}};
@@ -164,7 +167,7 @@ function fixtures() {
         }
       }
       if(fixture.hold){fixture.waiting=true;await new Promise(resolve=>{fixture.resume=resolve;});fixture.waiting=false;fixture.hold=false;}
-      if(fixture.fail)throw Error('검증용 모델 실패');
+      if(fixture.fail||fixture.failAt===name)throw Error('검증용 모델 실패');
       if(fixtureMode==='interrupted-repair'){
         if(name==='review' && data.html.includes('기존 최종본'))return {blockers:['저장 확인 필요']};
         if(name==='build' && !sessionStorage.getItem('repair-interrupted')){
@@ -180,6 +183,10 @@ function fixtures() {
   if(visualFixture)Object.assign(OfficeConnection.workspace,{visualAssetsVersion:1,uiMockProviderVersion:1,higgsfieldImageAvailable:true});
   if(!supervised)window.OfficeEngine={...OfficeEngine,verifyArtifact:async()=>({checks:[]}),checks:()=>[{ok:true,label:'검사',detail:'완료'}]};
   window.OfficeNotifications={async completed(event){const p=await record();fixture.notices.push({event,stage:p.stage,revision:p.revision});}};
+  if(fixtureMode==='version')window.OfficeProjectDeploy={...window.OfficeProjectDeploy,async onRelease(p){
+    const saved=await record();
+    fixture.release={id:p.id,html:p.generatedHtml,savedHtml:saved.generatedHtml,applied:saved.stageRequests.at(-1).state};
+  }};
 }
 (async()=>{
   const view=(await fs.readFile(path.join(root,'views','studio.html'),'utf8'))
@@ -213,7 +220,7 @@ function fixtures() {
     };
     async function fill(page,text){
       await page.getByLabel('변경할 내용').fill(text);
-      await page.getByRole('button',{name:'수정 요청 반영'}).click();
+      await page.locator('.stage-edits button[type=submit]').click();
     }
     const state=page=>page.evaluate(()=>record());
     async function until(check) {
@@ -223,6 +230,31 @@ function fixtures() {
     }
     async function waitRow(page,txt,value){
       await until(async()=>(await state(page)).stageRequests?.some(r=>r.text===txt&&r.state===value));
+    }
+    {
+      const {context,page}=await setup('version'),old=await state(page),request='기존 책에 완독 표시를 추가해 주세요.';
+      await page.getByRole('button',{name:'새 버전 만들기'}).waitFor();
+      await page.evaluate(()=>fixture.failAt='review');
+      await fill(page,request);await waitRow(page,request,'failed');
+      const failed=await state(page);
+      assert.equal(failed.stage,5);assert.equal(failed.generatedHtml,old.generatedHtml);
+      assert.deepEqual(failed.generatedSpec,old.generatedSpec);assert.deepEqual(failed.research,old.research);
+      assert.equal(failed.stageRequests.at(-1).newVersion,true);assert.equal(await page.evaluate(()=>fixture.release),undefined);
+      await page.reload();await page.getByRole('button',{name:'다시 반영'}).click();
+      await waitRow(page,request,'applied');await until(()=>page.evaluate(()=>Boolean(fixture.release)));
+      const updated=await state(page),{calls,release}=await page.evaluate(()=>fixture);
+      assert.deepEqual(calls.map(call=>call.name),['plan','build','review']);
+      assert.ok(calls.every(call=>call.durable==='pending'&&call.id===old.id&&call.revision&&call.storedHtml===old.generatedHtml));
+      assert.equal(calls[0].source,old.generatedHtml);assert.equal(calls[0].plan,old.generatedSpec.description);
+      assert.equal(calls[1].source,old.generatedHtml);assert.equal(calls[1].plan,updated.generatedSpec.description);
+      assert.equal(calls[2].source,updated.generatedHtml);
+      assert.deepEqual(release,{id:old.id,html:updated.generatedHtml,savedHtml:updated.generatedHtml,applied:'applied'});
+      assert.equal(updated.stage,5);assert.equal(updated.id,old.id);assert.equal(updated.figmaUrl,old.figmaUrl);
+      assert.deepEqual(updated.answers,old.answers);assert.deepEqual(updated.generatedQuestions,old.generatedQuestions);
+      assert.equal(updated.previousArtifact.generatedHtml,old.generatedHtml);assert.deepEqual(updated.previousArtifact.generatedSpec,old.generatedSpec);
+      assert.equal(updated.prototypeHtml,old.prototypeHtml);assert.equal(updated.research.verified,true);
+      await context.close();
+      if(process.argv.includes('--version-only')){console.log('Completed app version, failed review, retry, and deployment handoff passed.');return;}
     }
     for(const mode of ['visual-guided','visual-auto']){
       const {context,page}=await setup(mode),panel=page.locator('[data-visual-panel]');
@@ -621,9 +653,9 @@ function fixtures() {
     assert.equal(await p.locator('.stage-edits li img').count(),0);
     await p.reload();await p.getByRole('button',{name:'다시 반영'}).click();await waitRow(p,hostile,'applied');
     const delivered=await state(p);
-    assert.equal(delivered.stage,4);assert.ok(delivered.research.verified);assert.match(delivered.previousArtifact.generatedHtml,/기존 최종본/);
+    assert.equal(delivered.stage,5);assert.ok(delivered.research.verified);assert.match(delivered.previousArtifact.generatedHtml,/기존 최종본/);
     const calls=await p.evaluate(()=>fixture.calls);
-    assert.deepEqual(calls.map(c=>c.name),['build','review']);assert.equal(calls[0].durable,'pending');
+    assert.deepEqual(calls.map(c=>c.name),['plan','build','review']);assert.equal(calls[0].durable,'pending');
     const download=p.waitForEvent('download');await p.getByRole('button',{name:'수정 전 버전 다운로드'}).click();
     assert.equal((await download).suggestedFilename(),'mo-previous-revision.zip');
     for(const stage of [3,2,1,0]){

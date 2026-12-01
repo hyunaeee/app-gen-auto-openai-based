@@ -67,6 +67,7 @@
       screens: screens.length ? screens : kind.screens.slice(),
       ...(Array.isArray(generated.visualAssets)?{visualAssets:generated.visualAssets}:{}),
       ...(generated.sampleData?{sampleData:generated.sampleData}:{}),
+      ...(generated.mobileJourney?{mobileJourney:generated.mobileJourney}:{}),
       ...(detailed?{featureDetails:generated.featureDetails,dataSources:Array.isArray(generated.dataSources)?generated.dataSources:[]}:{}),
       ...(userFlow.length >= 2 && userFlow.every(step => screens.includes(step.screen) && step.action) ? {userFlow} : {}),
       description: text(generated.description, 1200) || text(project.brief, 1200) };
@@ -387,9 +388,8 @@
     for (let i = 0; i < value.length; i++) hash = Math.imul(hash ^ value.charCodeAt(i), 16777619);
     return value.length + '-' + (hash >>> 0).toString(16);
   }
-  function acceptancePlan(project) {
-    const cases = globalThis.OfficeMaps?.acceptance(project.generatedHtml,project.acceptanceTests)??project.acceptanceTests;
-    if (typeof project.generatedHtml !== 'string' || cases == null) return { cases: [] };
+  function normalizeCases(cases) {
+    if (cases == null) return { cases: [] };
     if (!Array.isArray(cases) || cases.length > 9) return { cases: [], error: '기능 시나리오는 최대 아홉 개의 배열이어야 합니다.' };
     const normalized = [];
     // Scenarios that name the feature they prove come from a build made for the strict self-check.
@@ -412,6 +412,27 @@
       normalized.push(strict ? { feature:text(candidate.feature,140),label,steps } : { label,steps });
     }
     return strict ? { cases: normalized, strict: true } : { cases: normalized };
+  }
+  function needsMobileReview(project) {
+    return project.mobileReviewVersion === 1 && ['ios','android'].includes(project.target);
+  }
+  function acceptancePlan(project) {
+    const cases = globalThis.OfficeMaps?.acceptance(project.generatedHtml,project.acceptanceTests) ?? project.acceptanceTests;
+    const plan = normalizeCases(typeof project.generatedHtml === 'string' ? cases : []);
+    if (!needsMobileReview(project) || plan.error) return plan;
+    const journey = normalizeCases([project.generatedSpec?.mobileJourney]);
+    const planned = journey.cases[0];
+    if (!planned || !['assertText','assertValue'].includes(planned.steps.at(-1).action)) {
+      return {...plan,error:'기획한 휴대폰 동선에는 조작 순서와 마지막 화면에서 확인할 문구나 값이 필요합니다.'};
+    }
+    // These inputs are part of the cached receipt, including the two viewports used by the preview.
+    const devices = [project.target,project.target === 'ios' ? 'android' : 'ios'].map(target => {
+      const model = globalThis.OfficeBoard?.deviceModel?.(target);
+      return model && {target,device:model.label,width:model.screenWidth,height:model.screenHeight};
+    });
+    if (devices.some(device => !device)) return {...plan,error:'휴대폰 미리보기를 불러온 뒤 다시 검수해 주세요.'};
+    const features = (project.generatedSpec?.featureDetails || []).map(detail => detail.name).filter(name => typeof name === 'string' && name);
+    return {...plan,mobileReviewVersion:1,journey:planned,devices,features};
   }
   function reviewSignature(source,plan,composition,samples) {
     const original='viewport-v2/' + sourceSignature(source) + '/' + sourceSignature(JSON.stringify(plan))+
@@ -497,9 +518,14 @@
     if (includeRuntime) {
       if (review?.fingerprint === reviewSignature(source,plan,project.composition,samples) && Array.isArray(review.checks)){
         entries.push(...review.checks);
+        if (plan.devices && !(Array.isArray(review.deviceRuns) && plan.devices.every(device => review.checks.some(row =>
+            row.label === '에뮬레이터 · '+device.device && row.severity === 'block') &&
+            review.deviceRuns.some(run => run?.target === device.target)))) {
+          entries.push(check('모바일 동선 실행',false,'두 휴대폰 화면에서 현재 앱으로 기획 동선을 다시 확인하세요.','block'));
+        }
         if(Array.isArray(samples?.collections)&&samples.collections.some(g=>!review.checks.some(c=>c.sampleId===g.id)))
           entries.push(check('예시 목록 실행 검사',false,'현재 기획의 예시 목록을 브라우저에서 확인해 주세요.','block'));
-      } else entries.push(check('브라우저 실행 검사',false,'현재 소스와 시나리오 조합의 브라우저 실행 결과가 아직 없습니다.',plan.cases.length||project.composition||samples?.collections?.length?'block':'note'));
+      } else entries.push(check('브라우저 실행 검사',false,'현재 소스와 시나리오 조합의 브라우저 실행 결과가 아직 없습니다.',needsMobileReview(project)||plan.cases.length||project.composition||samples?.collections?.length?'block':'note'));
     }
     if (/로그인|인증|결제|결재|동기화|공유|공동|실시간|이메일|알림|signup|auth|payment|backend|sync|share/i.test(text(project.brief,16000))) {
       entries.push(check('외부 서비스 실제 연결', false, '요청에서 계정 또는 외부 서비스가 필요한 기능을 발견했습니다. 서비스 소유자가 자격 설정과 실제 거래·동기화 결과를 확인해야 합니다.'));
@@ -509,7 +535,7 @@
   }
 
   // Runs only inside the temporary sandbox, with a fresh, opaque origin.
-  function browserProbe(ticket, local, cases, layout, layoutOnly, inspectMap, componentLabels, referenceGrid, checkAssets, strictFeatures) {
+  function browserProbe(ticket, local, cases, layout, layoutOnly, inspectMap, componentLabels, referenceGrid, checkAssets, strictFeatures, journeyOnly) {
     if(inspectMap)document.documentElement.setAttribute('data-mo-map-probe','');
     const faults = [];
     // A press can answer without touching the page: a dialog, a timer that updates later, a drawing frame, a copy or a share.
@@ -633,6 +659,15 @@
     }
     function interact(el, step) {
       if (el.matches(':disabled,[aria-disabled="true"]')) throw new Error('대상이 비활성 상태입니다.');
+      if (journeyOnly) {
+        el.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+        const rect = el.getBoundingClientRect();
+        const left = Math.max(0,rect.left), right = Math.min(innerWidth,rect.right);
+        const top = Math.max(0,rect.top), bottom = Math.min(innerHeight,rect.bottom);
+        const reachable = right > left && bottom > top && [.5,.2,.8].some(x =>
+          [.5,.2,.8].some(y => el.contains(document.elementFromPoint(left+(right-left)*x,top+(bottom-top)*y))));
+        if (!reachable) throw new Error('다른 요소가 가리거나 화면 밖에 있어 누를 수 없습니다.');
+      }
       if (step.action === 'click') {
         const link = el.closest('a[href]');
         if ((link && !link.getAttribute('href').trim().startsWith('#')) || el.closest('[download]') || el.matches('input[type=file]') || typeof el.click !== 'function') throw new Error('격리된 앱 내부에서 클릭할 수 있는 요소가 필요합니다.');
@@ -650,14 +685,14 @@
     const outcomes = [];
     async function runCase(test,result) {
       const evidence = [];
-      // The checks after the last action are what the scenario proves. If all of them already hold before anything is done,
-      // the scenario would pass on an app that does nothing.
       const lastAction = test.steps.findLastIndex(step => !step.action.startsWith('assert'));
       const proof = test.steps.slice(lastAction+1);
-      const provenAlready = Boolean(strictFeatures) && proof.length > 0 && proof.every(step => {
+      const proofVisible = () => proof.length > 0 && proof.every(step => {
         const target = document.querySelector(step.selector);
         return observe(target && document.body.contains(target) ? target : null,step).ok;
       });
+      // The planned journey starts in a clean document and must reach a new outcome.
+      let provenAlready = journeyOnly && proofVisible();
       const record = ok => outcomes.push({feature:test.feature||'',label:test.label,ok});
       for (const [index,step] of test.steps.entries()) {
         let observed;
@@ -670,7 +705,12 @@
             observed = observe(element,step);
             if (observed.ok) {
               if (isAssertion) evidence.push((index+1) + '단계 ' + compact(step.selector) + ' → ' + observed.value);
-              else interact(element,step);
+              else {
+                // Feature scenarios share state. A saved value can be visible at entry, then hidden until the final navigation.
+                if (strictFeatures && index === lastAction) provenAlready ||= proofVisible();
+                interact(element,step);
+                if (journeyOnly) evidence.push((index+1)+'단계 '+compact(step.selector)+' '+(step.action==='click'?'누름':'입력'));
+              }
               break;
             }
             if (Date.now() >= deadline) break;
@@ -742,6 +782,12 @@
           return;
         }
         result('브라우저 렌더링',visible,visible ? '격리된 브라우저 창에서 내용과 레이아웃을 확인했습니다.' : '브라우저에 표시 가능한 본문을 확인하지 못했습니다.','block');
+        if (journeyOnly) {
+          await runCase(cases[0],result);
+          result('동선 실행 오류',!faults.length,faults.join(' · ').slice(0,340) || '동선을 실행하는 동안 자바스크립트 오류가 없었습니다.','block');
+          parent.postMessage({officeProbe:ticket,checks:output,viewport:{width:innerWidth,height:innerHeight}},'*');
+          return;
+        }
         observeComponents();
         const viewport = document.documentElement.clientWidth || innerWidth;
         if(referenceGrid){
@@ -862,7 +908,7 @@
         if (strictFeatures && !local) await pressEverything(result);
       } catch(e) { faults.push(String(e.message || e).slice(0,160)); }
       result('초기 실행 오류',faults.length === 0, faults.length ? faults.join(' · ').slice(0,340) : '초기 실행에서 JavaScript 예외와 처리되지 않은 비동기 오류가 관찰되지 않았습니다.', 'block');
-      parent.postMessage({officeProbe:ticket,checks:output},'*');
+      parent.postMessage({officeProbe:ticket,checks:output,viewport:{width:innerWidth,height:innerHeight}},'*');
     },140),{once:true});
   }
   async function verifyArtifact(project) {
@@ -871,27 +917,29 @@
     if (!source || checks(project,false).some(row => !row.ok && row.severity === 'block')) {
       return { fingerprint, checks: [check('브라우저 실행 검사', false, '먼저 소스의 차단 항목을 해결하세요.')] };
     }
-    if (typeof document === 'undefined' || !document.body) return { fingerprint, checks: [check('브라우저 실행 검사', false, '브라우저 실행 환경이 필요합니다.')] };
+    if (typeof document === 'undefined' || !document.body) return { fingerprint, checks: [check('브라우저 실행 검사', false, '브라우저 실행 환경이 필요합니다.',needsMobileReview(project)?'block':'note')] };
     const font=await globalThis.OfficeProjectFonts?.load(project.fontId);
     const displayed=font?renderArtifact(project,font):source;
-    function inspectViewport(width,layoutOnly,sampleGroup){return new Promise(resolve => {
+    function inspectViewport(width,layoutOnly,{height=800,sampleGroup,journeyOnly=false}={}){return new Promise(resolve => {
       const host = document.createElement('div'), frame = document.createElement('iframe'), ticket = crypto.randomUUID();
       host.setAttribute('aria-hidden','true');
-      host.style.cssText = 'position:fixed;left:0;top:0;width:'+width+'px;height:800px;overflow:hidden;clip-path:inset(100%);pointer-events:none';
+      host.style.cssText = 'position:fixed;left:0;top:0;width:'+width+'px;height:'+height+'px;overflow:hidden;clip-path:inset(100%);pointer-events:none';
       frame.setAttribute('sandbox','allow-scripts allow-forms'); frame.setAttribute('aria-hidden','true'); frame.tabIndex = -1;
-      frame.width = String(width); frame.height = '800'; frame.style.cssText = 'display:block;border:0';
+      frame.width = String(width); frame.height = String(height); frame.style.cssText = 'display:block;border:0';
       const container = host.attachShadow({mode:'closed'});
-      const finish = rows => { clearTimeout(timer); window.removeEventListener('message', receive); host.remove(); resolve(rows); };
+      const finish = (rows,viewport=null) => { clearTimeout(timer); window.removeEventListener('message', receive); host.remove(); resolve({rows,viewport}); };
       const receive = evt => {
-        if (evt.source === frame.contentWindow && evt.data?.officeProbe === ticket && Array.isArray(evt.data.checks)) finish(evt.data.checks);
+        if (evt.source === frame.contentWindow && evt.data?.officeProbe === ticket && Array.isArray(evt.data.checks)) finish(evt.data.checks,evt.data.viewport);
       };
-      const timeout=sampleGroup?7000+sampleGroup.records.length*5000:6500+plan.cases.reduce((n,t)=>n+t.steps.length*550,0)+(plan.strict?2500:0);
+      const scenarios = journeyOnly ? [plan.journey] : plan.cases;
+      const timeout=sampleGroup?7000+sampleGroup.records.length*5000:6500+scenarios.reduce((n,t)=>n+t.steps.length*550,0)+(plan.strict?2500:0);
       const timer = setTimeout(() => finish([{...check('브라우저 검수 환경',false,'검사 프레임에서 제한 시간 안에 결과를 받지 못했습니다. 스튜디오 탭을 표시한 뒤 현재 소스로 다시 검수해 주세요.', 'block'),environment:true}]),timeout);
       window.addEventListener('message',receive);
       // With no planned artwork there is no image to connect, so a large decorative element is reported without blocking the handoff.
       const checkAssets=project.visualAssetsVersion===1&&project.stage>=3&&!(project.stage===3&&project.generatedHtml===project.prototypeHtml)&&(project.generatedSpec?.visualAssets?.length?'block':'note');
-      const args=sampleGroup?[ticket,sampleGroup]:[ticket,typeof project.generatedHtml!=='string',layoutOnly&&!mapInstalled?[]:plan.cases,project.composition?.layout||null,layoutOnly,mapInstalled,componentLabels,referenceGrid,checkAssets,
-        plan.strict&&!layoutOnly?(project.generatedSpec?.featureDetails||[]).map(detail=>detail.name).filter(name=>typeof name==='string'&&name):null];
+      const features = plan.features || (project.generatedSpec?.featureDetails||[]).map(detail=>detail.name).filter(name=>typeof name==='string'&&name);
+      const args=sampleGroup?[ticket,sampleGroup]:[ticket,typeof project.generatedHtml!=='string',layoutOnly&&!mapInstalled?[]:scenarios,project.composition?.layout||null,layoutOnly,mapInstalled,componentLabels,referenceGrid,checkAssets,
+        (plan.strict||plan.devices)&&!layoutOnly?features:null,journeyOnly];
       const inspect=sampleGroup?globalThis.OfficeSampleData.browserProbe:browserProbe;
       // Both probes measure the settled layout: an element still fading or sliding in reads as hidden or undersized.
       const settled='<style>*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important;transition-delay:0s!important}</style>';
@@ -904,13 +952,55 @@
     const componentKit=globalThis.OfficeScreenComponents;
     const componentLabels=componentKit?.installed(source)?Object.fromEntries(componentKit.catalog().map(({kind,label})=>[kind,label])):null;
     const referenceGrid=source.includes('<meta name="mo-ui-reference" content="1">')?globalThis.OfficeDesignLibrary?.layoutGrid:null;
-    const checksByWidth=await Promise.all(project.composition||mapInstalled||referenceGrid?[inspectViewport(375,false),inspectViewport(1024,true)]:[inspectViewport(375,false)]);
-    const all=checksByWidth.flat();
-    for(const group of samples?.collections||[])all.push(...await inspectViewport(375,false,group));
-    if(!mapInstalled)return {fingerprint,checks:all};
-    const mapRows=all.filter(row=>row.label==='지도 핀 선택과 이동');
-    const passes=mapRows.length===2&&mapRows.every(row=>row.ok);
-    return {fingerprint,checks:[...all.filter(row=>row.label!=='지도 핀 선택과 이동'),check('지도 핀 선택과 이동',passes,mapRows.map(row=>row.detail).join(' · ')||'핀 조작 결과를 확인하지 못했습니다.','block')]};
+    const desktop = project.composition || mapInstalled || referenceGrid ? inspectViewport(1024,true) : null;
+    const deviceRuns = [];
+    let all;
+    if (plan.devices) {
+      const reports = await Promise.all(plan.devices.map(async device => {
+        // Build scenarios can change the screen. Replay the planning contract in its own clean copy.
+        const [features,journey] = await Promise.all([
+          inspectViewport(device.width,false,{height:device.height}),
+          inspectViewport(device.width,false,{height:device.height,journeyOnly:true})
+        ]);
+        const dimensionsMatch = [features,journey].every(run =>
+          run.viewport?.width === device.width && run.viewport?.height === device.height);
+        const scenario = (test,row,kind) => {
+          const observed = row?.label === '기능 · '+test.label ? row : null;
+          return {kind,label:test.label,ok:observed?.ok === true,detail:observed?.detail || '실행 결과를 받지 못했습니다.'};
+        };
+        const results = features.rows.filter(item => item.label.startsWith('기능 · '));
+        const planned = journey.rows.find(item => item.label.startsWith('기능 · '));
+        const scenarios = [scenario(plan.journey,planned,'journey'),...plan.cases.map((test,i) => scenario(test,results[i],'feature'))];
+        const failures = [...journey.rows,...features.rows].filter(row => !row.ok && row.severity === 'block');
+        const ok = dimensionsMatch && !failures.length && scenarios.every(item => item.ok);
+        const run = {target:device.target,device:device.device,width:journey.viewport?.width ?? null,height:journey.viewport?.height ?? null,ok,scenarios};
+        const detail = [];
+        if (dimensionsMatch) detail.push(device.width+' × '+device.height+' CSS px');
+        else detail.push(device.width+' × '+device.height+' CSS px로 동선을 실행했는지 확인하지 못했습니다.');
+        detail.push('기획 동선 「'+plan.journey.label+'」 '+(scenarios[0].ok?'통과':'실패'));
+        if (plan.cases.length) detail.push('기능 시나리오 '+scenarios.slice(1).filter(row=>row.ok).length+'/'+plan.cases.length+'개 통과');
+        for (const row of failures.slice(0,3)) detail.push(row.label+' · '+row.detail);
+        const row = check('에뮬레이터 · '+device.device,ok,detail.join(' · '),'block');
+        if (failures.some(item => item.environment)) row.environment = true;
+        return {run,row,features};
+      }));
+      deviceRuns.push(...reports.map(item=>item.run));
+      all = [...reports[0].features.rows,...reports.map(item=>item.row)];
+    } else {
+      all = (await inspectViewport(375,false)).rows;
+    }
+    if (desktop) all.push(...(await desktop).rows);
+    for (const sampleGroup of samples?.collections || []) {
+      const device = plan.devices?.[0];
+      const sample = await inspectViewport(device?.width || 375,false,{height:device?.height,sampleGroup});
+      all.push(...sample.rows);
+    }
+    if (mapInstalled) {
+      const mapRows=all.filter(row=>row.label==='지도 핀 선택과 이동');
+      const passes=mapRows.length===2&&mapRows.every(row=>row.ok);
+      all = [...all.filter(row=>row.label!=='지도 핀 선택과 이동'),check('지도 핀 선택과 이동',passes,mapRows.map(row=>row.detail).join(' · ')||'핀 조작 결과를 확인하지 못했습니다.','block')];
+    }
+    return {fingerprint,checks:all,...(plan.devices?{deviceRuns}:{})};
   }
 
   const officialSources = {
@@ -1008,21 +1098,31 @@
     lines.push('', '## 인계 자료', '', '기획·디자인.json에서 요구와 선택한 디자인을, 검수.json에서 현재 소스에 수행한 검사와 외부 확인 항목을 볼 수 있습니다. 소스에 설정된 보안 정책은 외부 네트워크 사용을 제한합니다.', '', '## 참고한 문서', '', ...sources.map(s => '- ' + s.title + ' — ' + s.url));
     return lines.join('\n') + '\n';
   }
-  function packageFiles(project) {
+  function androidPackageId(project) {
+    return 'com.littleoffice.app'+sourceSignature(String(project.id)).split('-')[1];
+  }
+  function packageFiles(project,{inlineNotices=false}={}) {
     const report = checks(project), blocking = report.filter(row => row.severity === 'block' && !row.ok);
     if (blocking.length) throw new Error('출고 전 확인이 필요합니다. ' + blocking.map(row => row.label).join(', '));
     const font=globalThis.OfficeProjectFonts?.get(project.fontId),fontAsset=font&&globalThis.OfficeProjectFonts.asset(font.id);
     if(font && !fontAsset)throw new Error('프로젝트 글꼴 파일을 불러온 뒤 패키지를 만들 수 있습니다.');
-    const html = renderArtifact(project,fontAsset), model = spec(project), sources = researchLinks(project);
+    let html = renderArtifact(project,fontAsset);
+    const model = spec(project), sources = researchLinks(project);
+    const notices = {...globalThis.OfficeDesignLibrary?.licenses(html),...globalThis.OfficeGalleryReferences?.licenses(html)};
+    if(font)notices['licenses/'+font.id+'-OFL.txt']=fontAsset.license;
+    // Web hosting and Play ship a single HTML file; keep the bundled assets' notices with it.
+    if(inlineNotices && Object.keys(notices).length){
+      const text=JSON.stringify(notices).replace(/</g,'\\u003c');
+      html=html.replace(/<\/head\s*>/i,()=>'<script type="application/json" id="naoner-license-notices">'+text+'</script></head>');
+    }
     const plan = { name: model.name, brief: project.brief, target: project.target, mode: project.mode, sourceKind: typeof project.generatedHtml === 'string' ? 'model-generated' : 'local-template', spec: model, answers: project.answers || {}, wireLayout: project.wireLayout, design: chosenDesign(project) };
     const appliedRequests=(project.stageRequests||[]).filter(row=>!row.state||row.state==='applied')
       .sort((a,b)=>(a.at||a.created||0)-(b.at||b.created||0));
     if (appliedRequests.length) plan.stageRequests=appliedRequests.map(({stage,text})=>({stage,text}));
     const review = project.research || project.releaseReview || {};
     const reportData = { inspectedAt: new Date().toISOString(), sourceVersion: sourceSignature(html), acceptanceTests: acceptancePlan(project).cases, checks: report, sources, research: text(review.summary,4000), reviewedAt: text(review.reviewedAt,80), outstanding: list(review.outstanding,30) };
+    if(needsMobileReview(project))reportData.deviceRuns=project.browserReview.deviceRuns;
     const json = obj => JSON.stringify(obj,null,2) + '\n';
-    const notices = {...globalThis.OfficeDesignLibrary?.licenses(html),...globalThis.OfficeGalleryReferences?.licenses(html)};
-    if(font)notices['licenses/'+font.id+'-OFL.txt']=fontAsset.license;
     if(project.agentReviews)reportData.agentReviews=project.agentReviews;
     const files = {'배포-안내.md':handoff(project,model,sources),'기획·디자인.json':json(plan),'검수.json':json(reportData),...notices};
     if(model.featureDetails?.length&&globalThis.OfficeFeaturePlan)files['feature-data-flow.mmd']=globalThis.OfficeFeaturePlan.diagram(model);
@@ -1031,7 +1131,7 @@
       files['vercel.json'] = json({framework:null,outputDirectory:'public',headers:[{source:'/(.*)',headers:[{key:'Content-Security-Policy',value:(globalThis.OfficeMaps?.policy(sourcePolicy,html)||sourcePolicy) + "; frame-ancestors 'none'"},{key:'X-Content-Type-Options',value:'nosniff'},{key:'Referrer-Policy',value:'no-referrer'}]}]});
     } else {
       const platform = project.target === 'ios' ? 'ios' : 'android';
-      const appSlug = 'app' + sourceSignature(String(project.id)).split('-')[1];
+      const appSlug = androidPackageId(project).split('.').at(-1);
       files['www/index.html'] = html;
       files['capacitor.config.json'] = json({appId:'com.littleoffice.' + appSlug,appName:model.name,webDir:'www'});
       files['package.json'] = json({name:appSlug,version:'1.0.0',private:true,dependencies:{'@capacitor/core':'^8.0.0',['@capacitor/'+platform]:'^8.0.0'},devDependencies:{'@capacitor/cli':'^8.0.0'}});
@@ -1080,5 +1180,5 @@
   // would load the studio inside the frame. The link is turned into a move within the framed page instead.
   const frameLinks='<script data-mo-frame-links>addEventListener("click",e=>{const a=e.target instanceof Element&&e.target.closest(\'a[href^="#"]\');if(!a||e.defaultPrevented)return;e.preventDefault();const id=a.getAttribute("href");if(id.length>1)location.hash=id;else scrollTo(0,0);});<\/script>';
   function inFrame(html){return typeof html==='string'&&!html.includes('data-mo-frame-links')&&/<\/body>/i.test(html)?html.replace(/<\/body>(?![\s\S]*<\/body>)/i,frameLinks+'</body>'):html;}
-  window.OfficeEngine = Object.freeze({createProject,inFrame,questions,spec,designs,designCandidates,chosenDesign,palettes,neutralColors,topicPalette,resolvePalette,contrastInk:accentInk,applyProjectKit,checks,renderArtifact,verifyArtifact,exportProject,packageFiles,archive,storeGuide});
+  window.OfficeEngine = Object.freeze({createProject,inFrame,questions,spec,designs,designCandidates,chosenDesign,palettes,neutralColors,topicPalette,resolvePalette,contrastInk:accentInk,applyProjectKit,checks,renderArtifact,verifyArtifact,exportProject,packageFiles,androidPackageId,archive,storeGuide});
 })();

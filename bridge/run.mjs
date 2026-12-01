@@ -13,6 +13,9 @@ import { designImage, imageGenerationAvailable } from './design-image.mjs';
 import {higgsfieldImageAvailable,loginPersonalHiggsfield,confirmPersonalHiggsfield} from './higgsfield-image.mjs';
 import {look, maxLookBody} from './look.mjs';
 import {findBrowser} from './capture.mjs';
+import {verifyAndroidEmulator} from './android-emulator.mjs';
+import {deployRequest} from './deploy.mjs';
+import {playDeployRequest} from './play-deploy.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const ttl=7200000;
@@ -32,7 +35,7 @@ async function readBody(req,limit=maxBody) {
 }
 function checkNonce(value){return typeof value==='string'&&/^[A-Za-z0-9_-]{43}$/.test(value)&&Buffer.from(value,'base64url').toString('base64url')===value;}
 
-export function createBridge({folder=root,read=readAccount,login=startLogin,runJob=job,runLook=look,hasBrowser=findBrowser,renderImage=designImage,hasImageKey=imageGenerationAvailable,hasPersonalHiggsfield=higgsfieldImageAvailable,hasSubscriptionImage=subscriptionImageAvailable,signInHiggsfield=loginPersonalHiggsfield,origins,adopt,port=4317}={}) {
+export function createBridge({folder=root,read=readAccount,login=startLogin,runJob=job,runLook=look,runAndroid=verifyAndroidEmulator,hasBrowser=findBrowser,renderImage=designImage,hasImageKey=imageGenerationAvailable,hasPersonalHiggsfield=higgsfieldImageAvailable,hasSubscriptionImage=subscriptionImageAvailable,signInHiggsfield=loginPersonalHiggsfield,origins,adopt,port=4317}={}) {
   const tokens=new Map();
   const operations=new Map();
   const validOperation=id=>typeof id==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id);
@@ -63,6 +66,10 @@ export function createBridge({folder=root,read=readAccount,login=startLogin,runJ
     return status(res,200,entry.result);
   }
   async function perform(kind,payload,owner,signal){
+    if(kind==='android-emulator'){
+      await checkAccount(owner);
+      return runAndroid(payload,{signal});
+    }
     if(kind==='figma-draft')return figmaDraft(payload,{folder,owner});
     if(kind==='design-image'){
       await checkAccount(owner);
@@ -87,7 +94,8 @@ export function createBridge({folder=root,read=readAccount,login=startLogin,runJ
       if(req.method==='GET'&&req.url==='/health')return status(res,200,{ok:true,vault:1});
       if(req.method!=='POST')throw new StudioError(405,'post_required','POST 요청이 필요합니다.');
       const vaultAction=/^\/api\/vault\/(list|get|put|usage)$/.exec(req.url)?.[1];
-      if(!vaultAction&&!['/connect','/api/plan','/api/build','/api/review','/api/supervise','/api/specialist','/api/look','/api/figma-draft','/api/design-image','/api/job-status','/api/profile/name','/api/personal-image-login','/api/workspace-key'].includes(req.url))throw new StudioError(404,'not_found','경로를 찾을 수 없습니다.');
+      const deployHandler=req.url==='/api/deploy'?deployRequest:req.url==='/api/play-deploy'?playDeployRequest:null;
+      if(!deployHandler&&!vaultAction&&!['/connect','/api/plan','/api/build','/api/review','/api/supervise','/api/specialist','/api/look','/api/android-emulator','/api/figma-draft','/api/design-image','/api/job-status','/api/profile/name','/api/personal-image-login','/api/workspace-key'].includes(req.url))throw new StudioError(404,'not_found','경로를 찾을 수 없습니다.');
       const now=Date.now();
       for(const [key,item] of tokens)if(item.expires<=now)tokens.delete(key);
       const owner=await getOwner(folder);
@@ -105,7 +113,7 @@ export function createBridge({folder=root,read=readAccount,login=startLogin,runJ
         tokens.set(token,{origin,installationId:owner.installationId,expires:now+ttl});
         return status(res,200,{
           assertion:owner.assertion(origin,body.nonce),publicKey:owner.publicPem,installationId:owner.installationId,
-          accountId:fingerprint(account),workspaceKeyVersion:1,personalImageLoginVersion:1,sampleDataVersion:1,personalOAuthLinkVersion:2,figmaDraftVersion:1,
+          accountId:fingerprint(account),workspaceKeyVersion:1,personalImageLoginVersion:1,sampleDataVersion:1,mobileReviewVersion:1,androidEmulator:1,deployVersion:1,personalOAuthLinkVersion:2,figmaDraftVersion:1,
           token,vaultKey:owner.vaultKey,resumableJobs:true,modelPolicyVersion:1,agentWorkflowVersion:1,specialistWorkflowVersion:1,designResearchVersion:2,screenLookVersion:await hasBrowser()?1:0,designReferenceVersion:1,screenComponentVersion:1,stageSkillsVersion:1,uiMockReferenceVersion:1,uiMockProviderVersion:1,visualAssetsVersion:1,subscriptionImageVersion:hasSubscriptionImage()?1:0,imageGenerationAvailable:hasImageKey(),higgsfieldImageAvailable:await hasPersonalHiggsfield(folder),profile:{email:account.email.trim(),nickname:await readNickname(folder,owner)}
         });
       }
@@ -132,13 +140,18 @@ export function createBridge({folder=root,read=readAccount,login=startLogin,runJ
         const nickname=await saveNickname(folder,owner,body.nickname);
         return status(res,200,{profile:{email:account.email.trim(),nickname}});
       }
+      if(deployHandler){
+        await checkAccount(owner);
+        const body=await readBody(req,16*1024*1024+65536);
+        return status(res,200,await deployHandler(folder,owner,body,{origin}));
+      }
       if(vaultAction){
         await checkAccount(owner);
         const body=await readBody(req,vaultAction==='put'?vaultBodyLimit:4096);
         return status(res,200,await vaultRequest(folder,owner.vaultKey,vaultAction,body));
       }
       // A screen to photograph arrives with its pictures inside, so it is larger than a model request.
-      const body=await readBody(req,req.url==='/api/look'?maxLookBody+65536:req.url==='/api/design-image'?64000:['/api/build','/api/specialist'].includes(req.url)?maxBody+4*Math.ceil(600*1024/3)+512:maxBody);
+      const body=await readBody(req,['/api/look','/api/android-emulator'].includes(req.url)?maxLookBody+65536:req.url==='/api/design-image'?64000:['/api/build','/api/specialist'].includes(req.url)?maxBody+4*Math.ceil(600*1024/3)+512:maxBody);
       if(req.url==='/api/job-status'||body.operationId!==undefined){
         if(!validOperation(body.operationId))throw new StudioError(400,'invalid_operation','작업 번호를 확인할 수 없습니다.');
         const key=[owner.installationId,origin,body.operationId].join('|');

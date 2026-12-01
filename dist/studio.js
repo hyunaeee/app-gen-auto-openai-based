@@ -25,6 +25,8 @@
   const visuals=globalThis.OfficeProjectVisuals;
   let figmaCallback=window.OfficeFigmaAccount?.callbackResult();
   const imageWork=new Set();
+  // A manual device run belongs to this tab and this exact phase, source and plan.
+  let androidRun=null;
   const project=()=>projects.find(p=>p.id===currentId);
   function say(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('on'),3600);}
   // Projects build side by side. Each one being built has an entry holding the line that says what it is doing now.
@@ -32,7 +34,7 @@
   const runs=new Map(), held=[], runLimit=2;
   const working=p=>runs.has(p?.id), doing=p=>runs.get(p?.id)||'';
   const shortName=p=>{const name=String(p.name||p.brief||'').trim();return name.length>24?name.slice(0,24)+'…':name;};
-  const needsCare=p=>p.stage<5&&!working(p)&&((p.error&&!oldAnswerWarning(p))||window.OfficeStageEdits.failed(p));
+  const needsCare=p=>!working(p)&&((p.error&&!oldAnswerWarning(p))||window.OfficeStageEdits.failed(p));
   // One line on the home screen: what is building, what waits, and a way straight into a project that stopped.
   function runSummary(){
     const building=projects.filter(working).length, waiting=held.length, stuck=projects.filter(needsCare);
@@ -60,9 +62,12 @@
   // Tells the owner how a build ended when they are looking at something else, so a stopped project is not left behind.
   function tellOutcome(p){
     const watching=view==='project'&&project()===p&&!document.hidden, name=shortName(p);
-    if(p.stage===5){if(!watching)say(t('「'+name+'」 출시 준비가 끝났습니다.','“'+name+'” is ready for release.'));return;}
-    if(!needsCare(p))return;
-    const stage=stages[p.stage]||'';
+    if(!needsCare(p)){
+      if(p.stage===5&&!watching)say(t('「'+name+'」 출시 준비가 끝났습니다.','“'+name+'” is ready for release.'));
+      return;
+    }
+    const failedEdit=p.stageRequests?.find(row=>row.state==='failed');
+    const stage=stages[failedEdit?.stage??Math.min(p.stage,4)];
     if(!watching)say(t('「'+name+'」 제작이 '+stage+' 단계에서 멈췄습니다. 내 프로젝트에서 열어 확인해 주세요.','“'+name+'” stopped at '+stage+'. Open it from My projects.'));
     if(!watching&&C.workspace?.subject)void window.OfficeNotifications?.stopped?.({subject:C.workspace.subject,id:p.id,name:p.name,stage}).catch(()=>{});
   }
@@ -151,13 +156,25 @@
     const summary='<section class="plan-summary"><div class="plan-section-title"><img src="/assets/mo-stage-plan.png" width="24" height="24" alt=""><h3>'+t('기획 요약','Plan overview')+'</h3></div><p>'+h(spec.description)+'</p>'+
       '<details class="plan-scope"><summary>'+t('대상 사용자와 핵심 기능','Audience and key features')+'</summary><dl><div><dt>'+t('대상 사용자','Audience')+'</dt><dd>'+h(spec.audience)+'</dd></div><div><dt>'+t('핵심 기능','Key features')+'</dt><dd><ul>'+
       spec.features.map(f=>'<li>'+h(f)+'</li>').join('')+'</ul></dd></div></dl></details></section>';
-    return '<div class="planning-view">'+summary+renderPlanningFlow(p)+(globalThis.OfficeFeaturePlan?.render(spec)||'')+planningQuestions(p,editable)+request+'</div>';
+    let journey='';
+    if(spec.mobileJourney?.steps?.length){
+      const {steps,label}=spec.mobileJourney;
+      const inputs=steps.flatMap((step,index)=>['fill','change'].includes(step.action)
+        ? [h(spec.userFlow[index].trigger.label)+' · '+h(step.value)] : []);
+      journey='<section class="plan-summary" data-mobile-journey><h3>'+t('에뮬레이터에서 확인할 동작','Journey to check on both devices')+'</h3><p>'+h(label)+'</p>'+
+        (inputs.length?'<p>'+t('시험할 입력','Test input')+' · '+inputs.join(' / ')+'</p>':'')+
+        '<p>'+t('기대 결과','Expected result')+' · '+h(steps.at(-1).value)+'</p></section>';
+    }
+    return '<div class="planning-view">'+summary+renderPlanningFlow(p)+journey+(globalThis.OfficeFeaturePlan?.render(spec)||'')+planningQuestions(p,editable)+request+'</div>';
   }
   function apiInput(p){
     const selected=design(p);
+    if(p.mobileReviewVersion===1&&C.workspace?.mobileReviewVersion===0)throw new Error(t('모바일 동선을 검수하려면 최신 나오너 실행기를 연결해 주세요.','Connect the latest launcher to verify the mobile journey.'));
     const frame=p.figmaUrl&&p.figmaReference?.url===p.figmaUrl?p.figmaReference:null;
     if(frame&&C.workspace?.designReferenceVersion===0)throw new Error(t('선택한 Figma 프레임을 사용하려면 최신 나오너 실행기로 다시 연결해 주세요.','Reconnect with the latest MO launcher to use the selected Figma frame.'));
     return {projectId:p.id,brief:p.brief,target:p.target,mode:p.mode,selfCheckVersion:1,sitePageVersion:1,team:T.staff(p,p.stage).map(m=>({role:m.title,assignment:m.assignment})),
+      ...(p.appRevision===true?{appRevision:true}:{}),
+      ...(p.mobileReviewVersion===1?{mobileReviewVersion:1}:{}),
       ...(p.visualAssetsVersion===1&&C.workspace?.visualAssetsVersion===1?{visualAssetsVersion:1}:{}),
       ...(p.sampleDataVersion===1?{sampleDataVersion:1}:{}),
       ...(p.uiMockReference?{uiMockReferenceKey:p.uiMockReference.digest}:{}),
@@ -182,7 +199,10 @@
     p.composition=prototype?null:result.composition??null;
     p.generatedHtml=E.applyProjectKit(p,result.html);
     p.acceptanceTests=result.acceptanceTests||[];
-    if(prototype){p.prototypeHtml=p.generatedHtml;p.prototypeAcceptanceTests=p.acceptanceTests;}
+    if(prototype){
+      p.prototypeHtml=p.generatedHtml;p.prototypeAcceptanceTests=p.acceptanceTests;
+      delete p.poChecks;delete p.prototypeDeviceRuns;
+    }
   }
   function design(p){
     return E.chosenDesign(p);
@@ -192,7 +212,10 @@
   }
   function targetForBrief(brief,selected){
     if(selected!=='infer')return selected;
-    return /아이폰|아이오에스|\biOS\b/i.test(brief)?'ios':/안드로이드|android/i.test(brief)?'android':'web';
+    if(/아이폰|아이오에스|\biOS\b/i.test(brief))return 'ios';
+    if(/안드로이드|android/i.test(brief))return 'android';
+    if(/웹|사이트|브라우저|데스크[톱탑]|\b(?:web(?:site)?|PWA|desktop)\b/i.test(brief))return 'web';
+    return /앱|어플|모바일 애플리케이션|\bapp\b/i.test(brief)?'ios':'web';
   }
   function mockProviders(){
     const w=C.workspace;
@@ -694,13 +717,96 @@
     </section>`;
   }
   function finalAppFirst(p,step){return p.stage===5&&step===4&&typeof p.generatedHtml==='string'&&Boolean(p.generatedHtml.trim());}
+  function mobileReview(spec,deviceRuns,rows){
+    if(!Array.isArray(deviceRuns)||!deviceRuns.length)return '';
+    const path=spec.userFlow?.map(step=>step.trigger?.label).filter(Boolean)||[];
+    const expected=spec.mobileJourney?.steps?.at(-1)?.value;
+    const cards=deviceRuns.filter(run=>rows.some(row=>row.label==='에뮬레이터 · '+run.device)).map(run=>{
+      const journey=run.scenarios.find(item=>item.kind==='journey');
+      const result=run.ok?t('통과','Passed'):t('수정 필요','Needs changes');
+      const size=run.width&&run.height?' · '+run.width+' × '+run.height:'';
+      const summary=journey?.ok&&expected?[...path,expected].map(h).join(' → '):'';
+      const failed=run.scenarios.find(item=>!item.ok);
+      return '<div><b>'+h(run.device+size)+'</b>'+badge(result,run.ok?'green':'amber')+
+        (journey?'<p>'+h(journey.label)+'</p>':'')+(summary?'<small>'+summary+'</small>':'')+
+        (failed?'<p>'+h(failed.detail)+'</p>':'')+'</div>';
+    });
+    if(!cards.length)return '';
+    return '<section data-mobile-review><h3>'+t('에뮬레이터 실행 결과','Mobile emulator results')+'</h3><div class="mobile-review-devices">'+cards.join('')+'</div></section>';
+  }
+  function androidCandidate(p,phase){
+    if(C.workspace?.androidEmulator!==1||!['ios','android'].includes(p.target)||p.mobileReviewVersion!==1
+      ||!p.generatedSpec?.mobileJourney?.steps?.length)return null;
+    if(phase==='prototype'&&p.stage>=2&&p.prototypeHtml)return {...p,stage:2,generatedHtml:p.prototypeHtml};
+    if(phase==='final'&&p.stage>=4&&p.generatedHtml)return {...p};
+    return null;
+  }
+  function androidStatus(candidate,phase){
+    const run=androidRun;
+    const matches=run?.projectId===candidate.id&&run.subject===C.workspace.subject&&run.phase===phase
+      &&run.journeyKey===JSON.stringify(candidate.generatedSpec.mobileJourney)&&run.source===E.renderArtifact(candidate);
+    const deviceInUse=run?.status==='running';
+    const status=matches?run.status:'';
+    const message=matches?run.message:deviceInUse?t('다른 화면을 검사하고 있습니다.','Another screen is being checked.'):'';
+    return {deviceInUse,status,message};
+  }
+  function androidPanel(p,phase){
+    const candidate=androidCandidate(p,phase);
+    if(!candidate)return '';
+    const {deviceInUse,status,message}=androidStatus(candidate,phase);
+    const name=phase==='prototype'?t('기능 초안','prototype'):t('최종본','final build');
+    return '<section class="android-device-review" data-android-review="'+phase+'"><h3>'+t('Android 가상 기기','Android virtual device')+'</h3>'+
+      '<p>'+t('이 PC의 Android 가상 기기에서 Chrome으로 '+name+'을 열고 기획한 동선을 실행합니다.',
+        'Open this '+name+' in Chrome on a local Android virtual device and run the planned journey.')+'</p>'+
+      btn('android-emulator',t('Android 가상 기기에서 확인','Check on an Android virtual device'),'quiet','data-phase="'+phase+'"'+(deviceInUse?' disabled':''))+
+      '<p role="status" data-state="'+status+'">'+h(message)+'</p></section>';
+  }
+  function refreshAndroidPanel(){
+    const panel=root.querySelector('[data-android-review]');
+    const p=project();
+    if(!panel||!p)return;
+    const phase=panel.dataset.androidReview,candidate=androidCandidate(p,phase);
+    if(!candidate){panel.remove();return;}
+    const {deviceInUse,status,message}=androidStatus(candidate,phase);
+    panel.querySelector('button').disabled=deviceInUse;
+    const output=panel.querySelector('[role=status]');
+    output.dataset.state=status;
+    output.textContent=message;
+  }
+  async function runAndroidEmulator(p,phase){
+    const candidate=androidCandidate(p,phase);
+    if(!candidate||androidRun?.status==='running')return;
+    const journey=p.generatedSpec.mobileJourney;
+    const run={subject:C.workspace.subject,projectId:p.id,phase,journeyKey:JSON.stringify(journey),source:E.renderArtifact(candidate),
+      status:'running',message:t('Android 가상 기기를 준비하고 Chrome에서 동선을 실행하는 중입니다.','Preparing the Android virtual device and running the journey in Chrome.')};
+    androidRun=run;
+    refreshAndroidPanel();
+    try{
+      const font=await window.OfficeProjectFonts?.load(candidate.fontId);
+      const html=font?E.renderArtifact(candidate,font):run.source;
+      if(!html)throw Error(t('실행할 화면을 열 수 없습니다.','Could not open the generated screen.'));
+      if(C.workspace?.subject!==run.subject)throw Error(t('작업 계정이 변경되었습니다.','The workspace account changed.'));
+      const result=await C.api('android-emulator',{html,journey});
+      const passed=result?.ok===true;
+      run.status=passed?'passed':'failed';
+      run.message=[passed?t('동선 통과','Journey passed'):t('동선 확인 실패','Journey failed'),result?.device,result?.detail].filter(Boolean).join(' · ');
+    }catch(error){
+      run.status='failed';
+      run.message=t('가상 기기 검사를 마치지 못했습니다. ','The virtual device check could not finish. ')+error.message;
+    }
+    refreshAndroidPanel();
+  }
   function content(p,step,editable){
     const s=getSpec(p);
     if(step===0)return planningContent(p,editable);
     const evidence=()=>designEvidence(p,step);
     if(step===1)return wire(p,editable);
     const recheck = btn('recheck','현재 소스로 다시 검수','quiet','data-review="'+(step===2?'prototype':'final')+'" '+(working(p)?'disabled':''));
-    if(step===2)return checks(p,p.poChecks||E.checks(p))+evidence()+(p.prototypeHtml||p.generatedHtml?'<div class="actions">'+recheck+'</div><details class="disclosure"><summary>기능 초안 미리보기</summary><div class="frame-slot" data-version="prototype"></div></details>':'');
+    if(step===2){
+      const rows=p.poChecks||E.checks(p);
+      const deviceRuns=p.prototypeDeviceRuns??(p.stage===2?p.browserReview?.deviceRuns:undefined);
+      return mobileReview(s,deviceRuns,rows)+androidPanel(p,'prototype')+checks(p,rows)+evidence()+(p.prototypeHtml||p.generatedHtml?'<div class="actions">'+recheck+'</div><details class="disclosure"><summary>기능 초안 미리보기</summary><div class="frame-slot" data-version="prototype"></div></details>':'');
+    }
     if(step===3){
       const preview=designPreview(p),selected=design(preview),chosenPage=Math.floor(selected.id/5);
       const batch=designPages.get(p.id)??chosenPage,enabled=canChangeDesign(p);
@@ -720,7 +826,8 @@
       return '<div class="section-heading"><h3 id="design-candidates-title">'+t('디자인 후보','Design options')+'</h3><span class="mono">ROUND '+String(batch+1).padStart(2,'0')+'</span></div><div class="design-grid" role="radiogroup" aria-labelledby="design-candidates-title">'+cards+'</div>'+paging+(status?'<p class="muted">'+status+'</p>':'')+apply+'<div class="tokens"><b>선택한 시안</b><span>'+h(selected.name)+' · '+h(selected.font)+'</span><span>색상 '+selected.colors.map(c=>'<i style="background:'+col(c)+'"></i>'+h(c)).join(' ')+'</span></div>'+evidence();
     }
     const preview=finalAppFirst(p,step)?'':'<div class="section-heading"><h3>최종 미리보기</h3>'+badge(labels[p.target])+'</div><div class="frame-slot"></div>';
-    return storeSubmission(p)+preview+evidence()+checks(p)+'<div class="actions">'+recheck+'</div>'+sources(p)+(p.stage===5?release(p):'');
+    const rows=E.checks(p);
+    return storeSubmission(p)+preview+mobileReview(s,p.browserReview?.deviceRuns,rows)+androidPanel(p,'final')+evidence()+checks(p,rows)+'<div class="actions">'+recheck+'</div>'+sources(p)+(p.stage===5?release(p):'');
   }
   function storeSubmission(p){
     const guide=E.storeGuide(p.target,document.documentElement.lang);
@@ -909,6 +1016,12 @@
       workflow.insertAdjacentHTML('beforebegin','<section class="finished-project" data-finished-project data-device="'+(desktop?'web':'phone')+'" aria-labelledby="finished-project-title">'+
         '<header><h2 id="finished-project-title">'+name+'</h2>'+btn('show-workflow',t('제작 과정 보기','View production history'),'quiet','aria-controls="project-workflow-history"')+'</header><div class="frame-slot"></div></section>');
     }
+    if(finalAppFirst(p,step)&&C.workspace?.deployVersion===1){
+      const deployPanel=document.createElement('section');
+      deployPanel.dataset.projectDeploy='';
+      root.querySelector('[data-finished-project]').after(deployPanel);
+      window.OfficeProjectDeploy?.mount(deployPanel,p);
+    }
     releaseWorkflow=window.OfficeWorkflowView.mountComparison?.(root,p);
     window.OfficeWorkflowView.restore(root,workflowFocus);
     if(step!==3&&p.uiMockOrder==='image-first'&&window.OfficeUIMock.validRules(p.uiMockRules,p.uiMockReference?.digest))
@@ -997,7 +1110,7 @@
   }
   const revisionWrites=new Map();
   async function submitRevision(p,stage,text,id=crypto.randomUUID(),action='new',designChoice){
-    const change=window.OfficeStageEdits.change(stage,text,id,action,designChoice);
+    const change=window.OfficeStageEdits.change(stage,text,id,action,designChoice,p.stage===5&&stage===4&&Boolean(p.generatedHtml));
     const enqueue=async lock=>{
       if(!lock)throw new Error('다른 탭에서 이 프로젝트를 작업 중입니다. 입력한 내용을 보관했습니다.');
       const write=action==='cancel'?storage.write(p,record=>{
@@ -1021,11 +1134,11 @@
   }
   async function applyRevision(p,row){
     const edits=window.OfficeStageEdits;
-    runs.set(p.id,stages[row.stage]+' 수정 요청을 반영하고 있습니다');render();
+    runs.set(p.id,row.newVersion?t('현재 앱의 새 버전을 만들고 있어요','Building a new version of your app'):stages[row.stage]+' 수정 요청을 반영하고 있습니다');render();
     let update;
     try {
       const supervised=C.workspace?.agentWorkflowVersion===1;
-      const key=supervised?await window.OfficeSupervisor.fingerprint({input:apiInput(p),row:[row.id,row.text,row.stage,row.designChoice]}):null;
+      const key=supervised?await window.OfficeSupervisor.fingerprint({input:apiInput(p),row:[row.id,row.text,row.stage,row.designChoice,...(row.newVersion?[true]:[])]}):null;
       const rejected=p.revisionReview?.id===row.id&&p.revisionReview.status==='blocked';
       if(supervised&&!rejected&&p.revisionCandidate?.key===key)update=p.revisionCandidate.update;
       else {
@@ -1033,7 +1146,7 @@
           .map(detail=>({label:'감독 보완 요청',ok:false,detail})):[];
         if(row.stage===3)await studyDesign(p);
         const upgraded=row.stage===3&&needsRichPalette(p);
-        const candidate=await edits.regenerate(upgraded?{...p,paletteVersion:2}:p,row,{api:(name,input,target=p)=>modelCall(target.visualAssetsVersion===1?target:p,name,feedback.length?{...input,checks:[...(input.checks||[]),...feedback]}:input),
+        const candidate=await edits.regenerate(upgraded?{...p,paletteVersion:2}:p,row,{api:(name,input,target=p)=>modelCall(target.appRevision||target.visualAssetsVersion===1?target:p,name,feedback.length?{...input,checks:[...(input.checks||[]),...feedback]}:input),
           input:apiInput,build:storeBuild,verify:verifyAndRepair,review:reviewRelease});
         update=Object.fromEntries(Object.entries(candidate).filter(([k,v])=>JSON.stringify(v)!==JSON.stringify(p[k])));
         if(upgraded)update.paletteVersion=2;
@@ -1053,7 +1166,7 @@
     const snapshot=edits.backup(p,update.visualAssetFiles),previous=Object.fromEntries(Object.keys(update).map(key=>[key,p[key]]));
     const lastBackup=p.previousArtifact,previousError=p.error;
     const supervisionBackup={agentReviews:p.agentReviews,revisionCandidate:p.revisionCandidate,revisionReview:p.revisionReview,pendingSupervision:p.pendingSupervision};
-    const entry={stage:row.stage,title:'수정 요청 반영',detail:row.text,at:Date.now()};
+    const entry={stage:row.stage,title:row.newVersion?t('새 버전 완성','New version ready'):'수정 요청 반영',detail:row.text,at:Date.now()};
     p.stageRequests=p.stageRequests.map(r=>r.id===row.id?{...r,state:'applied',at:entry.at,error:''}:r);
     Object.assign(p,update,{previousArtifact:snapshot,error:''});p.log=[...(p.log||[]),entry];
     if(C.workspace?.agentWorkflowVersion===1){
@@ -1065,6 +1178,7 @@
       Object.assign(p,previous,supervisionBackup,{previousArtifact:lastBackup,error:previousError});
       p.stageRequests=p.stageRequests.map(r=>r.id===row.id?row:r);p.log=p.log.filter(item=>item!==entry);throw e;
     }
+    if(row.newVersion&&p.stage===5)void window.OfficeProjectDeploy?.onRelease(p).catch(()=>{});
     if(view==='project'&&currentId===p.id)focused=row.stage;
     announce(entry.title); return true;
   }
@@ -1086,9 +1200,11 @@
     const repair=input.html&&(input.phase==='repair'||input.checks?.some(row=>!row.ok));
     const workerId=kind==='build'?(repair?'repair':input.phase==='prototype'?'prototype':'implementation'):kind==='review'?'release':kind==='supervise'?'supervisor':'plan';
     if(kind==='build'&&['final','repair'].includes(input.phase)&&p.visualAssetsVersion===1){
-      await plannedArtwork(original,input.design);
-      if(!Array.isArray(input.spec?.visualAssets))input={...input,spec:{...input.spec,visualAssets:visuals.inventory(original)}};
-      if(original!==p)p.visualAssetFiles=Object.fromEntries(visuals.inventory(original).map(slot=>[slot.id,visuals.matchingFile(original,slot,input.design)]));
+      const artworkProject=p.appRevision?p:original;
+      // A new version owns its files until the verified candidate is committed.
+      await plannedArtwork(artworkProject,input.design,p.appRevision?async()=>{}:undefined);
+      if(!Array.isArray(input.spec?.visualAssets))input={...input,spec:{...input.spec,visualAssets:visuals.inventory(artworkProject)}};
+      if(artworkProject!==p)p.visualAssetFiles=Object.fromEntries(visuals.inventory(artworkProject).map(slot=>[slot.id,visuals.matchingFile(artworkProject,slot,input.design)]));
     }
     const stage=workflowStages.get(original)??p.stage;
     const inspecting=kind==='specialist'&&input.inspectUIMock===true;
@@ -1395,7 +1511,7 @@
   function artworkWaiting(ko,en){
     return Object.assign(new Error(t(ko,en)),{code:'visual_assets_waiting'});
   }
-  async function saveArtwork(p,slot,d,provider,manual){
+  async function saveArtwork(p,slot,d,provider,manual,persist=project=>storage.save(project)){
     const key=visuals.attemptKey(slot.id),previous=p.imageAttempts?.[key],resume=visuals.pending(previous);
     const request=resume?previous.request:visuals.request(p,slot,d,provider);
     const designKey=resume?previous.designKey:visuals.signature(slot,d,p);
@@ -1412,7 +1528,7 @@
     const originalAllowance=p.visualAssetApproval;
     if(!resume&&!manual)p.visualAssetApproval={...originalAllowance,remaining:originalAllowance.remaining-1};
     p.imageAttempts={...p.imageAttempts,[key]:attempt};
-    try{await storage.save(p);}catch(error){
+    try{await persist(p);}catch(error){
       p.visualAssetApproval=originalAllowance;p.imageAttempts[key]=previous;history.finish(event,'failed',error.message);throw error;
     }
     render();
@@ -1435,17 +1551,17 @@
         delete p.pendingSupervision;delete p.releaseRepair;delete p.workflowBuild;
         p.agentReviews=Object.fromEntries(Object.entries(p.agentReviews||{}).filter(([stage])=>Number(stage)<3));
       }
-      await storage.save(p);
+      await persist(p);
     }catch(error){
       const interrupted=Boolean(received||error.transport);
       p[collection]=prior;attempt.status=interrupted?'interrupted':'failed';attempt.error=error.message;
       history.finish(event,interrupted?'waiting':'failed',error.message);
       if(interrupted)event.resumePending=true;
-      await storage.save(p);throw error;
+      await persist(p);throw error;
     }
     render();
   }
-  async function plannedArtwork(p,d){
+  async function plannedArtwork(p,d,persist=project=>storage.save(project)){
     if(C.workspace?.visualAssetsVersion!==1)throw artworkWaiting('화면별 그림을 만들려면 최신 실행기로 다시 연결해 주세요.','Reconnect the latest launcher to create screen artwork.');
     let slots=visuals.inventory(p);
     // Projects planned on an older launcher have no inventory. Keep their approved screens and requirements.
@@ -1456,22 +1572,22 @@
       if(Array.isArray(screens)&&Array.isArray(next?.screens)&&screens.length===next.screens.length&&screens.every(s=>next.screens.includes(s))&&
         globalThis.OfficeVisualAssets.validSlots(next.visualAssets,screens)){
         p.generatedSpec={...p.generatedSpec,visualAssets:next.visualAssets};slots=next.visualAssets;
-        await storage.save(p);
+        await persist(p);
       }
     }
     if(!slots)throw artworkWaiting('기획 단계에서 화면별 이미지 목록을 요청해 주세요.','Request a screen artwork list in the planning stage.');
     // With no image settings chosen, pictures are drawn on the ChatGPT subscription, six per build at most.
     const unattended=visuals.automatic(C.workspace);
-    if(unattended&&(!p.visualAssetApproval||p.visualAssetApproval.auto===true)&&slots.some(slot=>!visuals.saved(p,slot,d))){p.visualAssetApproval=unattended;await storage.save(p);}
+    if(unattended&&(!p.visualAssetApproval||p.visualAssetApproval.auto===true)&&slots.some(slot=>!visuals.saved(p,slot,d))){p.visualAssetApproval=unattended;await persist(p);}
     for(const slot of slots){
       if(visuals.saved(p,slot,d)&&!visuals.pending(p.imageAttempts?.[visuals.attemptKey(slot.id)]))continue;
       if(!visuals.pending(p.imageAttempts?.[visuals.attemptKey(slot.id)])&&!p.visualAssetApproval?.remaining)
         throw artworkWaiting('디자인 단계에서 사용할 모델을 고르고 필요한 그림의 생성을 승인해 주세요.','Choose a model and approve the remaining artwork in the design stage.');
-      try{await saveArtwork(p,slot,d,p.visualAssetApproval?.provider,false);}
+      try{await saveArtwork(p,slot,d,p.visualAssetApproval?.provider,false,persist);}
       catch(error){error.code='visual_assets_waiting';throw error;}
       if(!visuals.saved(p,slot,d))throw artworkWaiting('이전 요청을 저장했어요. 현재 디자인에 맞게 다시 생성해 주세요.','The previous request was saved. Generate an image for the current design.');
     }
-    if(p.visualAssetApproval?.remaining>0){p.visualAssetApproval={...p.visualAssetApproval,remaining:0};await storage.save(p);}
+    if(p.visualAssetApproval?.remaining>0){p.visualAssetApproval={...p.visualAssetApproval,remaining:0};await persist(p);}
   }
   async function manualArtwork(p,id){
     const run=async lock=>{
@@ -1597,9 +1713,12 @@
           await storage.save(p);
           stepRecord=null;
           const writing=revisionWrites.get(p.id);if(writing)await writing.catch(()=>{});
-          if(stage===4 && p.stage===5 && !edits.pending(p) && !p.paused)
+          if(stage===4 && p.stage===5 && !edits.pending(p) && !p.paused){
             void window.OfficeNotifications?.completed({subject:C.workspace.subject,id:p.id,revision:p.revision,name:p.name}).catch(()=>{});
-          if(project()===p)focused=null;runs.set(p.id,'');render();
+            void window.OfficeProjectDeploy?.onRelease(p).catch(()=>{});
+          }
+          if(project()===p)focused=null;
+          runs.set(p.id,'');render();
           if(p.mode==='auto'&&!p.paused&&p.stage<5)await new Promise(r=>setTimeout(r,50));
         }while(edits.pending(p)||(p.mode==='auto'&&!p.paused&&!edits.failed(p)&&p.stage<5));
       }catch(e){p.error=e.message||'작업을 완료할 수 없습니다.';p.errorCode=e.code||'';const waiting=e.code==='visual_assets_waiting';history?.finish(stepRecord,waiting?'waiting':'failed',p.error);addLog(p,waiting?'이미지 생성 대기':'작업 확인 필요',p.error);try{await storage.save(p);}catch(ex){say(ex.message);}}
@@ -1640,7 +1759,10 @@
     p.browserReview=await recordedBrowserCheck(p);
     const failures=()=>{
       const rows=E.checks(p);
-      if(phase==='prototype')p.poChecks=rows;
+      if(phase==='prototype'){
+        p.poChecks=rows;
+        if(p.mobileReviewVersion===1)p.prototypeDeviceRuns=p.browserReview?.deviceRuns||[];
+      }
       const environment=rows.find(row=>row.environment);
       if(environment)throw new Error(environment.detail);
       return rows.filter(c=>!c.ok&&c.severity==='block');
@@ -1666,7 +1788,10 @@
         candidate.browserReview=await E.verifyArtifact(candidate);
         const rows=E.checks(candidate), blockers=rows.filter(row=>!row.ok&&row.severity==='block');
         const update={};
-        if(prototype)update.poChecks=rows;
+        if(prototype){
+          update.poChecks=rows;
+          if(p.mobileReviewVersion===1)update.prototypeDeviceRuns=candidate.browserReview.deviceRuns||[];
+        }
         if(!prototype||(p.stage<=3&&html===p.generatedHtml))update.browserReview=candidate.browserReview;
         if(!blockers.length&&(prototype?p.stage===2:p.stage===4)&&/^(검수에서 수정을 요청했습니다|모바일 검수 창의 크기|검사 프레임에서 제한 시간)/.test(p.error||'')){
           update.error='';
@@ -1774,6 +1899,10 @@
     const stuck=projects.filter(needsCare).length;
     if(stuck)say(t('확인이 필요한 프로젝트가 '+stuck+'개 있습니다. 새 제작과 함께 진행되니, 멈춘 프로젝트도 내 프로젝트에서 이어가 주세요.',stuck+' project(s) need attention. They keep their place while this one builds.'));
     const p=Object.assign(E.createProject(brief,mode,targetForBrief(brief,target)),draftColors);
+    if(p.target==='ios'||p.target==='android'){
+      if(C.workspace?.mobileReviewVersion===0){say(t('모바일 동선을 기획하고 검수하려면 최신 나오너 실행기를 연결해 주세요.','Connect the latest launcher to plan and verify a mobile journey.'));return;}
+      if(C.workspace?.mobileReviewVersion===1)p.mobileReviewVersion=1;
+    }
     if(C.workspace?.sampleDataVersion===0){say(t('예시 목록을 검수하려면 최신 나오너 실행기를 연결해 주세요.','Connect the updated MO launcher to test sample collections.'));return;}
     if(C.workspace?.sampleDataVersion===1)p.sampleDataVersion=1;
     p.visualAssetsVersion=1;p.uiMockOrder='rules-first';
@@ -1947,6 +2076,7 @@
       }
       if(a==='retry'||a==='advance')return await execute(p,a==='retry'&&Boolean(connectionIssue(p)));
       if(a==='recheck')return await recheckSource(p,b.dataset.review==='prototype');
+      if(a==='android-emulator')return await runAndroidEmulator(p,b.dataset.phase);
       if(working(p))return;
       if(a==='keycolor'){
         if(!canChangeDesign(p))return;

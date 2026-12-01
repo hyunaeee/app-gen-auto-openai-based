@@ -31,11 +31,55 @@ test('encrypted files round-trip on the same key as independent paused projects;
   const first=await format.importProject(blob,storage),second=await format.importProject(blob,storage);
   assert.notEqual(first.id,original.id);assert.notEqual(first.id,second.id);assert.equal(storage.saved.size,3);
   assert.equal(first.generatedHtml,original.generatedHtml);assert.deepEqual(first.generatedSpec,original.generatedSpec);
+  assert.equal(first.mobileReviewVersion,undefined);assert.equal(first.prototypeDeviceRuns,undefined);
   assert.equal(first.paused,true);assert.equal(first.stageRequests[0].state,'failed');
   assert.equal(first.modelUsage[0].outputTokens,320);assert.equal(first.installationKey,undefined);
   assert.equal(first.specialistRuns[0].deliverable,'카드 구성');assert.equal(first.specialistRuns[1].status,'failed');
   assert.equal(first.workflowHistory[0].state,'waiting');assert.equal(first.workflowHistory[1].artifact.summary,'4 / 4');
   assert.deepEqual(storage.saved.get(original.id),original);
+});
+
+test('new mobile backups preserve the approved journey and both prototype and final device receipts',async()=>{
+  const storage=await vault();
+  const label='긴급 지출 기록',feature='비용 기록';
+  const mobileJourney={label,steps:[
+    {action:'click',selector:'#add-expense',value:''},{action:'assertText',selector:'#latest',value:'교통비'}
+  ]};
+  const userFlow=[{screen:'목록',action:'금액을 추가한다.',trigger:{kind:'button',label:'지출 추가'}},
+    {screen:'목록',action:'방금 추가한 항목을 확인한다.',trigger:{kind:'none',label:''}}];
+  const prototypeDeviceRuns=[
+    {target:'ios',device:'iPhone',width:390,height:844,ok:true,scenarios:[
+      {kind:'journey',label,ok:true,detail:'2단계에서 교통비를 확인했습니다.'},
+      {kind:'feature',label:feature,ok:true,detail:'지출을 목록에 추가했습니다.'}
+    ]},
+    {target:'android',device:'Pixel',width:null,height:null,ok:false,scenarios:[
+      {kind:'journey',label,ok:false,detail:'실행 결과를 받지 못했습니다.'}
+    ]}
+  ];
+  const deviceRuns=prototypeDeviceRuns.map(row=>({...row,width:row.width||412,height:row.height||915,ok:true,
+    scenarios:row.scenarios.map(item=>({...item,ok:true,detail:'마지막 문구와 일치합니다.'}))}));
+  const p={...original,planned:true,mobileReviewVersion:1,generatedSpec:{...original.generatedSpec,userFlow,mobileJourney},
+    prototypeDeviceRuns,browserReview:{fingerprint:'saved-fingerprint',checks:[],deviceRuns}};
+  storage.saved.set(original.id,p);
+  const {blob}=await format.exportProject(original.id,storage);
+  const restored=await format.importProject(blob,storage);
+  assert.equal(restored.mobileReviewVersion,1);
+  assert.deepEqual(restored.generatedSpec.mobileJourney,mobileJourney);
+  assert.deepEqual(restored.prototypeDeviceRuns,prototypeDeviceRuns);
+  assert.deepEqual(restored.browserReview.deviceRuns,deviceRuns);
+  for(const changes of [
+    {mobileReviewVersion:2},{target:'web'},{generatedSpec:original.generatedSpec},
+    {generatedSpec:{...p.generatedSpec,mobileJourney:{...mobileJourney,steps:mobileJourney.steps.slice(1)}}},
+    {prototypeDeviceRuns:[prototypeDeviceRuns[0],prototypeDeviceRuns[0]]},
+    {browserReview:{deviceRuns:[{...prototypeDeviceRuns[0],scenarios:null}]}}
+  ]){
+    storage.saved.set(original.id,{...p,...changes});
+    await assert.rejects(format.exportProject(original.id,storage));
+  }
+  storage.saved.set(original.id,{...original,planned:false,mobileReviewVersion:1});
+  const fresh=await format.importProject((await format.exportProject(original.id,storage)).blob,storage);
+  assert.equal(fresh.mobileReviewVersion,1);
+  assert.equal(fresh.generatedSpec.mobileJourney,undefined);
 });
 
 test('wrong workspace, tampering, unsupported files and oversized inputs cannot write a project',async()=>{

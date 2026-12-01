@@ -12,6 +12,27 @@ const spec={name:'동네 도서관',audience:actor,description:'신간 대출 �
 const ctx=vm.createContext({});ctx.window=ctx;
 for(const file of ['sample-data','feature-plan','engine'])vm.runInContext(await readFile(new URL('../dist/'+file+'.js',import.meta.url),'utf8'),ctx);
 
+test('a completed app is replanned and built from its existing source and storage contract',async()=>{
+  const html='<!doctype html><html><head><title>도서관</title></head><body><main>내 책</main><script>localStorage.getItem("library.books.v1")</script></body></html>';
+  const request={brief:spec.description,appRevision:true,html,spec,stageRequests:[{stage:4,text:'목록에 읽은 책 표시'}]};
+  for(const kind of ['plan','build']){
+    await job(kind,{...request,phase:'final'},{
+      loadTemplate(){assert.fail('a version update must use the app as its template');},
+      runModel:async({input,instructions})=>{
+        assert.match(input.html,/library\.books\.v1/);assert.equal(input.spec.name,spec.name);
+        assert.equal(input.appRevision,true);assert.equal(input.screenRecipe,undefined);
+        assert.match(instructions,/저장 키와 데이터 형식/);assert.doesNotMatch(instructions,/첫 기획의 spec 및 design은 임시 표본/);
+        return {value:kind==='plan'?{spec,questions:[]}:{html,acceptanceTests:[{label:'목록 열기',steps:[
+          {action:'click',selector:'#list',value:''},{action:'assertText',selector:'#books',value:'내 책'}
+        ]}]}};
+      }
+    });
+  }
+  for(const field of ['html','spec','stageRequests']){
+    await assert.rejects(job('plan',{...request,[field]:undefined},{runModel(){assert.fail();}}),{code:'invalid_input'});
+  }
+});
+
 test('a new catalog plan must include distinct parent and child records used in builds and reviews',async()=>{
   const records=['산책','마루','물결'].map((name,i)=>({name,detail:['연필과 판화','독립 출판','사진과 여행'][i],children:[name+' 시집',name+' 문예지']}));
   const group={id:'shops',screen,kind:'related',saved:'children',records};
@@ -45,6 +66,48 @@ test('a versioned plan returns the complete per-screen inventory, including an i
   assert.deepEqual((await plan([])).spec.visualAssets,[]);
   await assert.rejects(plan(undefined));await assert.rejects(plan([slots[0],slots[0]]));
   await assert.rejects(plan([...slots,{...slots[0],id:'foreign',screen:'없음'}]));
+});
+
+test('a mobile project plans the emulator steps before building and keeps them through redesign and repair',async()=>{
+  const brief='기차 여행에 챙길 물건을 적고 짐 목록을 확인하는 앱';
+  const first='준비물 입력',last='짐 목록',goal='여행 짐 추가';
+  const journey={label:'새 준비물을 짐 목록에서 확인',steps:[
+    {action:'fill',selector:'#packing-item',value:'우산'},
+    {action:'click',selector:'#add-item',value:''},
+    {action:'assertText',selector:'#packed-items',value:'우산'}
+  ]};
+  const details={name:'기차 여행 짐',audience:'여행자',description:brief,features:[goal],screens:[first,last],dataSources:[],
+    featureDetails:[{name:goal,screen:first,actor:'여행자',action:'물건을 입력하고 짐 목록에 추가한다.',precondition:'빈 짐 목록을 연다.',outcome:'입력한 물건이 짐 목록에 보인다.',acceptance:['추가한 우산이 짐 목록에 보인다.'],sourceIds:[]}],
+    userFlow:[{screen:first,action:'물건 이름을 입력한다.',trigger:{kind:'field',label:'물건 이름'}},
+      {screen:first,action:'짐 목록에 물건을 추가한다.',trigger:{kind:'button',label:'목록에 추가'}},
+      {screen:last,action:'추가한 물건을 확인한다.',trigger:{kind:'none',label:''}}]};
+  for(const target of ['ios','android']){
+    const input={target,brief,mobileReviewVersion:1,selfCheckVersion:1};
+    const plan=await job('plan',input,{runModel:async args=>{
+      assert.ok(args.schema.properties.spec.required.includes('mobileJourney'));
+      return {value:{spec:{...details,mobileJourney:journey},questions:[]}};
+    }});
+    for(const phase of ['prototype','final','repair']){
+      await job('build',{...input,phase,spec:plan.spec},{runModel:async args=>{
+        assert.deepEqual(args.input.spec.mobileJourney,journey);
+        assert.match(args.instructions,/지정한 id/);
+        return {value:{html:'<!doctype html><html><head><title>짐</title></head><body><main>짐 목록</main></body></html>',acceptanceTests:[{...journey,feature:goal}]}};
+      }});
+    }
+    for(const invalid of [undefined,{...journey,steps:journey.steps.slice(1)},
+      {...journey,steps:[{...journey.steps[0],action:'click',value:''},...journey.steps.slice(1)]},
+      {...journey,steps:[{...journey.steps[0],selector:'input:nth-child(1)'},...journey.steps.slice(1)]},
+      {...journey,steps:[...journey.steps.slice(0,2),{action:'assertPresent',selector:'#shell',value:''}]}]){
+      await assert.rejects(job('plan',input,{runModel:async()=>({value:{spec:{...details,mobileJourney:invalid},questions:[]}})}),{code:'invalid_output'});
+    }
+    await assert.rejects(job('build',{...input,spec:details},{runModel(){assert.fail('a new mobile build needs a planned journey');}}),{code:'invalid_input'});
+  }
+  for(const input of [{brief,target:'android'},{brief,target:'web',mobileReviewVersion:1}]){
+    await job('plan',input,{runModel:async args=>{
+      assert.ok(!args.schema.properties.spec.required.includes('mobileJourney'));
+      return {value:{spec:details,questions:[]}};
+    }});
+  }
 });
 
 test('planner returns detailed features and source plans and subsequent jobs use the complete saved spec',async()=>{

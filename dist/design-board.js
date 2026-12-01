@@ -555,19 +555,21 @@
   }
 
   // Devices.css frames have fixed pixel sizes. The app keeps the phone's real viewport and the whole device is scaled to fit.
-  const deviceModels={ios:['device-iphone-14-pro',428,868,390,782],android:['device-google-pixel-6-pro',404,862,376,780]};
+  const deviceModels={ios:['device-iphone-14-pro',428,868,390,782,'iPhone 14 Pro'],android:['device-google-pixel-6-pro',404,862,376,780,'Pixel 6 Pro']};
   function deviceModel(target){
-    const [name,width,height,screenWidth,screenHeight]=deviceModels[target==='android'?'android':'ios'];
-    return {name,width,height,screenWidth,screenHeight};
+    const [name,width,height,screenWidth,screenHeight,label]=deviceModels[target==='android'?'android':'ios'];
+    return {name,width,height,screenWidth,screenHeight,label};
   }
   function deviceShell(target,fit=true){
-    const model=deviceModel(target),shell=document.createElement('div');
+    let model=deviceModel(target);
+    const shell=document.createElement('div');
     shell.className='board-runtime-device';
     shell.innerHTML='<div class="device '+model.name+'"><div class="device-frame"><div class="device-screen board-runtime-screen"></div></div>'+
       ['stripe','header','sensors','btns','power','home'].map(part=>'<div class="device-'+part+'" aria-hidden="true"></div>').join('')+'</div>';
     const device=shell.firstElementChild,screen=shell.querySelector('.device-screen');
+    let apply;
     if(fit){
-      const apply=()=>{
+      apply=()=>{
         if(!shell.isConnected){if(shell.dataset.mounted){removeEventListener('resize',apply);observer.disconnect();}return;}
         shell.dataset.mounted='1';
         if(!shell.clientWidth)return;
@@ -580,7 +582,13 @@
       const observer=new ResizeObserver(apply);
       observer.observe(shell);addEventListener('resize',apply);
     }
-    return {shell,screen,model};
+    function setDevice(target){
+      const next=deviceModel(target);
+      device.classList.replace(model.name,next.name);
+      model=next;
+      apply?.();
+    }
+    return {shell,screen,get model(){return model;},setDevice};
   }
 
   function createFullPreview(host, titleId, render=(preview,frame)=>showFrame(preview,frame.html,frame.fontId),device=false) {
@@ -1180,9 +1188,26 @@
         const phone=['ios','android'].includes(project.target);
         panel.innerHTML='<dialog open class="board-runtime-player" aria-label="'+ui('앱 실행','Run app')+'"><div class="board-run-tools"><span></span><button type="button" data-expand-app></button></div><div class="board-run-canvas"></div></dialog>';
         const player=panel.querySelector('dialog'),expand=player.querySelector('[data-expand-app]'),stage=player.querySelector('.board-run-canvas');
-        if(phone)stage.append(deviceShell(project.target).shell);
-        else stage.innerHTML='<div class="board-runtime-web"><div class="board-runtime-screen"></div></div>';
-        player.querySelector('.board-run-tools span').textContent=phone?(project.target==='ios'?'iOS':'Android')+' · '+ui('앱 미리보기','App preview'):ui('웹 미리보기','Web preview');
+        const caption=player.querySelector('.board-run-tools span');
+        if(phone){
+          const preview=deviceShell(project.target);
+          stage.append(preview.shell);
+          if(project.mobileReviewVersion===1){
+            const label=document.createElement('label'),select=document.createElement('select');
+            label.className='board-device-picker';
+            label.textContent=ui('미리보기 기기','Preview device');
+            for(const target of Object.keys(deviceModels)) select.add(new Option(deviceModel(target).label,target));
+            select.value=project.target;
+            select.onchange=()=>preview.setDevice(select.value);
+            label.append(select);
+            caption.replaceWith(label);
+          }else{
+            caption.textContent=(project.target==='ios'?'iOS':'Android')+' · '+ui('앱 미리보기','App preview');
+          }
+        }else{
+          stage.innerHTML='<div class="board-runtime-web"><div class="board-runtime-screen"></div></div>';
+          caption.textContent=ui('웹 미리보기','Web preview');
+        }
         const expandText=()=>{const large=player.matches(':modal');expand.setAttribute('aria-expanded',String(large));expand.textContent=large?ui('닫기','Close'):ui('크게 보기','Expand');};
         const collapse=()=>{player.close();player.setAttribute('open','');expandText();expand.focus({preventScroll:true});};
         expand.onclick=()=>{if(player.matches(':modal'))collapse();else{player.removeAttribute('open');player.showModal();expandText();}};
@@ -1197,5 +1222,5 @@
     return ()=>{releaseFigma?.();for(const release of releases)release();host.replaceChildren();};
   }
 
-  window.OfficeBoard = Object.freeze({mount,coverFor,mountCovers,mountCandidates,deviceShell});
+  window.OfficeBoard = Object.freeze({mount,coverFor,mountCovers,mountCandidates,deviceShell,deviceModel});
 })();
