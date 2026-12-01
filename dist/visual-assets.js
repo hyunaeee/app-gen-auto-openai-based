@@ -9,7 +9,7 @@
     for(const slot of slots){
       if(!slot||!validId(slot.id)||ids.has(slot.id)||!screens.includes(slot.screen)||!bounded(slot.screen,500)||
         !kinds.includes(slot.kind)||!aspects.includes(slot.aspect)||!bounded(slot.subject,500)||!bounded(slot.alt,240)||
-        slot.kind==='icon'&&slot.aspect!=='square')return false;
+        slot.kind==='icon'&&slot.aspect!=='square'||![undefined,true,false].includes(slot.cutout))return false;
       ids.add(slot.id);
     }
     return true;
@@ -29,7 +29,7 @@
   const checkedFiles=new WeakMap();
   function validFile(file,id){
     if(!file||!validId(id)||file.assetId!==id||file.stage!=='visual-asset'||!bounded(file.alt,240))return false;
-    if(file.provider==='higgsfield'?file.model!=='nano_banana_pro'||file.workspaceType!=='private':
+    if(file.provider==='codex'?file.model!=='chatgpt-image':file.provider==='higgsfield'?file.model!=='nano_banana_pro'||file.workspaceType!=='private':
       file.provider!=='openai'||file.model!=='gpt-image-2')return false;
     const url=file.dataUrl;
     if(typeof url!=='string'||url.length>1_000_000)return false;

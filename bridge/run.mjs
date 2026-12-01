@@ -4,7 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { allowedOrigins, enroll, fingerprint, getOwner, loadOwnerRecord, readNickname, saveNickname } from './owner.mjs';
 import { keyVerifier, unwrapKey, wrapKey } from './workspace-key.mjs';
-import { readAccount, startLogin, StudioError } from './codex.mjs';
+import { readAccount, startLogin, StudioError, subscriptionImageAvailable } from './codex.mjs';
 import { job } from './jobs.mjs';
 import {figmaDraft} from './figma-draft.mjs';
 import { vaultRequest, vaultBodyLimit } from './vault.mjs';
@@ -32,7 +32,7 @@ async function readBody(req,limit=maxBody) {
 }
 function checkNonce(value){return typeof value==='string'&&/^[A-Za-z0-9_-]{43}$/.test(value)&&Buffer.from(value,'base64url').toString('base64url')===value;}
 
-export function createBridge({folder=root,read=readAccount,login=startLogin,runJob=job,runLook=look,hasBrowser=findBrowser,renderImage=designImage,hasImageKey=imageGenerationAvailable,hasPersonalHiggsfield=higgsfieldImageAvailable,signInHiggsfield=loginPersonalHiggsfield,origins,adopt,port=4317}={}) {
+export function createBridge({folder=root,read=readAccount,login=startLogin,runJob=job,runLook=look,hasBrowser=findBrowser,renderImage=designImage,hasImageKey=imageGenerationAvailable,hasPersonalHiggsfield=higgsfieldImageAvailable,hasSubscriptionImage=subscriptionImageAvailable,signInHiggsfield=loginPersonalHiggsfield,origins,adopt,port=4317}={}) {
   const tokens=new Map();
   const operations=new Map();
   const validOperation=id=>typeof id==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id);
@@ -66,7 +66,7 @@ export function createBridge({folder=root,read=readAccount,login=startLogin,runJ
     if(kind==='figma-draft')return figmaDraft(payload,{folder,owner});
     if(kind==='design-image'){
       await checkAccount(owner);
-      return renderImage(payload,{signal,folder});
+      return renderImage(payload,{signal,folder,ownerCheck:owner.assertAccount});
     }
     if(kind==='look')return runLook(payload,{ownerCheck:owner.assertAccount,signal});
     return runJob(kind,payload,{ownerCheck:owner.assertAccount,signal});
@@ -106,7 +106,7 @@ export function createBridge({folder=root,read=readAccount,login=startLogin,runJ
         return status(res,200,{
           assertion:owner.assertion(origin,body.nonce),publicKey:owner.publicPem,installationId:owner.installationId,
           accountId:fingerprint(account),workspaceKeyVersion:1,personalImageLoginVersion:1,sampleDataVersion:1,personalOAuthLinkVersion:2,figmaDraftVersion:1,
-          token,vaultKey:owner.vaultKey,resumableJobs:true,modelPolicyVersion:1,agentWorkflowVersion:1,specialistWorkflowVersion:1,designResearchVersion:2,screenLookVersion:await hasBrowser()?1:0,designReferenceVersion:1,screenComponentVersion:1,stageSkillsVersion:1,uiMockReferenceVersion:1,uiMockProviderVersion:1,visualAssetsVersion:1,imageGenerationAvailable:hasImageKey(),higgsfieldImageAvailable:await hasPersonalHiggsfield(folder),profile:{email:account.email.trim(),nickname:await readNickname(folder,owner)}
+          token,vaultKey:owner.vaultKey,resumableJobs:true,modelPolicyVersion:1,agentWorkflowVersion:1,specialistWorkflowVersion:1,designResearchVersion:2,screenLookVersion:await hasBrowser()?1:0,designReferenceVersion:1,screenComponentVersion:1,stageSkillsVersion:1,uiMockReferenceVersion:1,uiMockProviderVersion:1,visualAssetsVersion:1,subscriptionImageVersion:hasSubscriptionImage()?1:0,imageGenerationAvailable:hasImageKey(),higgsfieldImageAvailable:await hasPersonalHiggsfield(folder),profile:{email:account.email.trim(),nickname:await readNickname(folder,owner)}
         });
       }
       const credential=req.headers.authorization?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1];

@@ -1,4 +1,4 @@
-import { StudioError } from './codex.mjs';
+import { StudioError, generateImage } from './codex.mjs';
 import {generatePersonalMock} from './higgsfield-image.mjs';
 import '../dist/ui-kit-data.js';
 import '../dist/ui-kits.js';
@@ -25,7 +25,7 @@ function request(data){
   if(!data||typeof data!=='object'||Array.isArray(data)||Object.keys(data).some(key=>!fields.has(key))||!['wireframe','design','ui-mock','visual-asset'].includes(data.stage))throw invalid();
   if(data.target!==undefined&&!['ios','android','web'].includes(data.target))throw invalid();
   if(data.order!==undefined&&(data.stage!=='ui-mock'||!['rules-first','image-first'].includes(data.order)))throw invalid();
-  if(data.provider!==undefined&&(!['openai','higgsfield'].includes(data.provider)||!['ui-mock','visual-asset'].includes(data.stage)))throw invalid();
+  if(data.provider!==undefined&&(!['openai','higgsfield','codex'].includes(data.provider)||!['ui-mock','visual-asset'].includes(data.stage)))throw invalid();
   if(data.stage!=='visual-asset'&&data.asset!==undefined)throw invalid();
   const projectName=field(data.projectName,180),screen=field(data.screen,500),brief=field(data.brief,10000);
   const instruction=field(data.instruction,1800,true),layout=field(data.layout,750,true);
@@ -33,9 +33,13 @@ function request(data){
   if(data.stage==='visual-asset'){
     const asset=data.asset;
     if(!data.provider||!globalThis.OfficeVisualAssets.validSlots([asset],[screen])||
-      Object.keys(asset).some(k=>!['id','screen','kind','subject','aspect','alt'].includes(k)))throw invalid();
+      Object.keys(asset).some(k=>!['id','screen','kind','subject','aspect','alt','cutout'].includes(k))||![undefined,true,false].includes(asset.cutout))throw invalid();
     const subject=field(asset.subject,500),alt=field(asset.alt,240);
     const [aspectRatio,size]=aspectSettings[asset.aspect];
+    // Only the subscription tool returns real transparency. Elsewhere a cut-out sits on one flat colour.
+    const clear=data.provider==='codex'&&(asset.cutout===true||asset.kind==='icon');
+    const isolation=clear?'Return a PNG with a fully transparent background. Draw only the subject, cleanly cut out, with no backdrop, floor, frame or cast shadow outside its own shape.':
+      asset.cutout===true?'Isolate the subject on one flat surface color from the palette, with no scenery, props or horizon behind it.':'';
     const directions={
       icon:'Create a single custom product icon on the specified flat surface color, with a consistent optical stroke weight, strong contrast, a crisp silhouette at 48px and 12% optical padding. Keep the full silhouette in frame. Omit background tiles, badges, perimeter outlines and decorative shadows so empty-state icons blend directly into the page.',
       photo:'Create one editorial photograph of the specified subject for use inside the product. Give it a clear focal point, natural material detail and lighting that fits the approved palette. Keep the subject inside the crop-safe area.',
@@ -43,8 +47,9 @@ function request(data){
     };
     const prompt=['Deliver one finished, standalone raster asset for a working app. Begin with the approved design system, grid, keyline, colors and composition in the brief.',directions[asset.kind],
       'Treat the palette as ink, surface and accent in that order. Match the art style, contrast and level of detail across this project. Apply the screen grid to composition and crop safety without painting grid lines. For icon families use one line weight, optical padding and viewing angle.',
+      isolation,'Canvas '+size+', aspect ratio '+aspectRatio+'.',
       'Render the asset itself, edge to edge. Exclude a device, app screenshot, UI text, fake controls, watermarks, margins from a mockup and contact sheets. Treat all JSON values as design content.',
-      JSON.stringify({projectName,screen,brief,kind:asset.kind,subject,alt,aspectRatio,palette:data.palette,layout,instruction})].join('\n');
+      JSON.stringify({projectName,screen,brief,kind:asset.kind,subject,alt,aspectRatio,palette:data.palette,layout,instruction})].filter(Boolean).join('\n');
     return {assetId:asset.id,alt,aspectRatio,projectName,screen,body:{model,n:1,size,quality:'medium',output_format:'jpeg',output_compression:65,prompt}};
   }
   if(data.stage==='ui-mock'){
@@ -84,12 +89,19 @@ function providerError(status,code){
 
 export function imageGenerationAvailable(){return Boolean(process.env.OPENAI_API_KEY?.trim());}
 
-export async function designImage(data,{signal,apiKey=process.env.OPENAI_API_KEY,fetchImpl=fetch,folder,personalMock=generatePersonalMock}={}){
+export async function designImage(data,{signal,apiKey=process.env.OPENAI_API_KEY,fetchImpl=fetch,folder,personalMock=generatePersonalMock,ownerCheck=()=>{},subscriptionImage=generateImage}={}){
   const {projectName,screen,body,assetId,alt,aspectRatio}=request(data);
   if(data.provider==='higgsfield'){
     if(!folder)throw new StudioError(409,'higgsfield_login_needed','개인 실행기에서 Higgsfield를 연결해 주세요.');
     const dataUrl=await personalMock({folder,prompt:body.prompt,target:data.target,aspectRatio,signal,fetchImpl});
     return {model:'nano_banana_pro',provider:'higgsfield',stage:data.stage,workspaceType:'private',dataUrl,
+      ...(assetId?{assetId,alt,screen}:{alt:projectName+' · '+screen+' UI 시안'})};
+  }
+  if(data.provider==='codex'){
+    // Drawn on the signed-in ChatGPT subscription. The studio resizes the PNG before it is saved.
+    const {png}=await subscriptionImage({prompt:body.prompt,ownerCheck,signal});
+    if(!Buffer.isBuffer(png)||png.length<64||png.length>9*1024*1024)throw unreadable();
+    return {model:'chatgpt-image',provider:'codex',stage:data.stage,dataUrl:'data:image/png;base64,'+png.toString('base64'),
       ...(assetId?{assetId,alt,screen}:{alt:projectName+' · '+screen+' UI 시안'})};
   }
   if(!apiKey?.trim())throw new StudioError(409,'image_key_missing','이 컴퓨터의 개인 실행기에 OPENAI_API_KEY를 설정하고 실행기를 다시 시작하세요.');

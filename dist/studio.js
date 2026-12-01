@@ -157,7 +157,7 @@
   }
   function mockProviders(){
     const w=C.workspace;
-    return {higgsfield:w?.uiMockProviderVersion===1&&w.higgsfieldImageAvailable===true,openai:w?.imageGenerationAvailable===true};
+    return {codex:w?.uiMockProviderVersion===1&&w.subscriptionImageVersion===1,higgsfield:w?.uiMockProviderVersion===1&&w.higgsfieldImageAvailable===true,openai:w?.imageGenerationAvailable===true};
   }
   function mockRequest(p){
     const spec=getSpec(p),selected=design(designPreview(p));
@@ -1315,8 +1315,8 @@
       const priorProvider=previous?.request?.provider||'openai';
       if(resume&&!insideRun&&priorProvider!==provider)throw Error(t('먼저 이전에 선택한 모델로 요청 결과를 확인하세요.','Check the pending request with its original model first.'));
       if(resume)provider=priorProvider;
-      const model=provider==='higgsfield'?'Nano Banana Pro':'GPT Image 2';
-      if(C.workspace?.uiMockReferenceVersion!==1||provider==='higgsfield'&&C.workspace.uiMockProviderVersion!==1||!(resume||mockProviders()[provider]))throw Error(t(model+'을 개인 실행기에 연결하거나 UI 시안을 직접 첨부하세요.','Connect '+model+' to your launcher or attach a UI reference.'));
+      const model=provider==='codex'?t('ChatGPT 구독 이미지 생성','ChatGPT subscription images'):provider==='higgsfield'?'Nano Banana Pro':'GPT Image 2';
+      if(C.workspace?.uiMockReferenceVersion!==1||provider!=='openai'&&C.workspace.uiMockProviderVersion!==1||!(resume||mockProviders()[provider]))throw Error(t(model+'을 개인 실행기에 연결하거나 UI 시안을 직접 첨부하세요.','Connect '+model+' to your launcher or attach a UI reference.'));
       const request=resume?previous.request:{...mockRequest(p),...(C.workspace.uiMockProviderVersion===1?{provider}:{})};
       const event=history.start(p,{stage:3,key:'ui-mock',kind:'image',title:t('첫 화면 시안 생성','First screen mockup')+' · '+model,detail:request.screen});
       const operationId=resume?previous.operationId:event.id;
@@ -1326,7 +1326,7 @@
         update('working');await storage.save(p);render();
         const asset=await C.api('design-image',request,p.id,Boolean(resume),operationId);
         const mime=typeof asset?.dataUrl==='string'&&/^data:(image\/(?:png|jpeg));base64,/.exec(asset.dataUrl);
-        if(!mime||asset.stage!=='ui-mock'||asset.model!==(provider==='higgsfield'?'nano_banana_pro':'gpt-image-2'))throw Error(t('선택한 모델의 시안 이미지를 확인할 수 없어요.','The selected model did not return a usable mockup.'));
+        if(!mime||asset.stage!=='ui-mock'||asset.model!==visuals.modelId(provider))throw Error(t('선택한 모델의 시안 이미지를 확인할 수 없어요.','The selected model did not return a usable mockup.'));
         const bytes=Uint8Array.from(atob(asset.dataUrl.slice(mime[0].length)),c=>c.charCodeAt(0));
         const budget=Math.floor((3*1024*1024-1024-new TextEncoder().encode(JSON.stringify({...p,uiMockReference:undefined})).length)*.75);
         const reference=await window.OfficeUIMockPicker.prepare(new File([bytes],'first-screen',{type:mime[1]}),budget);
@@ -1347,7 +1347,7 @@
   window.addEventListener('mo-mock-error',e=>{if(typeof e.detail==='string')say(e.detail);});
   window.addEventListener('mo-image-account-connected',()=>render());
   function visualProvider(p){
-    return visualProviders.get(p.id)||p.visualAssetApproval?.provider||(visuals.available(C.workspace,'openai')&&!visuals.available(C.workspace,'higgsfield')?'openai':'higgsfield');
+    return visualProviders.get(p.id)||p.visualAssetApproval?.provider||(visuals.available(C.workspace,'codex')?'codex':visuals.available(C.workspace,'openai')&&!visuals.available(C.workspace,'higgsfield')?'openai':'higgsfield');
   }
   function visualPanel(p){
     return visuals.panel(p,design(designPreview(p)),C.workspace,Boolean(runId||imageWork.has(p.id)),visualProvider(p));
@@ -1380,7 +1380,7 @@
     try{
       const asset=await withLiveAssignment(p,visuals.model(provider),slot.screen+' · '+slot.subject,()=>C.api('design-image',request,p.id,Boolean(resume),operationId));
       const mime=/^data:(image\/(?:png|jpeg|webp));base64,/.exec(asset?.dataUrl||'');
-      if(!mime||asset.assetId!==slot.id||asset.stage!=='visual-asset'||asset.provider!==provider||asset.model!==(provider==='higgsfield'?'nano_banana_pro':'gpt-image-2')||provider==='higgsfield'&&asset.workspaceType!=='private')throw Error(t('생성 모델과 개인 작업실을 확인할 수 없습니다.','Could not verify the image model and workspace.'));
+      if(!mime||asset.assetId!==slot.id||asset.stage!=='visual-asset'||asset.provider!==provider||asset.model!==visuals.modelId(provider)||provider==='higgsfield'&&asset.workspaceType!=='private')throw Error(t('생성 모델과 개인 작업실을 확인할 수 없습니다.','Could not verify the image model and workspace.'));
       received=true;
       const bytes=Uint8Array.from(atob(asset.dataUrl.slice(mime[0].length)),c=>c.charCodeAt(0));
       const output=await window.OfficeUIMockPicker.prepare(new File([bytes],slot.id,{type:mime[1]}),budget,true);
@@ -1420,6 +1420,9 @@
       }
     }
     if(!slots)throw artworkWaiting('기획 단계에서 화면별 이미지 목록을 요청해 주세요.','Request a screen artwork list in the planning stage.');
+    // With no image settings chosen, pictures are drawn on the ChatGPT subscription, six per build at most.
+    const unattended=visuals.automatic(C.workspace);
+    if(unattended&&(!p.visualAssetApproval||p.visualAssetApproval.auto===true)&&slots.some(slot=>!visuals.saved(p,slot,d))){p.visualAssetApproval=unattended;await storage.save(p);}
     for(const slot of slots){
       if(visuals.saved(p,slot,d)&&!visuals.pending(p.imageAttempts?.[visuals.attemptKey(slot.id)]))continue;
       if(!visuals.pending(p.imageAttempts?.[visuals.attemptKey(slot.id)])&&!p.visualAssetApproval?.remaining)

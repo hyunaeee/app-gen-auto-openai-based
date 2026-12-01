@@ -29,7 +29,7 @@
     }
     if([p.log,p.modelUsage,p.specialistRuns].some(rows=>rows?.some(row=>!isObject(row))))throw invalid();
     if(p.uiMockReference!=null && !globalThis.OfficeUIMock?.valid(p.uiMockReference))throw invalid();
-    if(p.uiMockProvider!=null&&!['higgsfield','openai'].includes(p.uiMockProvider))throw invalid();
+    if(p.uiMockProvider!=null&&!['codex','higgsfield','openai'].includes(p.uiMockProvider))throw invalid();
     if(p.uiMockOrder!=null&&!['rules-first','image-first'].includes(p.uiMockOrder))throw invalid();
     if(p.uiMockRules!=null&&!globalThis.OfficeUIMock?.validRules(p.uiMockRules,p.uiMockReference?.digest))throw invalid();
     if(p.visualAssetsVersion!=null&&p.visualAssetsVersion!==1)throw invalid();

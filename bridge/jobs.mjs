@@ -29,7 +29,7 @@ const object=(properties)=>({type:'object',properties,required:Object.keys(prope
 const triggerKinds=['item','button','field','none'];
 const flowStep=object({screen:string,action:string,trigger:object({kind:{type:'string',enum:triggerKinds},label:string})});
 const spec=object({name:string,audience:string,features:list(string),screens:list(string),description:string,userFlow:list(flowStep),...detailSchema});
-const assetSlot=object({id:string,screen:string,kind:{type:'string',enum:['photo','illustration','icon']},subject:string,aspect:{type:'string',enum:['landscape','portrait','square']},alt:string});
+const assetSlot=object({id:string,screen:string,kind:{type:'string',enum:['photo','illustration','icon']},subject:string,aspect:{type:'string',enum:['landscape','portrait','square']},alt:string,cutout:{type:'boolean'}});
 const question=object({id:string,label:string,options:list(string)});
 const source=object({title:string,url:string,claim:string,evidence:string});
 const integer={type:'integer'};
@@ -89,7 +89,7 @@ function cleanSpec(value,required=false,requireVisuals=false,requireSamples=fals
   }
   if(requireVisuals||value.visualAssets!==undefined){
     if(!globalThis.OfficeVisualAssets.validSlots(value.visualAssets,result.screens))throw fail();
-    result.visualAssets=value.visualAssets.map(({id,screen,kind,subject,aspect,alt})=>({id,screen,kind,subject,aspect,alt}));
+    result.visualAssets=value.visualAssets.map(({id,screen,kind,subject,aspect,alt,cutout})=>({id,screen,kind,subject,aspect,alt,...(cutout===true?{cutout:true}:{})}));
   }
   if(value.userFlow===undefined)return result;
   if(!Array.isArray(value.userFlow)||value.userFlow.length<2||value.userFlow.length>6)throw fail();
@@ -329,7 +329,7 @@ export async function job(kind,data,{runModel=generate,readDesign=designLookup,f
   if(kind==='build'&&input.spec?.sampleData?.collections.length)directions+=' '+sampleBuildBrief;
   const assetBuild=input.visualAssetsVersion===1&&kind==='build'&&input.phase!=='prototype';
   if(assetBuild&&!Array.isArray(input.spec?.visualAssets))throw fail();
-  if(assetPlan)directions+=' spec.visualAssets에 완성 앱의 모든 사진, 삽화, 표지, 아바타와 48px 이상의 기능·카테고리 아이콘을 화면별로 기획하세요. 같은 소재를 재사용할 때만 하나의 id를 공유하세요. id는 영문 소문자로 시작하고 소문자·숫자·하이픈만 64자까지 씁니다. screen에는 최초 사용 화면 이름을 정확히 넣으세요. kind는 photo, illustration, icon 중 하나입니다. subject에 이 서비스에서 묘사할 구체적 대상, 시점과 쓰임을 적고 alt는 짧은 한국어 대체 텍스트로 쓰세요. aspect는 landscape, portrait 또는 square이며 아이콘은 square입니다. 기획안에는 서로 다른 소재를 최대 48개까지 담을 수 있습니다. 생성은 이후 여섯 개 단위로 진행합니다. 여섯 개를 넘어도 누락하지 마세요. 작은 탐색 아이콘, 데이터 차트, 실제 지도, 이용자가 직접 올릴 자료는 생성 대상에서 제외하세요. 이미지가 필요 없는 도구는 빈 배열을 반환하세요.';
+  if(assetPlan)directions+=' spec.visualAssets에 완성 앱의 모든 사진, 삽화, 표지, 아바타와 48px 이상의 기능·카테고리 아이콘을 화면별로 기획하세요. 같은 소재를 재사용할 때만 하나의 id를 공유하세요. id는 영문 소문자로 시작하고 소문자·숫자·하이픈만 64자까지 씁니다. screen에는 최초 사용 화면 이름을 정확히 넣으세요. kind는 photo, illustration, icon 중 하나입니다. subject에 이 서비스에서 묘사할 구체적 대상, 시점과 쓰임을 적고 alt는 짧은 한국어 대체 텍스트로 쓰세요. aspect는 landscape, portrait 또는 square이며 아이콘은 square입니다. 기획안에는 서로 다른 소재를 최대 48개까지 담을 수 있습니다. 생성은 이후 여섯 개 단위로 진행합니다. 여섯 개를 넘어도 누락하지 마세요. 작은 탐색 아이콘, 데이터 차트, 실제 지도, 이용자가 직접 올릴 자료는 생성 대상에서 제외하세요. cutout은 배경 없이 대상만 오려서 색 면이나 다른 요소 위에 얹을 그림이면 true로 하세요. 제품 한 개, 음식 한 접시, 인물이나 사물 하나를 떼어 놓는 그림이 여기에 해당합니다. 장면 전체를 담는 사진과 배경이 있는 삽화는 false입니다. 이미지가 필요 없는 도구는 빈 배열을 반환하세요.'+(sitePage?' 한 장짜리 소개 사이트의 이미지는 여섯 개 이하로 기획하세요. 첫 구간의 대표 사진 한 장을 먼저 정하고, 나머지는 구간의 내용을 실제로 보여 주는 자리에만 두세요.':'');
   if(kind==='specialist'){
     const role=globalThis.OfficeTeam.members.find(m=>m.id===input.roleId);
     directions=rules+'이번 호출의 독립 담당 직무는 '+role.title+'입니다. 담당 범위: '+role.assignment+' 담당 산출물: '+role.output+
@@ -377,7 +377,7 @@ export async function job(kind,data,{runModel=generate,readDesign=designLookup,f
     directions+=' artDirection에 담긴 각 화면의 시선 순서와 구체적인 배치 지침을 실제 CSS로 구현하세요. 사용자가 승인한 디자인 토큰을 유지하고, 표지·목록·양식은 쓰임에 따라 밀도를 다르게 하세요. '+(assetBuild?'':'사진을 넓은 면으로 쓰는 곳에는 data-mo-image-slot="design"과 data-mo-image-fit="cover"를 같은 요소에 표시하고 --mo-image-ratio, --mo-image-position으로 크롭을 정하세요. 사진이 없을 때에도 빈 프레임을 남기지 마세요.');
     if(!sitePage)input.componentCatalog=components.catalog();
     if(!sitePage)directions+=' screenComponents는 승인한 화면에 어울리는 내장 컴포넌트 목록입니다. index를 같은 data-office-screen 번호에 대응시켜 각 화면에서 실제 레코드·양식·요약 등 의미에 맞는 컨테이너에 data-mo-component="auto"를 붙이세요. 첫 레코드만이 아니라 같은 컬렉션의 각 항목과 동적 생성 템플릿에도 적용하세요. 화면 안에서도 역할이 다른 카드나 입력 그룹에는 componentCatalog에서 맞는 kind를 골라 명시하세요. 데이터가 있는 제목·날짜·수치·상태 요소에 data-mo-part="title", "date", "value", "status"를 표시할 수 있고, 비주얼이 필요한 카드에는 빈 <span data-mo-slot="visual"></span>을 둘 수 있습니다. 앱에 실제 제목, 데이터, 원래 입력·버튼·점유 상태를 그대로 작성하세요. 역할을 채우려고 가짜 레코드, 빈 카드, 클릭되지 않는 컨트롤을 추가하지 마세요. 내장 라이브러리가 실제 컴포넌트를 오프라인으로 렌더하므로 data-mo-rendered 속성, 해당 엔진 스크립트·CSS는 작성하지 마세요. Figma 프레임이 있으면 그 디자인과 정보 우선순위를 존중하세요. 새로 연결할 계정은 필요하지 않습니다.';
-    if(assetBuild)directions+=' 최종 이미지에는 spec.visualAssets 목록을 사용하세요. 모든 id에 대해 기획한 data-office-screen 화면의 정적 HTML에 <img data-mo-asset="id" alt="기획한 대체 텍스트">를 실제 쓰일 위치에 두세요. 같은 이미지는 다른 화면에서 재사용해도 됩니다. 스튜디오가 파일을 연결하므로 src, srcset과 이미지 주소를 넣지 마세요. 아이콘은 정사각형 contain, 사진은 적합한 object-fit·object-position을 쓰고 반응형 크기와 비율을 명시하세요. 명암이 구분되는 바탕 위에 놓으세요. 실제 사용자 업로드를 받는 빈 img만 data-mo-user-media로 표시하세요. 큰 이미지나 아이콘을 자체 SVG·캔버스·CSS 그림·이모지·가짜 썸네일로 대신 그리지 마세요. 작은 탐색 기호, 실제 데이터 차트와 지도를 구현할 수 있습니다. 일반 컴포넌트의 장식용 data-mo-slot="visual"과 기존 대표 이미지 data-mo-image-slot은 생략하세요.';
+    if(assetBuild)directions+=' 최종 이미지에는 spec.visualAssets 목록을 사용하세요. 모든 id에 대해 기획한 data-office-screen 화면의 정적 HTML에 <img data-mo-asset="id" alt="기획한 대체 텍스트">를 실제 쓰일 위치에 두세요. 같은 이미지는 다른 화면에서 재사용해도 됩니다. 스튜디오가 파일을 연결하므로 src, srcset과 이미지 주소를 넣지 마세요. 아이콘은 정사각형 contain, 사진은 적합한 object-fit·object-position을 쓰고 반응형 크기와 비율을 명시하세요. 명암이 구분되는 바탕 위에 놓으세요. 실제 사용자 업로드를 받는 빈 img만 data-mo-user-media로 표시하세요. 큰 이미지나 아이콘을 자체 SVG·캔버스·CSS 그림·이모지·가짜 썸네일로 대신 그리지 마세요. 작은 탐색 기호, 실제 데이터 차트와 지도를 구현할 수 있습니다. 일반 컴포넌트의 장식용 data-mo-slot="visual"과 기존 대표 이미지 data-mo-image-slot은 생략하세요. spec.visualAssets에서 cutout이 true인 이미지는 배경이 투명한 그림입니다. object-fit: contain으로 전체가 보이게 두고, 뒤에 색 면을 깔아 대상이 떠 보이게 하세요. 모서리를 자르거나 테두리 상자에 가두지 마세요.';
     else directions+=' 첫 화면에 이미지 자료가 필요한 경우 승인된 lead 구역의 콘텐츠에 맞는 위치에 <div data-mo-image-slot="design"></div>를 두세요. 저장된 시각 자료는 스튜디오가 삽입합니다. 빈 자리에 가짜 버튼, 가짜 이미지나 외부 src를 그리지 마세요.';
     input.layoutGrid=globalThis.OfficeDesignLibrary.layoutGrid;
     directions+=input.uiMockRules?' 첫 화면의 실제 콘텐츠 래퍼에 mo-screen-grid를 붙이고 이미지에서 추정한 좌우 여백·간격을 CSS로 설정하세요. 이미지로 판단할 수 없는 수치와 다른 화면 너비의 반응형 규칙은 layoutGrid를 활용하세요.':

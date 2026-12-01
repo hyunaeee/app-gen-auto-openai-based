@@ -2,13 +2,17 @@
   'use strict';
   const t=(ko,en)=>globalThis.OfficeLocale?.t(ko,en)??ko;
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const model=id=>id==='higgsfield'?'Higgsfield · Nano Banana Pro':'OpenAI · GPT Image 2';
+  const model=id=>id==='codex'?t('ChatGPT 구독 · 이미지 생성','ChatGPT subscription · image generation'):id==='higgsfield'?'Higgsfield · Nano Banana Pro':'OpenAI · GPT Image 2';
+  const modelId=id=>id==='codex'?'chatgpt-image':id==='higgsfield'?'nano_banana_pro':'gpt-image-2';
+  const providers=['codex','higgsfield','openai'];
   const limit=6;
   const planLimit=48;
   const kinds={icon:['큰 아이콘','Large icon'],photo:['사진','Photo'],illustration:['일러스트','Illustration']};
-  const available=(w,id)=>w?.visualAssetsVersion===1&&(id==='higgsfield'?w.higgsfieldImageAvailable===true:w.imageGenerationAvailable===true);
+  const available=(w,id)=>w?.visualAssetsVersion===1&&(id==='codex'?w.subscriptionImageVersion===1:id==='higgsfield'?w.higgsfieldImageAvailable===true:w.imageGenerationAvailable===true);
+  // The subscription adds no charge, so a project that has no image settings yet uses it without asking.
+  const automatic=w=>available(w,'codex')?{provider:'codex',limit,remaining:limit,auto:true}:null;
   const connect=w=>!w?.higgsfieldImageAvailable&&w?.personalImageLoginVersion===1?'<button type="button" class="quiet" data-personal-image-connect>'+t('Higgsfield 개인 계정 연결','Connect personal Higgsfield')+'</button>':'';
-  const price=id=>id==='higgsfield'?t('Higgsfield 개인 워크스페이스의 크레딧을 씁니다.','Uses credits from your personal Higgsfield workspace.'):t('실행기에 연결한 OpenAI API 계정에 청구됩니다.','Billed to the OpenAI API account connected to your launcher.');
+  const price=id=>id==='codex'?t('추가 요금 없이 연결한 ChatGPT 구독의 사용 한도를 씁니다.','Uses the connected ChatGPT subscription allowance at no extra charge.'):id==='higgsfield'?t('Higgsfield 개인 워크스페이스의 크레딧을 씁니다.','Uses credits from your personal Higgsfield workspace.'):t('실행기에 연결한 OpenAI API 계정에 청구됩니다.','Billed to the OpenAI API account connected to your launcher.');
   const pending=attempt=>['working','interrupted'].includes(attempt?.status);
   const attemptKey=id=>'visual-'+id;
   function inventory(p){
@@ -35,10 +39,10 @@
     return [p.visualAssetFiles?.[slot.id],p.visualAssetDraftFiles?.[slot.id]].find(file=>fontless(file?.designKey)===key&&globalThis.OfficeVisualAssets.validFile(file,slot.id));
   }
   function options(w,selected){
-    return ['higgsfield','openai'].map(id=>'<option value="'+id+'" '+(selected===id?'selected ':'')+(available(w,id)?'':'disabled')+'>'+model(id)+(available(w,id)?'':t(' · 미연결',' · disconnected'))+'</option>').join('');
+    return providers.map(id=>'<option value="'+id+'" '+(selected===id?'selected ':'')+(available(w,id)?'':'disabled')+'>'+model(id)+(available(w,id)?'':t(' · 미연결',' · disconnected'))+'</option>').join('');
   }
   const prefKey=w=>w?.subject?'mo.design-defaults.v1.'+w.subject:null;
-  const validDefaults=value=>value&&['higgsfield','openai'].includes(value.provider)&&[limit,planLimit].includes(value.limit)&&typeof value.mock==='boolean';
+  const validDefaults=value=>value&&providers.includes(value.provider)&&[limit,planLimit].includes(value.limit)&&typeof value.mock==='boolean';
   function defaults(w){
     try{
       const key=prefKey(w),saved=key&&JSON.parse(localStorage.getItem(key));
@@ -102,5 +106,5 @@
     if(room<12*1024)throw Error(t('그림을 저장할 공간이 부족합니다. 프로젝트 저장 공간을 확인해 주세요.','There is too little space for this image. Check your project storage.'));
     return Math.min(240*1024,room);
   }
-  globalThis.OfficeProjectVisuals={limit,planLimit,model,defaults,setDefaults,validDefaults,approval,price,panel,inventory,saved,matchingFile,signature,available,request,budget,pending,attemptKey};
+  globalThis.OfficeProjectVisuals={limit,planLimit,model,modelId,automatic,defaults,setDefaults,validDefaults,approval,price,panel,inventory,saved,matchingFile,signature,available,request,budget,pending,attemptKey};
 })();
