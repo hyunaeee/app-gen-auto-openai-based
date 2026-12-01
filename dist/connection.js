@@ -99,6 +99,7 @@
     current.uiMockReferenceVersion=data.uiMockReferenceVersion===1?1:0;
     current.uiMockProviderVersion=data.uiMockProviderVersion===1?1:0;
     current.visualAssetsVersion=data.visualAssetsVersion===1?1:0;
+    current.subscriptionImageVersion=data.subscriptionImageVersion===1?1:0;
     current.sampleDataVersion=data.sampleDataVersion===1?1:0;
     current.personalImageLoginVersion=data.personalImageLoginVersion===1?1:0;
     current.personalOAuthLinkVersion=Number.isSafeInteger(data.personalOAuthLinkVersion)?data.personalOAuthLinkVersion:0;
@@ -248,7 +249,7 @@
     get workspace(){
       if(!current)return null;
       const {subject,role,isOwner,cloudAvailable,backupEnabled,profile,profileStatus,modelPolicyVersion,agentWorkflowVersion,specialistWorkflowVersion,designResearchVersion,designReferenceVersion,screenComponentVersion,stageSkillsVersion,uiMockReferenceVersion,imageGenerationAvailable,uiMockProviderVersion,visualAssetsVersion,higgsfieldImageAvailable,figmaDraftVersion}=current;
-      return Object.freeze({screenLookVersion:current.screenLookVersion,personalImageLoginVersion:current.personalImageLoginVersion,personalOAuthLinkVersion:current.personalOAuthLinkVersion,sampleDataVersion:current.sampleDataVersion,subject,role,isOwner,cloudAvailable,backupEnabled,profile,profileStatus,modelPolicyVersion,agentWorkflowVersion,specialistWorkflowVersion,designResearchVersion,designReferenceVersion,screenComponentVersion,stageSkillsVersion,uiMockReferenceVersion,imageGenerationAvailable,uiMockProviderVersion,visualAssetsVersion,higgsfieldImageAvailable,figmaDraftVersion});
+      return Object.freeze({screenLookVersion:current.screenLookVersion,personalImageLoginVersion:current.personalImageLoginVersion,personalOAuthLinkVersion:current.personalOAuthLinkVersion,sampleDataVersion:current.sampleDataVersion,subscriptionImageVersion:current.subscriptionImageVersion,subject,role,isOwner,cloudAvailable,backupEnabled,profile,profileStatus,modelPolicyVersion,agentWorkflowVersion,specialistWorkflowVersion,designResearchVersion,designReferenceVersion,screenComponentVersion,stageSkillsVersion,uiMockReferenceVersion,imageGenerationAvailable,uiMockProviderVersion,visualAssetsVersion,higgsfieldImageAvailable,figmaDraftVersion});
     },
     async setNickname(nickname){
       const epoch=sessionEpoch,session=await ensure();

@@ -19,7 +19,7 @@
   const btn=(action,text,cls='quiet',extra='')=>'<button type="button" class="'+cls+'" data-act="'+action+'" '+extra+'>'+text+'</button>';
   const badge=(s,c='')=>'<span class="badge '+c+'">'+h(s)+'</span>';
   const root=document.getElementById('shell');
-  let projects=[], view='home', currentId='', focused=null, runId='', busy='', mode='auto', target='infer', draft='', paused=false, navOpen=false, loading=true, toastTimer;
+  let projects=[], view='home', currentId='', focused=null, mode='auto', target='infer', draft='', paused=false, navOpen=false, loading=true, toastTimer;
   let draftColors=null;
   const visualProviders=new Map();
   const visuals=globalThis.OfficeProjectVisuals;
@@ -27,6 +27,45 @@
   const imageWork=new Set();
   const project=()=>projects.find(p=>p.id===currentId);
   function say(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('on'),3600);}
+  // Projects build side by side. Each one being built has an entry holding the line that says what it is doing now.
+  // The launcher runs two jobs at a time, so a third project waits in `held` and starts when a place opens.
+  const runs=new Map(), held=[], runLimit=2;
+  const working=p=>runs.has(p?.id), doing=p=>runs.get(p?.id)||'';
+  const shortName=p=>{const name=String(p.name||p.brief||'').trim();return name.length>24?name.slice(0,24)+'…':name;};
+  const needsCare=p=>p.stage<5&&!working(p)&&((p.error&&!oldAnswerWarning(p))||window.OfficeStageEdits.failed(p));
+  // One line on the home screen: what is building, what waits, and a way straight into a project that stopped.
+  function runSummary(){
+    const building=projects.filter(working).length, waiting=held.length, stuck=projects.filter(needsCare);
+    if(!building&&!waiting&&!stuck.length)return '';
+    const parts=[];
+    if(building)parts.push(t('제작 중 '+building+'개','Building '+building));
+    if(waiting)parts.push(t('시작 대기 '+waiting+'개','Waiting '+waiting));
+    if(stuck.length)parts.push(t('확인 필요 '+stuck.length+'개','Needs attention '+stuck.length)+' '+btn('open',t('「'+h(shortName(stuck[0]))+'」 열기','Open “'+h(shortName(stuck[0]))+'”'),'text-btn','data-id="'+h(stuck[0].id)+'"'));
+    return '<small class="mo-mode-help mo-run-summary" role="status">'+parts.join(' · ')+'</small>';
+  }
+  function unhold(p){const i=held.indexOf(p.id);if(i>=0)held.splice(i,1);}
+  function hold(p){
+    if(!held.includes(p.id))held.push(p.id);
+    say(t('지금 '+runLimit+'개를 함께 만들고 있어요. 「'+shortName(p)+'」은 자리가 나면 자동으로 시작합니다.','Two projects are building. “'+shortName(p)+'” starts when a place opens.'));
+    render();
+  }
+  function startHeld(){
+    for(const id of [...held]){
+      if(runs.size>=runLimit)return;
+      const next=projects.find(p=>p.id===id);
+      unhold({id});
+      if(next&&!next.paused&&!next.error)void execute(next).catch(e=>say(e.message));
+    }
+  }
+  // Tells the owner how a build ended when they are looking at something else, so a stopped project is not left behind.
+  function tellOutcome(p){
+    const watching=view==='project'&&project()===p&&!document.hidden, name=shortName(p);
+    if(p.stage===5){if(!watching)say(t('「'+name+'」 출시 준비가 끝났습니다.','“'+name+'” is ready for release.'));return;}
+    if(!needsCare(p))return;
+    const stage=stages[p.stage]||'';
+    if(!watching)say(t('「'+name+'」 제작이 '+stage+' 단계에서 멈췄습니다. 내 프로젝트에서 열어 확인해 주세요.','“'+name+'” stopped at '+stage+'. Open it from My projects.'));
+    if(!watching&&C.workspace?.subject)void window.OfficeNotifications?.stopped?.({subject:C.workspace.subject,id:p.id,name:p.name,stage}).catch(()=>{});
+  }
   function announce(msg){document.getElementById('announcer').textContent=msg;}
   const time=t=>new Date(t).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false});
   const date=value=>new Date(value).toLocaleDateString(locale.lang==='en'?'en-US':'ko-KR',{month:'short',day:'numeric'});
@@ -34,13 +73,13 @@
   let changes;
   const storage = new window.OfficeProjectVault(C.api,say,id=>{
     changes?.postMessage(id);
-    if(storage.needsMerge.has(id)&&id!==runId)scheduleRefresh();
+    if(storage.needsMerge.has(id)&&!runs.has(id))scheduleRefresh();
   },id=>window.OfficeWorkflowView?.updateReceipt?.(root,id,storage.status(id),locale.lang));
   let refreshWork, rerunRefresh=false;
   function refreshProjects(){
     if(loading)return;
     if(refreshWork){rerunRefresh=true;return refreshWork;}
-    const skip=id=>id===runId || imageWork.has(id) || (id===currentId && (designWrites.has(project())||document.activeElement?.matches('[data-custom], #destination, [data-figma-url]')));
+    const skip=id=>runs.has(id) || imageWork.has(id) || (id===currentId && (designWrites.has(project())||document.activeElement?.matches('[data-custom], #destination, [data-figma-url]')));
     refreshWork=(async()=>{
       do {
         rerunRefresh=false;
@@ -173,7 +212,7 @@
     const budget=Math.floor((3*1024*1024-1024-new TextEncoder().encode(JSON.stringify({...p,uiMockReference:undefined})).length)*.75);
     async function update(fields){
       const save=async lock=>{
-        if(!lock||runId||busy||imageWork.has(p.id)||project()!==p)throw Error(t('진행 중인 작업이 끝난 뒤 다시 시도하세요.','Try again after the current operation finishes.'));
+        if(!lock||working(p)||imageWork.has(p.id)||project()!==p)throw Error(t('진행 중인 작업이 끝난 뒤 다시 시도하세요.','Try again after the current operation finishes.'));
         const before=Object.fromEntries(Object.keys(fields).map(k=>[k,p[k]]));
         Object.assign(p,fields);
         try{await storage.save(p);}catch(error){Object.assign(p,before);throw error;}
@@ -182,7 +221,7 @@
     }
     window.OfficeUIMockPicker.mount(host,{
       asset:p.uiMockReference,budget,available:C.workspace?.uiMockReferenceVersion===1,
-      editable:!runId&&!busy&&!imageWork.has(p.id),
+      editable:!working(p)&&!imageWork.has(p.id),
       generate:p.visualAssetsVersion===1?null:provider=>requestMockImage(p,false,provider),providers:mockProviders(),showAccount:p.visualAssetsVersion!==1,
       orderAvailable:C.workspace?.uiMockProviderVersion===1,order:p.uiMockOrder,rules:p.uiMockRules,
       onOrder:value=>update({uiMockOrder:value}),getPrompt:()=>window.OfficeUIMock.prompt(mockRequest(p)),
@@ -210,7 +249,7 @@
     // A proposed design uses the design-stage kit selection. The installed kit in the published HTML belongs to its previous design.
     return hasFinalDesign(p)&&p.designDraft?{...p,...p.designDraft,stage:3}:p;
   }
-  function canChangeDesign(p){return p.stage>=3 && runId!==p.id && !imageWork.has(p.id) && !window.OfficeStageEdits.pending(p);}
+  function canChangeDesign(p){return p.stage>=3 && !working(p) && !imageWork.has(p.id) && !window.OfficeStageEdits.pending(p);}
   async function setDesignChoice(p,fields,followCard=false){
     if(!canChangeDesign(p))return;
     const wasFocused=document.activeElement?.closest('.design[data-index]')?.dataset.index;
@@ -404,7 +443,7 @@
     try{
       for(const p of items){
         const remove=async lock=>{
-          if(!lock||runId===p.id||imageWork.has(p.id))throw new Error(t('제작 중입니다. 작업이 끝난 뒤 삭제해 주세요.','In progress. Try after this job finishes.'));
+          if(!lock||working(p)||imageWork.has(p.id))throw new Error(t('제작 중입니다. 작업이 끝난 뒤 삭제해 주세요.','In progress. Try after this job finishes.'));
           const result=await storage.remove(p);
           pending||=Boolean(result.backupPending);
           selectedProjects.delete(p.id);projects=projects.filter(other=>other.id!==p.id);removed++;
@@ -438,7 +477,8 @@
       const stage=Math.max(0,Math.min(5,Number(p.stage)||0));
       let status=stageNames[stage]||t('출시 준비 완료','Ready to release');
       if((p.error&&!oldAnswerWarning(p))||window.OfficeStageEdits.failed(p))status+=' · '+t('확인 필요','Needs attention');
-      else if(runId===p.id)status+=' · '+t('작업 중','In progress');
+      else if(working(p))status+=' · '+t('작업 중','In progress');
+      else if(held.includes(p.id))status+=' · '+t('제작 대기','Waiting to start');
       else if(p.paused&&stage<5)status+=' · '+t('일시정지','Paused');
       else if(p.mode==='guided'&&stage<5&&p.planned)status+=' · '+t('승인 대기','Awaiting approval');
       const device=targetNames[p.target]||t('프로젝트','Project');
@@ -474,6 +514,7 @@
             <button class="mo-submit" type="submit">${t('제작 시작','Start building')} <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4m-6 6 6-6 6 6"/></svg></button></div>
         </form>
         <small class="mo-mode-help" id="mo-mode-help">${mode==='auto'?t('첫 요청을 바탕으로 제작팀이 기획부터 출시 준비까지 진행합니다.','Your team takes your idea from planning through release preparation.'):t('기획 질문에 답하고 화면 구성과 디자인을 직접 고릅니다.','Answer planning questions and choose your layout and design.')}</small>
+        ${runSummary()}
         ${window.OfficeModelUsage.preflight(C.workspace?.modelPolicyVersion===1,draft,mode,projects)}
       </section>
       <section class="mo-shelf" aria-labelledby="mo-shelf-title">
@@ -509,13 +550,13 @@
       const toggle=account.isOwner&&account.cloudAvailable?btn('cloud-backup',account.backupEnabled?'클라우드 백업 끄기':'암호화 클라우드 백업 켜기','quiet'):'';
       shell('<div class="title"><div><div class="eyebrow">PROJECT LIBRARY</div><h1>내 프로젝트</h1></div>'+btn('new',icon('plus')+' 새 프로젝트','primary')+'</div><div class="section-heading"><span role="status">'+h(storage.notice||'개인 PC 백업 연결됨'+backup)+'</span><div class="actions">'+toggle+btn('refresh','다시 동기화','quiet')+'</div></div>'+'<section class="storage-panel" data-storage-panel></section>'+list(),'내 프로젝트');
       mountListThumbs();
-      void window.OfficeStoragePanel.mount(root.querySelector('[data-storage-panel]'),{vault:storage,connection:C,projects,say,refresh:async()=>{projects=await storage.load(projects,id=>id===runId);render();}}).catch(e=>say(e.message));
+      void window.OfficeStoragePanel.mount(root.querySelector('[data-storage-panel]'),{vault:storage,connection:C,projects,say,refresh:async()=>{projects=await storage.load(projects,id=>runs.has(id));render();}}).catch(e=>say(e.message));
       return;
     }
     if(view==='team')return crewPage();
     if(view==='connections'){
       shell('<section data-figma-account></section>','Figma 계정 연결');
-      window.OfficeFigmaAccount.mount(root.querySelector('[data-figma-account]'),{callback:figmaCallback,building:()=>Boolean(runId||imageWork.size),
+      window.OfficeFigmaAccount.mount(root.querySelector('[data-figma-account]'),{callback:figmaCallback,building:()=>Boolean(runs.size||imageWork.size),
         beforeConnect:async()=>{if(draft.trim())await window.OfficeHome.saveDraft(draft,await C.ensure());}});
       figmaCallback=null;
       return;
@@ -658,7 +699,7 @@
     if(step===0)return planningContent(p,editable);
     const evidence=()=>designEvidence(p,step);
     if(step===1)return wire(p,editable);
-    const recheck = btn('recheck','현재 소스로 다시 검수','quiet','data-review="'+(step===2?'prototype':'final')+'" '+(runId?'disabled':''));
+    const recheck = btn('recheck','현재 소스로 다시 검수','quiet','data-review="'+(step===2?'prototype':'final')+'" '+(working(p)?'disabled':''));
     if(step===2)return checks(p,p.poChecks||E.checks(p))+evidence()+(p.prototypeHtml||p.generatedHtml?'<div class="actions">'+recheck+'</div><details class="disclosure"><summary>기능 초안 미리보기</summary><div class="frame-slot" data-version="prototype"></div></details>':'');
     if(step===3){
       const preview=designPreview(p),selected=design(preview),chosenPage=Math.floor(selected.id/5);
@@ -841,15 +882,15 @@
     const wireSectionsOpen=workflowFocus?[...root.querySelectorAll('[data-wire-section][open]')].map(row=>row.dataset.wireSection):[];
     const stageFoldsOpen=workflowFocus&&root.querySelector('[data-stage-fold]')?[...root.querySelectorAll('[data-stage-fold][open]')].map(row=>row.dataset.stageFold):null;
     const showArtwork=root.querySelector('[data-workflow-project]')?.dataset.workflowProject===p.id&&root.querySelector('[data-visual-items]')?.open;
-    const current=Math.min(p.stage,4),step=focused===null?current:Math.min(focused,current),active=p.stage<5,editable=active&&step===current&&p.mode==='guided'&&!busy;
+    const current=Math.min(p.stage,4),step=focused===null?current:Math.min(focused,current),active=p.stage<5,editable=active&&step===current&&p.mode==='guided'&&!working(p);
     const issue=p.error&&!oldAnswerWarning(p);
-    const banner=busy&&runId===p.id?'<div class="activity"><i class="spin"></i><div><b>'+h(busy)+'</b><small>연결한 컴퓨터에서 작업하고 있어요.</small></div></div>':issue?retryIssue(p):'';
+    const banner=held.includes(p.id)?'<div class="activity"><i class="spin"></i><div><b>'+t('앞선 제작이 끝나기를 기다리고 있어요','Waiting for an earlier build to finish')+'</b><small>'+t('한 번에 '+runLimit+'개까지 함께 만들고, 자리가 나면 자동으로 시작합니다.','Up to '+runLimit+' projects build at once. This one starts when a slot opens.')+'</small></div></div>':working(p)&&doing(p)?'<div class="activity"><i class="spin"></i><div><b>'+h(doing(p))+'</b><small>연결한 컴퓨터에서 작업하고 있어요.</small></div></div>':issue?retryIssue(p):'';
     const canAdvance=editable&&!issue&&p.planned;
-    const canResume=active&&step===current&&p.mode==='auto'&&!runId&&!p.paused&&!p.error;
+    const canResume=active&&step===current&&p.mode==='auto'&&!working(p)&&!held.includes(p.id)&&!p.paused&&!p.error;
     const guidedAction=step===0?'<span>'+planningButton(p)+'</span>':['','와이어프레임 승인','검수 확인','이 디자인으로 제작','최종 검수 실행'][step];
     const actions=canAdvance||canResume?'<div class="advance">'+btn('advance',canResume?'제작 계속 진행':icon('check',16)+guidedAction,'primary')+'</div>':'';
-    shell('<div class="title"><div><div class="eyebrow">PROJECT WORKSPACE</div><h1>'+h(p.name||p.brief)+'</h1><p>'+h(labels[p.target])+' · '+(p.mode==='auto'?'질문 없이 자동 진행':'질문하며 진행')+'</p></div>'+(p.stage===5?badge('패키지 준비 완료','green'):p.mode==='auto'?btn('pause',icon(paused?'play':'pause',15)+(paused?' 계속 진행':' 단계 후 일시정지'),'quiet'):'')+'</div><div class="steps">'+short.map((s,i)=>'<button class="'+(step===i?'here ':'')+(i<p.stage?'done':'')+'" data-act="step" data-step="'+i+'" '+(i>current?'disabled':'')+'><i>'+(i<p.stage?icon('check',13):i+1)+'</i>'+s+'</button>').join('')+'</div><div class="project-grid"><section class="stage-panel"><header>'+avatar(step)+'<div><small>'+roles[step]+'</small><h2>'+stages[step]+'</h2></div>'+badge(p.stage===5||step<p.stage?'완료':busy?'작업 중':p.mode==='guided'?'확인 대기':paused?'일시정지':'진행 중')+'</header>'+banner+content(p,step,editable)+actions+'</section><div class="side-panels"><section class="office-mini"><div class="section-heading"><h3>팀 작업실</h3><i class="lamp"></i></div><div class="office-role-portrait">'+avatar(current,true)+'</div><small>'+h(active?roles[current]+' 담당 단계':'모든 단계 종료')+'</small></section><section class="timeline"><h3>'+icon('log')+' 작업 기록</h3>'+(p.log||[]).slice().reverse().map(l=>'<article><i style="background:'+colors[Math.min(4,l.stage)]+'"></i><small>'+time(l.at)+'</small><b>'+h(l.title)+'</b><p>'+h(l.detail)+'</p></article>').join('')+'</section></div></div>','프로젝트 작업실');
-    const workflow=window.OfficeWorkflowView.render(p,{lang:locale.lang,busy:runId===p.id?busy:'',storage:storage.status?.(p.id)});
+    shell('<div class="title"><div><div class="eyebrow">PROJECT WORKSPACE</div><h1>'+h(p.name||p.brief)+'</h1><p>'+h(labels[p.target])+' · '+(p.mode==='auto'?'질문 없이 자동 진행':'질문하며 진행')+'</p></div>'+(p.stage===5?badge('패키지 준비 완료','green'):p.mode==='auto'?btn('pause',icon(paused?'play':'pause',15)+(paused?' 계속 진행':' 단계 후 일시정지'),'quiet'):'')+'</div><div class="steps">'+short.map((s,i)=>'<button class="'+(step===i?'here ':'')+(i<p.stage?'done':'')+'" data-act="step" data-step="'+i+'" '+(i>current?'disabled':'')+'><i>'+(i<p.stage?icon('check',13):i+1)+'</i>'+s+'</button>').join('')+'</div><div class="project-grid"><section class="stage-panel"><header>'+avatar(step)+'<div><small>'+roles[step]+'</small><h2>'+stages[step]+'</h2></div>'+badge(p.stage===5||step<p.stage?'완료':working(p)?'작업 중':p.mode==='guided'?'확인 대기':paused?'일시정지':'진행 중')+'</header>'+banner+content(p,step,editable)+actions+'</section><div class="side-panels"><section class="office-mini"><div class="section-heading"><h3>팀 작업실</h3><i class="lamp"></i></div><div class="office-role-portrait">'+avatar(current,true)+'</div><small>'+h(active?roles[current]+' 담당 단계':'모든 단계 종료')+'</small></section><section class="timeline"><h3>'+icon('log')+' 작업 기록</h3>'+(p.log||[]).slice().reverse().map(l=>'<article><i style="background:'+colors[Math.min(4,l.stage)]+'"></i><small>'+time(l.at)+'</small><b>'+h(l.title)+'</b><p>'+h(l.detail)+'</p></article>').join('')+'</section></div></div>','프로젝트 작업실');
+    const workflow=window.OfficeWorkflowView.render(p,{lang:locale.lang,busy:doing(p),storage:storage.status?.(p.id)});
     if(step===1){
       const grid=root.querySelector('.project-grid'),side=grid.querySelector('.side-panels');
       grid.classList.add('wire-workspace');
@@ -896,7 +937,7 @@
       const slot=document.createElement('section');slot.dataset.uiMockHost='';editor.before(slot);mountUIMock(slot,p);
     }
     const imageStage=window.OfficeDesignImages.stageFor(step);
-    if(imageStage&&p.visualAssetsVersion!==1)editor.insertAdjacentHTML('beforebegin',window.OfficeDesignImages.panel(p,imageStage,C.workspace?.imageGenerationAvailable===true,imageWork.has(p.id),Boolean(runId)));
+    if(imageStage&&p.visualAssetsVersion!==1)editor.insertAdjacentHTML('beforebegin',window.OfficeDesignImages.panel(p,imageStage,C.workspace?.imageGenerationAvailable===true,imageWork.has(p.id),working(p)));
     const composer=document.createElement('section');editor.append(composer);
     window.OfficeStageEdits.mount(composer,p,step,(...args)=>submitRevision(p,...args),say,step>=2&&Boolean(savedPreview(p,step===2)));
     if(picking)setPicking(false);
@@ -914,7 +955,7 @@
     for(const slot of root.querySelectorAll('.frame-slot'))frame(slot,p);
     const stageHeader=root.querySelector('.stage-panel > header');
     const team=root.querySelector('[data-wire-section="team"]');
-    const crew=window.OfficeSpecialists.panel(p,step,C.workspace?.specialistWorkflowVersion===1,!runId&&!busy&&!imageWork.has(p.id),h)
+    const crew=window.OfficeSpecialists.panel(p,step,C.workspace?.specialistWorkflowVersion===1,!working(p)&&!imageWork.has(p.id),h)
       +stageCrew(p,step)+window.OfficeSupervisor.report(p,step,h,C.workspace?.agentWorkflowVersion);
     if(team)team.insertAdjacentHTML('beforeend',crew);
     else{
@@ -956,7 +997,6 @@
   }
   const revisionWrites=new Map();
   async function submitRevision(p,stage,text,id=crypto.randomUUID(),action='new',designChoice){
-    if(runId && runId!==p.id)throw new Error('현재 프로젝트 제작이 끝나면 반영할 수 있습니다. 입력한 내용은 여기에 보관됩니다.');
     const change=window.OfficeStageEdits.change(stage,text,id,action,designChoice);
     const enqueue=async lock=>{
       if(!lock)throw new Error('다른 탭에서 이 프로젝트를 작업 중입니다. 입력한 내용을 보관했습니다.');
@@ -968,20 +1008,20 @@
       revisionWrites.set(p.id,write);
       try{await write;}finally{if(revisionWrites.get(p.id)===write)revisionWrites.delete(p.id);}
     };
-    if(runId===p.id || !navigator.locks)await enqueue(true);
+    if(working(p) || !navigator.locks)await enqueue(true);
     else await navigator.locks.request('little-office-'+p.id,{ifAvailable:true},enqueue);
     render();
     if(action==='cancel'){
-      if(!runId && (window.OfficeStageEdits.pending(p)||(p.mode==='auto'&&!p.paused&&!p.error&&!window.OfficeStageEdits.failed(p)&&p.stage<5)))
+      if(!working(p) && (window.OfficeStageEdits.pending(p)||(p.mode==='auto'&&!p.paused&&!p.error&&!window.OfficeStageEdits.failed(p)&&p.stage<5)))
         void execute(p).catch(e=>say(e.message));
       return;
     }
     say('요청을 저장했습니다. 진행 중인 작업이 끝나면 반영합니다.');
-    if(!runId)void execute(p).catch(e=>say(e.message));
+    if(!working(p))void execute(p).catch(e=>say(e.message));
   }
   async function applyRevision(p,row){
     const edits=window.OfficeStageEdits;
-    busy=stages[row.stage]+' 수정 요청을 반영하고 있습니다';render();
+    runs.set(p.id,stages[row.stage]+' 수정 요청을 반영하고 있습니다');render();
     let update;
     try {
       const supervised=C.workspace?.agentWorkflowVersion===1;
@@ -1053,7 +1093,7 @@
     const stage=workflowStages.get(original)??p.stage;
     const inspecting=kind==='specialist'&&input.inspectUIMock===true;
     const role=inspecting?t('UI 디자이너 · 시안에서 규칙 읽기','UI designer · read mockup rules'):window.OfficeSupervisor.workerName(workerId);
-    const task=inspecting?t('첫 화면의 배치와 크기를 읽고 있어요.','Reading the layout and dimensions of the first screen.'):busy||p.name||p.brief;
+    const task=inspecting?t('첫 화면의 배치와 크기를 읽고 있어요.','Reading the layout and dimensions of the first screen.'):doing(p)||p.name||p.brief;
     const key=kind+'-'+await window.OfficeSupervisor.fingerprint(input);
     const resume=inspecting&&original.workflowHistory?.some(row=>row.key===key&&row.stage===stage&&(row.state==='working'||row.resumePending));
     const action=history?.start(original,{stage,key,kind:'agent',title:role,detail:task});
@@ -1102,7 +1142,7 @@
       p.pendingSupervision={stage,key};
       await storage.save(p);
     }
-    busy=t('감독이 다음 단계로 넘어가도 되는지 확인하고 있어요','The supervisor is checking the handoff');render();
+    runs.set(p.id,t('감독이 다음 단계로 넘어가도 되는지 확인하고 있어요','The supervisor is checking the handoff'));render();
     const defects=input.checks.filter(c=>!c.ok&&c.severity==='block');
     // The prototype handoff can carry functional defects to the following QA stage.
     // A final artifact or a QA handoff must pass the independent browser checks.
@@ -1119,7 +1159,7 @@
   async function planHandoff(p,guided,feedback){
     const rework=feedback.length>0;
     if(!p.planned||rework){
-      busy='요청을 읽고 필요한 기능을 정리하고 있어요';render();
+      runs.set(p.id,'요청을 읽고 필요한 기능을 정리하고 있어요');render();
       const result=await modelCall(p,'plan',{...apiInput(p),...(rework?{checks:feedback}:{})});
       if(!result.spec?.features?.length)throw new Error('기획 명세를 받지 못했습니다.');
       p.generatedSpec=result.spec;p.generatedQuestions=Array.isArray(result.questions)?result.questions:E.questions(p);p.recommendations=result.recommendations||{};p.name=result.spec.name;p.planned=true;
@@ -1135,7 +1175,7 @@
         else delete answers[q.id];
       }
       if(!rework&&questions.some(q=>Boolean(answers[q.id]?.trim()))){
-        busy='고른 답을 기획안에 담고 있어요';render();
+        runs.set(p.id,'고른 답을 기획안에 담고 있어요');render();
         const r=await modelCall(p,'plan',apiInput({...p,answers}));
         if(!r.spec?.features?.length)throw new Error('수정된 기획을 받지 못했습니다.');
         p.generatedSpec=r.spec;p.name=r.spec.name;
@@ -1146,12 +1186,12 @@
     p.wireLayout=p.wireLayout??p.recommendations?.wireLayout??(/목록|관리|대시보드/.test(p.brief)?1:/사진|카드|전시/.test(p.brief)?2:0);
   }
   async function makePrototype(p,guided,feedback){
-    busy='화면을 눌러 볼 수 있는 초안을 만들고 있어요';render();
+    runs.set(p.id,'화면을 눌러 볼 수 있는 초안을 만들고 있어요');render();
     await buildStageScreen(p,'prototype',feedback);
     addLog(p,guided?'와이어프레임 승인':'화면 구조 자동 선택',['상단 탐색','사이드 탐색','카드 중심'][Number(p.wireLayout)]+' · '+getSpec(p).screens.join(', '));
   }
   async function verifyPrototype(p,guided,feedback){
-    busy='초안에서 기능과 보안을 확인하고 있어요';render();await verifyAndRepair(p,'prototype',feedback);p.poChecks=E.checks(p);
+    runs.set(p.id,'초안에서 기능과 보안을 확인하고 있어요');render();await verifyAndRepair(p,'prototype',feedback);p.poChecks=E.checks(p);
     addLog(p,'기능 검수 기록',E.checks(p).filter(c=>c.ok).length+'개 검사 확인. 세부 결과는 기능·보안 검수에서 볼 수 있습니다.');
   }
   async function implementDesign(p,guided,feedback){
@@ -1160,7 +1200,7 @@
       await requestMockImage(p,true);
     }
     if(p.uiMockOrder==='image-first'&&!p.uiMockReference)throw Error(t('UI 시안을 첨부하거나 생성한 뒤 디자인을 적용하세요.','Attach or generate a UI mockup before applying the design.'));
-    busy='고른 디자인으로 화면을 만들고 있어요';render();
+    runs.set(p.id,'고른 디자인으로 화면을 만들고 있어요');render();
     await buildStageScreen(p,'final',feedback);p.research=null;
     await refineFromCaptures(p);
     if(p.uiMockOrder==='image-first')addLog(p,'시안을 기준으로 디자인 구현',p.uiMockRules?.observations?.[0]||p.name);
@@ -1193,7 +1233,7 @@
     for(let round=0;round<2;round++){
       const source=await fingerprint(p.generatedHtml);
       if(p.visualReview?.source===source)return;
-      busy=t('완성 화면을 찍어서 살펴보고 있어요','Photographing the finished screen and reading it');render();
+      runs.set(p.id,t('완성 화면을 찍어서 살펴보고 있어요','Photographing the finished screen and reading it'));render();
       let result;
       try{result=await lookAtScreen(p,previous);}
       catch(error){
@@ -1208,7 +1248,7 @@
         p.visualReview={source,rounds:round,summary:result.summary,findings:[],captures:result.captures,at:Date.now()};
         await storage.save(p);return;
       }
-      busy=t('캡처에서 찾은 문제를 고치고 있어요','Fixing what the captures showed');render();
+      runs.set(p.id,t('캡처에서 찾은 문제를 고치고 있어요','Fixing what the captures showed'));render();
       const fix=await modelCall(p,'build',{...apiInput(p),phase:'final',screenCaptureId:result.captureId,checks:findings.map(detail=>({label:'화면 캡처 검토',ok:false,detail}))});
       if(!fix.html)throw new Error(t('캡처 검토에서 찾은 문제의 수정본을 받지 못했습니다.','No repaired screen was returned for the capture review.'));
       storeBuild(p,fix);
@@ -1263,14 +1303,14 @@
     }catch(error){history?.finish(row,'failed',error.message);throw error;}
   }
   async function reviewForRelease(p,guided,feedback){
-    busy='앱을 시험하고 공식 출시 요건을 확인하고 있어요';render();
+    runs.set(p.id,'앱을 시험하고 공식 출시 요건을 확인하고 있어요');render();
     await reviewRelease(p,true,feedback);
   }
   const stageWorkers=[planHandoff,makePrototype,verifyPrototype,implementDesign,reviewForRelease];
   function askSpecialist(p,role,purpose,mode,row,stage=p.stage){
     const invoke=(...args)=>withLiveAssignment(p,window.OfficeCast.localized(role.i).role,args[1].purpose,()=>window.OfficeVisualAssets.modelRequest(C.api,...args));
     const callbacks={api:invoke,input:project=>({...apiInput(project),...(project.generatedHtml?{checks:E.checks(project)}:{})}),save:project=>storage.save(project),record:window.OfficeModelUsage.record,
-      show:(member,task)=>{busy=member.title+' · '+task;render();}};
+      show:(member,task)=>{runs.set(p.id,member.title+' · '+task);render();}};
     return window.OfficeSpecialists.run(p,stage,role,purpose,mode,callbacks,row);
   }
   async function callStageSpecialist(p){
@@ -1309,7 +1349,7 @@
   }
   async function requestMockImage(p,insideRun=false,provider=p.uiMockProvider||'openai'){
     const work=async lock=>{
-      if(!lock||imageWork.has(p.id)||(!insideRun&&runId))throw Error(t('진행 중인 작업이 끝난 뒤 다시 시도하세요.','Try again after the current operation finishes.'));
+      if(!lock||imageWork.has(p.id)||(!insideRun&&working(p)))throw Error(t('진행 중인 작업이 끝난 뒤 다시 시도하세요.','Try again after the current operation finishes.'));
       const previous=p.imageAttempts?.['ui-mock'];
       const resume=previous&&['working','interrupted'].includes(previous.status);
       const priorProvider=previous?.request?.provider||'openai';
@@ -1350,7 +1390,7 @@
     return visualProviders.get(p.id)||p.visualAssetApproval?.provider||(visuals.available(C.workspace,'codex')?'codex':visuals.available(C.workspace,'openai')&&!visuals.available(C.workspace,'higgsfield')?'openai':'higgsfield');
   }
   function visualPanel(p){
-    return visuals.panel(p,design(designPreview(p)),C.workspace,Boolean(runId||imageWork.has(p.id)),visualProvider(p));
+    return visuals.panel(p,design(designPreview(p)),C.workspace,Boolean(working(p)||imageWork.has(p.id)),visualProvider(p));
   }
   function artworkWaiting(ko,en){
     return Object.assign(new Error(t(ko,en)),{code:'visual_assets_waiting'});
@@ -1435,7 +1475,7 @@
   }
   async function manualArtwork(p,id){
     const run=async lock=>{
-      if(!lock||runId||imageWork.has(p.id))return say(t('진행 중인 작업이 끝난 뒤 다시 시도해 주세요.','Try again after the current task finishes.'));
+      if(!lock||working(p)||imageWork.has(p.id))return say(t('진행 중인 작업이 끝난 뒤 다시 시도해 주세요.','Try again after the current task finishes.'));
       const d=design(designPreview(p)),slots=visuals.inventory(p)||[],provider=visualProvider(p);
       const selected=id?slots.filter(s=>s.id===id):slots.filter(s=>!visuals.saved(p,s,d)).slice(0,visuals.limit);
       if(!selected.length)return;
@@ -1490,15 +1530,18 @@
   async function execute(p,reconnect=false){
     if(imageWork.has(p.id))return;
     if(designWrites.has(p))await designWrites.get(p);
-    if(runId){if(runId!==p.id)say('다른 프로젝트를 제작 중입니다. 완료 후 이 화면에서 이어갈 수 있습니다.');return;}
+    if(working(p))return;
     const edits=window.OfficeStageEdits;
     if(p.stage===5&&!edits.pending(p))return;
+    if(runs.size>=runLimit){hold(p);return;}
+    unhold(p);runs.set(p.id,'');
+    let ran=false;
     const work=async lock=>{
       if(!lock){say('이 프로젝트가 다른 탭에서 진행 중입니다.');return;}
-      runId=p.id;
+      ran=true;
       let stepRecord;
       try {
-        if(reconnect){busy=t('작업실과 실행기를 다시 연결하고 있습니다','Reconnecting to your launcher');render();await C.ensure(true);}
+        if(reconnect){runs.set(p.id,t('작업실과 실행기를 다시 연결하고 있습니다','Reconnecting to your launcher'));render();await C.ensure(true);}
         do {
           const pending=edits.pending(p);
           if(pending){
@@ -1513,7 +1556,7 @@
             }
             workflowStages.delete(p);
             if(!applied)break;
-            busy='';render();
+            runs.set(p.id,'');render();
             continue;
           }
           if(edits.failed(p))break;
@@ -1556,13 +1599,14 @@
           const writing=revisionWrites.get(p.id);if(writing)await writing.catch(()=>{});
           if(stage===4 && p.stage===5 && !edits.pending(p) && !p.paused)
             void window.OfficeNotifications?.completed({subject:C.workspace.subject,id:p.id,revision:p.revision,name:p.name}).catch(()=>{});
-          focused=null;busy='';render();
+          if(project()===p)focused=null;runs.set(p.id,'');render();
           if(p.mode==='auto'&&!p.paused&&p.stage<5)await new Promise(r=>setTimeout(r,50));
         }while(edits.pending(p)||(p.mode==='auto'&&!p.paused&&!edits.failed(p)&&p.stage<5));
       }catch(e){p.error=e.message||'작업을 완료할 수 없습니다.';p.errorCode=e.code||'';const waiting=e.code==='visual_assets_waiting';history?.finish(stepRecord,waiting?'waiting':'failed',p.error);addLog(p,waiting?'이미지 생성 대기':'작업 확인 필요',p.error);try{await storage.save(p);}catch(ex){say(ex.message);}}
-      finally{workflowStages.delete(p);runId='';busy='';render();if(storage.needsMerge.size)scheduleRefresh();}
+      finally{workflowStages.delete(p);}
     };
-    if(navigator.locks)await navigator.locks.request('little-office-'+p.id,{ifAvailable:true},work);else await work(true);
+    try{if(navigator.locks)await navigator.locks.request('little-office-'+p.id,{ifAvailable:true},work);else await work(true);}
+    finally{runs.delete(p.id);render();if(storage.needsMerge.size)scheduleRefresh();if(ran)tellOutcome(p);startHeld();}
   }
   async function reviewRelease(p,checkpoint=false,feedback=[]){
     await verifyAndRepair(p,'final');
@@ -1580,7 +1624,7 @@
         p.releaseRepair={fingerprint,blockers:r.blockers};
         await storage.save(p);
       }
-      busy='출시 검사에서 찾은 문제를 고치고 있어요';render();
+      runs.set(p.id,'출시 검사에서 찾은 문제를 고치고 있어요');render();
       const fix=await modelCall(p,'build',{...apiInput(p),phase:'final',checks:r.blockers.map(detail=>({label:'출시 검수',ok:false,detail}))});
       if(!fix.html)throw new Error('출시 검수에서 발견한 결함의 수정본을 받지 못했습니다.');
       storeBuild(p,fix);
@@ -1611,10 +1655,10 @@
     }
   }
   async function recheckSource(p,prototype){
-    if(runId)return;
+    if(working(p))return;
     const work=async lock=>{
       if(!lock){say('다른 탭에서 이 프로젝트를 검사하고 있습니다.');return;}
-      runId=p.id;busy='저장된 소스로 브라우저 검수를 다시 실행하고 있습니다';render();
+      runs.set(p.id,'저장된 소스로 브라우저 검수를 다시 실행하고 있습니다');render();
       try{
         const html=prototype?(p.prototypeHtml||p.generatedHtml):p.generatedHtml;
         const acceptanceTests=prototype?(p.prototypeAcceptanceTests??(html===p.generatedHtml?p.acceptanceTests:[])):p.acceptanceTests;
@@ -1631,10 +1675,10 @@
         Object.assign(p,update);
         try{await storage.save(p);}catch(error){Object.assign(p,previous);throw error;}
         say(blockers.length?'다시 검수했습니다. 수정이 필요한 항목 '+blockers.length+'개를 확인해 주세요.':'현재 소스로 검수를 마쳤습니다.');
-      }finally{runId='';busy='';render();if(storage.needsMerge.size)scheduleRefresh();}
+      }finally{runs.delete(p.id);render();if(storage.needsMerge.size)scheduleRefresh();startHeld();}
     };
     if(navigator.locks)await navigator.locks.request('little-office-'+p.id,{ifAvailable:true},work);else await work(true);
-    if(window.OfficeStageEdits.pending(p)&&!runId)await execute(p);
+    if(window.OfficeStageEdits.pending(p)&&!working(p))await execute(p);
   }
   async function openProject(p){
     if(!p)return;currentId=p.id;view='project';focused=null;paused=Boolean(p.paused);location.hash='project/'+encodeURIComponent(p.id);render();
@@ -1725,8 +1769,10 @@
       }finally{save.disabled=false;field.readOnly=false;}
       return;
     }
-    if(e.target.id!=='brief-form')return;e.preventDefault();if(runId){say('현재 제작 중인 프로젝트가 끝나면 다음 작업을 시작할 수 있습니다.');return;}
+    if(e.target.id!=='brief-form')return;e.preventDefault();
     const brief=draft.trim();if(!brief){document.getElementById('brief').focus();return;}
+    const stuck=projects.filter(needsCare).length;
+    if(stuck)say(t('확인이 필요한 프로젝트가 '+stuck+'개 있습니다. 새 제작과 함께 진행되니, 멈춘 프로젝트도 내 프로젝트에서 이어가 주세요.',stuck+' project(s) need attention. They keep their place while this one builds.'));
     const p=Object.assign(E.createProject(brief,mode,targetForBrief(brief,target)),draftColors);
     if(C.workspace?.sampleDataVersion===0){say(t('예시 목록을 검수하려면 최신 나오너 실행기를 연결해 주세요.','Connect the updated MO launcher to test sample collections.'));return;}
     if(C.workspace?.sampleDataVersion===1)p.sampleDataVersion=1;
@@ -1782,17 +1828,17 @@
       }
       if(a==='open')return await openProject(projects.find(x=>x.id===b.dataset.id));
       if(a==='delete-selected')return await deleteProjects(projects.filter(p=>selectedProjects.has(p.id)));
-      if((a==='call-specialist'||a==='retry-specialist')&&p&&p.stage<5&&!runId&&!busy){
+      if((a==='call-specialist'||a==='retry-specialist')&&p&&p.stage<5&&!working(p)){
         const row=a==='retry-specialist'?p.specialistRuns?.find(r=>r.id===b.dataset.request&&r.stage===p.stage&&r.status!=='done'):null;
         if(a==='retry-specialist'&&!row)return;
         const role=window.OfficeSpecialists.find(row?.roleId||root.querySelector('[data-specialist-role]')?.value);
         if(!role||C.workspace?.specialistWorkflowVersion!==1)return;
         const purpose=row?.purpose||root.querySelector('[data-specialist-purpose]')?.value.trim()||role.assignment;
         const invoke=async lock=>{
-          if(!lock||runId||imageWork.has(p.id))return say(t('이 프로젝트에서 다른 작업이 진행 중입니다.','Another job is running in this project.'));
-          runId=p.id;
+          if(!lock||working(p)||imageWork.has(p.id))return say(t('이 프로젝트에서 다른 작업이 진행 중입니다.','Another job is running in this project.'));
+          runs.set(p.id,'');
           try{await askSpecialist(p,role,purpose,row?.mode||'manual',row);}
-          finally{runId='';busy='';render();}
+          finally{runs.delete(p.id);render();startHeld();}
         };
         if(navigator.locks)await navigator.locks.request('little-office-'+p.id,{ifAvailable:true},invoke);else await invoke(true);
         return;
@@ -1810,7 +1856,7 @@
         const remember=form.querySelector('[data-remember-design]').checked;
         let changed=false;
         const apply=async lock=>{
-          if(!lock||runId||imageWork.has(p.id)||project()!==p||C.workspace?.subject!==subject)return;
+          if(!lock||working(p)||imageWork.has(p.id)||project()!==p||C.workspace?.subject!==subject)return;
           const before={automaticUIMock:p.automaticUIMock,uiMockProvider:p.uiMockProvider,visualAssetApproval:p.visualAssetApproval,error:p.error,errorCode:p.errorCode};
           Object.assign(p,visuals.approval(settings));
           if(p.errorCode==='visual_assets_waiting'){p.error='';delete p.errorCode;}
@@ -1829,7 +1875,7 @@
       if(a==='visual-mock'&&p)return await requestMockImage(p,false,visualProvider(p));
       if(a==='artwork-settings'&&p){focused=3;render();root.querySelector('[data-visual-panel]')?.scrollIntoView({block:'center'});return;}
       if(['visual-batch','visual-generate'].includes(a)&&p)return await manualArtwork(p,b.dataset.slot);
-      if(a==='generate-image'&&p&&!runId){
+      if(a==='generate-image'&&p&&!working(p)){
         const instruction=root.querySelector('[data-image-instruction]')?.value||'';
         const start=async lock=>{if(!lock)return say(t('다른 탭에서 작업 중입니다.','This project is busy in another tab.'));return createDesignImage(p,b.dataset.stage,instruction);};
         if(navigator.locks)await navigator.locks.request('little-office-'+p.id,{ifAvailable:true},start);else await start(true);
@@ -1897,11 +1943,11 @@
         return;
       }
       if(a==='pause'){
-        paused=!paused;p.paused=paused;if(!runId)await storage.save(p);render();if(!paused&&!runId&&!p.error)await execute(p);return;
+        paused=!paused;p.paused=paused;if(!working(p))await storage.save(p);render();if(!paused&&!working(p)&&!p.error)await execute(p);return;
       }
       if(a==='retry'||a==='advance')return await execute(p,a==='retry'&&Boolean(connectionIssue(p)));
       if(a==='recheck')return await recheckSource(p,b.dataset.review==='prototype');
-      if(runId===p.id)return;
+      if(working(p))return;
       if(a==='keycolor'){
         if(!canChangeDesign(p))return;
         pickProjectColors(designPreview(p),fields=>setDesignChoice(p,fields));
@@ -1967,7 +2013,7 @@
       const brief=root.querySelector('.wire-brief');
       if(view==='project'&&brief){
         const open=brief.querySelector('details').open,p=project();
-        brief.outerHTML=wire(p,p.stage===1&&p.mode==='guided'&&!busy);
+        brief.outerHTML=wire(p,p.stage===1&&p.mode==='guided'&&!working(p));
         root.querySelector('.wire-brief details').open=open;
         for(const section of root.querySelectorAll('[data-wire-section]')){
           section.querySelector('summary').textContent=t(...wireSections[section.dataset.wireSection]);
@@ -1981,7 +2027,7 @@
       if(view==='project'&&imagePanel){
         const p=project(),stage=imagePanel.querySelector('[data-act="generate-image"]').dataset.stage;
         const typed=imagePanel.querySelector('input').value;
-        imagePanel.outerHTML=window.OfficeDesignImages.panel(p,stage,C.workspace?.imageGenerationAvailable===true,imageWork.has(p.id),Boolean(runId));
+        imagePanel.outerHTML=window.OfficeDesignImages.panel(p,stage,C.workspace?.imageGenerationAvailable===true,imageWork.has(p.id),working(p));
         root.querySelector('[data-image-instruction]').value=typed;
       }
       if(view==='project'&&supervisor)supervisor.outerHTML=window.OfficeSupervisor.report(project(),focused??Math.min(project().stage,4),h,C.workspace?.agentWorkflowVersion);

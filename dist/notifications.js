@@ -75,9 +75,25 @@
     }
   }
 
+  // A build that stopped while the owner was looking elsewhere. Shown every time it stops; a later one replaces the earlier one for that project.
+  async function stopped({subject,id,name,stage}={}) {
+    if (!supported() || !optedIn(subject) || Notification.permission !== 'granted' || !validId(id)) return false;
+    try {
+      const reg=await registration();
+      if (!optedIn(subject) || Notification.permission!=='granted') return false;
+      const clean=value=>typeof value==='string' ? value.replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,70) : '';
+      const label=clean(name), where=clean(stage);
+      await reg.showNotification('MO · 확인 필요',{
+        body:(label ? label+' 프로젝트 제작이 ' : '프로젝트 제작이 ')+(where ? where+' 단계에서 ' : '')+'멈췄습니다. 열어서 확인해 주세요.',
+        tag:tag(subject,id)+':stopped', data:{id}, icon:'/assets/mark.svg'
+      });
+      return true;
+    } catch { return false; }
+  }
+
   function mount(host, subject) {
-    host.innerHTML='<div class="title"><div><h1>컴퓨터 알림</h1><p>프로젝트의 출시 준비가 끝나면 이 컴퓨터에 프로젝트 이름을 표시합니다.</p></div></div>'+
-      '<section class="member-panel"><h2>제작 완료 알림</h2><p class="notification-info">제작이 진행되는 동안 작업실 탭과 개인 실행기를 열어 두세요. 알림을 누르면 해당 프로젝트로 이동합니다.</p>'+
+    host.innerHTML='<div class="title"><div><h1>컴퓨터 알림</h1><p>프로젝트의 출시 준비가 끝나거나 제작이 중간에 멈추면 이 컴퓨터에 프로젝트 이름을 표시합니다.</p></div></div>'+
+      '<section class="member-panel"><h2>제작 완료·멈춤 알림</h2><p class="notification-info">제작이 진행되는 동안 작업실 탭과 개인 실행기를 열어 두세요. 알림을 누르면 해당 프로젝트로 이동합니다.</p>'+
       '<div class="actions"><button type="button" class="quiet"></button><span role="status" aria-live="polite"></span></div></section>';
     const button=host.querySelector('button'), status=host.querySelector('[role="status"]');
     function render(message='') {
@@ -113,5 +129,5 @@
     };
     render();
   }
-  window.OfficeNotifications=Object.freeze({mount,completed});
+  window.OfficeNotifications=Object.freeze({mount,completed,stopped});
 })();
