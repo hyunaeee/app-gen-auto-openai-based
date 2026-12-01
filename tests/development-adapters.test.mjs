@@ -74,6 +74,17 @@ test('Issue scaffold has a local testable snapshot and separates free-form model
   assert.match(files['README.md'],/python -m backend\.mcp_client examples\/issue\.json/);
 });
 
+test('Issue URL and source requests generate the reader, review page, and per-project network criterion', async () => {
+  const brief='GitHub Issue URL에서 본문과 저장소 코드를 직접 가져오는 기능';
+  const {adapterId, files, requirements, architecture}=await createDevelopmentScaffold({projectType:suggestProjectType(brief),brief});
+  assert.equal(adapterId,'issue-agent');
+  assert.ok(files['backend/github_source.py']);
+  assert.ok(files['frontend/index.html']);
+  assert.match(architecture.stack.frontend,/HTML/);
+  assert.equal(requirements.find(row=>row.id==='github-issue-url')?.status,'INTEGRATION_REQUIRED');
+  assert.ok(!requirements.some(row=>row.id==='issue-freeform'||row.id==='requested-scope'));
+});
+
 test('unknown project scopes start with a minimal server and require independent review', async () => {
   for (const [projectType, expected] of [['agent','python-agent'], ['fullstack','python-web']]) {
     const {files, adapterId, requirements} = await createDevelopmentScaffold({projectType, brief:'이벤트 일정을 집계해줘'});

@@ -1662,7 +1662,7 @@
     p.development=d;p.stage=d.next;p.planned=true;
     p.generatedQuestions=[];
     p.generatedSpec={name:p.name,description:p.brief,audience:'프로젝트 사용자',features:d.requirements.map(r=>r.name),
-      screens:d.adapterId==='pdf-rag'?['PDF 업로드와 질문']:[]};
+      screens:({'pdf-rag':['PDF 업로드와 질문'],'issue-agent':['GitHub Issue와 소스 검토']})[d.adapterId]||[]};
     for(const usage of d.modelUsage||[])window.OfficeModelUsage.record(p,usage.kind==='plan'?'plan':'build',usage);
   }
   async function developmentCall(p,action,extra={}){

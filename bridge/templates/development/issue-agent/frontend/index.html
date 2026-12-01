@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GitHub Issue 분석</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>GitHub Issue 분석</h1>
+      <p>Issue와 저장소 코드를 가져와 읽고, 변경할 내용을 diff로 확인하세요.</p>
+    </header>
+
+    <section aria-labelledby="import-heading">
+      <h2 id="import-heading">Issue 가져오기</h2>
+      <form id="import-form" method="post" autocomplete="off">
+        <fieldset id="import-fields" disabled>
+          <label for="issue-url">GitHub Issue URL</label>
+          <input id="issue-url" type="url" required placeholder="https://github.com/OWNER/REPO/issues/123" spellcheck="false">
+          <details class="options">
+            <summary>파일 선택 · GitHub 토큰</summary>
+            <label for="paths">저장소 파일 경로 <span>(선택)</span></label>
+            <textarea id="paths" rows="2" spellcheck="false" aria-describedby="paths-help" placeholder="src/main.py"></textarea>
+            <p class="help" id="paths-help">한 줄에 한 경로씩 최대 8개까지 입력하세요. 비워 두면 Issue와 관련된 파일을 자동으로 고릅니다.</p>
+            <label for="github-token">GitHub 토큰 <span>(선택)</span></label>
+            <input id="github-token" type="password" autocomplete="off" spellcheck="false" aria-describedby="github-help">
+            <p class="help" id="github-help">공개 저장소는 토큰 없이 조회할 수 있습니다. 비공개 저장소는 Issues와 Contents 읽기 권한이 있는 토큰을 입력하세요.</p>
+          </details>
+          <button id="fetch-button" type="submit">Issue와 코드 가져오기</button>
+        </fieldset>
+      </form>
+    </section>
+    <p id="status" role="status" aria-live="polite" aria-atomic="true"></p>
+
+    <section id="preview" aria-labelledby="preview-heading" hidden>
+      <h2 id="preview-heading">가져온 내용</h2>
+      <div class="source-meta"><span id="repository"></span><span>커밋 <code id="commit"></code></span></div>
+      <h3 id="issue-title"></h3>
+      <pre id="issue-body"></pre>
+      <h3 id="files-heading">코드 파일</h3>
+      <div id="files" aria-labelledby="files-heading"></div>
+      <p class="help" id="source-warnings" hidden></p>
+    </section>
+
+    <section id="analysis" aria-labelledby="analysis-heading" hidden>
+      <h2 id="analysis-heading">수정안 만들기</h2>
+      <form id="model-form" method="post" autocomplete="off">
+        <fieldset id="model-fields" disabled>
+          <div class="model-inputs">
+            <div>
+              <label for="openai-key">내 OpenAI API 키</label>
+              <input id="openai-key" type="password" autocomplete="off" spellcheck="false" required>
+            </div>
+            <div>
+              <label for="model">모델 ID</label>
+              <input id="model" placeholder="예: gpt-4.1-mini" spellcheck="false" required>
+            </div>
+          </div>
+          <p class="help">아래 버튼을 누르면 위의 Issue와 코드 파일을 OpenAI에 보냅니다. 사용료는 입력한 키의 계정에 청구됩니다.</p>
+          <button id="model-button" type="submit">OpenAI로 수정안 요청</button>
+        </fieldset>
+      </form>
+      <details class="options local">
+        <summary>로컬 규칙 사용</summary>
+        <p class="help">Issue에 <code>Replace `원문` with `수정문`</code>이 있으면 키 없이 수정안을 만들 수 있습니다.</p>
+        <button class="secondary" id="local-button" type="button">로컬 규칙으로 수정안 보기</button>
+      </details>
+    </section>
+
+    <section id="proposal" aria-labelledby="proposal-heading" hidden>
+      <h2 id="proposal-heading">변경 제안</h2>
+      <p id="proposal-path"></p>
+      <pre id="patch" tabindex="0" aria-label="변경 제안 diff"></pre>
+      <p class="help">저장소 파일은 그대로이며 테스트는 실행하지 않았습니다.</p>
+    </section>
+  </main>
+</body>
+</html>

@@ -4,7 +4,7 @@
   "filename": "issue-agent-draft.zip",
   "verified": false,
   "version": 1,
-  "sha256": "484d6148bfbe97af036c41a94047ba7731f94e897dff4e44cb7ab5d52d9b8135",
+  "sha256": "88d5d7224736bccfae62f85a829c98c8e91d20eef1d16a714fe41f109eb960c2",
   "steps": [
     {
       "action": "plan",
@@ -140,109 +140,109 @@
     {
       "id": "requirements",
       "status": "done",
-      "at": "2026-12-01T07:29:32.105Z",
+      "at": "2026-12-01T08:32:42.607Z",
       "version": 0,
       "detail": "issue-agent"
     },
     {
       "id": "specification",
       "status": "done",
-      "at": "2026-12-01T07:29:32.105Z",
+      "at": "2026-12-01T08:32:42.608Z",
       "version": 0,
       "detail": "issue-agent"
     },
     {
       "id": "architecture",
       "status": "done",
-      "at": "2026-12-01T07:29:32.105Z",
+      "at": "2026-12-01T08:32:42.608Z",
       "version": 0,
       "detail": "issue-agent"
     },
     {
       "id": "scaffolding",
       "status": "done",
-      "at": "2026-12-01T07:29:32.116Z",
+      "at": "2026-12-01T08:32:42.620Z",
       "version": 1,
       "detail": "issue-agent"
     },
     {
       "id": "implementation",
       "status": "done",
-      "at": "2026-12-01T07:29:32.116Z",
+      "at": "2026-12-01T08:32:42.620Z",
       "version": 1,
       "detail": "issue-agent"
     },
     {
       "id": "dependency",
       "status": "passed",
-      "at": "2026-12-01T07:29:42.502Z",
+      "at": "2026-12-01T08:32:53.742Z",
       "version": 1,
       "detail": "dependency"
     },
     {
       "id": "build",
       "status": "passed",
-      "at": "2026-12-01T07:29:42.502Z",
+      "at": "2026-12-01T08:32:53.742Z",
       "version": 1,
       "detail": "lint, typecheck, build"
     },
     {
       "id": "runtime",
       "status": "passed",
-      "at": "2026-12-01T07:29:42.502Z",
+      "at": "2026-12-01T08:32:53.742Z",
       "version": 1,
       "detail": "health"
     },
     {
       "id": "functional",
       "status": "passed",
-      "at": "2026-12-01T07:29:42.502Z",
+      "at": "2026-12-01T08:32:53.742Z",
       "version": 1,
       "detail": "functional, issue-input, issue-patch, issue-regression, issue-readonly"
     },
     {
       "id": "security",
       "status": "passed",
-      "at": "2026-12-01T07:29:42.502Z",
+      "at": "2026-12-01T08:32:53.742Z",
       "version": 1,
       "detail": "issue-input, issue-patch, issue-regression, issue-readonly"
     },
     {
       "id": "repair",
       "status": "skipped",
-      "at": "2026-12-01T07:29:42.502Z",
+      "at": "2026-12-01T08:32:53.742Z",
       "version": 1,
       "detail": "수정할 실행 오류가 없습니다."
     },
     {
       "id": "regression",
       "status": "passed",
-      "at": "2026-12-01T07:29:53.030Z",
+      "at": "2026-12-01T08:33:05.196Z",
       "version": 1,
       "detail": "배포할 ZIP을 빈 작업공간에서 다시 실행했습니다."
     },
     {
       "id": "delivery",
       "status": "blocked",
-      "at": "2026-12-01T07:29:53.030Z",
+      "at": "2026-12-01T08:33:05.196Z",
       "version": 1,
-      "detail": "484d6148bfbe97af036c41a94047ba7731f94e897dff4e44cb7ab5d52d9b8135"
+      "detail": "88d5d7224736bccfae62f85a829c98c8e91d20eef1d16a714fe41f109eb960c2"
     }
   ],
   "sourceTest": {
     "adapterId": "issue-agent",
-    "archiveSha256": "da293d138d991554d7afa82f6f4134a17f81aa62df56b4fc42ab85f790b8cb7c",
+    "archiveSha256": "5a23adad6ca3ee1e08f28fdb180d95b5111b14242535662af9efd1e3cad9743e",
     "image": "sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64",
     "status": "passed",
-    "startedAt": "2026-12-01T07:29:32.123Z",
-    "finishedAt": "2026-12-01T07:29:42.501Z",
+    "startedAt": "2026-12-01T08:32:42.626Z",
+    "finishedAt": "2026-12-01T08:32:53.742Z",
     "results": [
       {
         "stage": "engine",
         "command": "docker context inspect",
         "passed": true,
         "exitCode": 0,
-        "durationMs": 59,
+        "durationMs": 54,
         "log": "Local Docker engine"
       },
       {
@@ -251,15 +251,15 @@
         "passed": true,
         "exitCode": 0,
         "log": "sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 linux null [\"python@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64\"]",
-        "durationMs": 78
+        "durationMs": 84
       },
       {
         "stage": "sandbox",
         "command": "docker run (isolated tmpfs)",
         "passed": true,
         "exitCode": 0,
-        "log": "79b53610f40e7e9d7a609ccdedffbd1b0f65e19d83002dd4b22d30899f4e43f9",
-        "durationMs": 218
+        "log": "e9702d9eaa911ca034397ec35505a6f47d45bf3be20c30d731ad9b794fcbe75b",
+        "durationMs": 186
       },
       {
         "stage": "extract",
@@ -267,7 +267,7 @@
         "passed": true,
         "exitCode": 0,
         "log": "",
-        "durationMs": 179
+        "durationMs": 213
       },
       {
         "stage": "check-tools",
@@ -275,7 +275,7 @@
         "passed": true,
         "exitCode": 0,
         "log": "",
-        "durationMs": 304
+        "durationMs": 311
       },
       {
         "stage": "lint",
@@ -283,15 +283,15 @@
         "passed": true,
         "exitCode": 0,
         "log": "",
-        "durationMs": 314
+        "durationMs": 373
       },
       {
         "stage": "typecheck",
         "command": "mypy --check-untyped-defs",
         "passed": true,
         "exitCode": 0,
-        "log": "Success: no issues found in 10 source files",
-        "durationMs": 6364
+        "log": "Success: no issues found in 14 source files",
+        "durationMs": 7013
       },
       {
         "stage": "dependency",
@@ -299,7 +299,154 @@
         "passed": true,
         "exitCode": 0,
         "log": "Python standard library ready",
-        "durationMs": 112
+        "durationMs": 96
+      },
+      {
+        "stage": "build",
+        "command": "python -m compileall -q .",
+        "passed": true,
+        "exitCode": 0,
+        "log": "",
+        "durationMs": 213
+      },
+      {
+        "stage": "functional",
+        "command": "python -m unittest discover -s tests",
+        "passed": true,
+        "exitCode": 0,
+        "log": "......................\n----------------------------------------------------------------------\nRan 22 tests in 0.213s\n\nOK",
+        "durationMs": 740
+      },
+      {
+        "stage": "release-sandbox",
+        "command": "docker run (isolated tmpfs)",
+        "passed": true,
+        "exitCode": 0,
+        "log": "ff34c0b32c1870520de7128ea28cec7db9138e3ee98352de1ff465dbb7682f6f",
+        "durationMs": 202
+      },
+      {
+        "stage": "extract",
+        "command": "extract delivery ZIP",
+        "passed": true,
+        "exitCode": 0,
+        "log": "",
+        "durationMs": 211
+      },
+      {
+        "stage": "clean-install",
+        "command": "python -m backend.install",
+        "passed": true,
+        "exitCode": 0,
+        "log": "Python standard library ready",
+        "durationMs": 102
+      },
+      {
+        "stage": "start",
+        "command": "python -m backend.server",
+        "passed": true,
+        "exitCode": 0,
+        "log": "",
+        "durationMs": 84
+      },
+      {
+        "stage": "runtime",
+        "command": "isolated HTTP verifier",
+        "passed": true,
+        "exitCode": 0,
+        "log": "{\"passed\": [\"health\"]}",
+        "durationMs": 458,
+        "evidenceIds": [
+          "health"
+        ]
+      },
+      {
+        "stage": "acceptance",
+        "command": "isolated HTTP verifier",
+        "passed": true,
+        "exitCode": 0,
+        "log": "{\"passed\": [\"issue-input\", \"issue-patch\", \"issue-regression\", \"issue-readonly\"]}",
+        "durationMs": 535,
+        "evidenceIds": [
+          "issue-input",
+          "issue-patch",
+          "issue-regression",
+          "issue-readonly"
+        ]
+      }
+    ]
+  },
+  "deliveryTest": {
+    "adapterId": "issue-agent",
+    "archiveSha256": "88d5d7224736bccfae62f85a829c98c8e91d20eef1d16a714fe41f109eb960c2",
+    "image": "sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64",
+    "status": "passed",
+    "startedAt": "2026-12-01T08:32:53.762Z",
+    "finishedAt": "2026-12-01T08:33:05.196Z",
+    "results": [
+      {
+        "stage": "engine",
+        "command": "docker context inspect",
+        "passed": true,
+        "exitCode": 0,
+        "durationMs": 66,
+        "log": "Local Docker engine"
+      },
+      {
+        "stage": "image",
+        "command": "docker image inspect python:3.12-slim-bookworm",
+        "passed": true,
+        "exitCode": 0,
+        "log": "sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 linux null [\"python@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64\"]",
+        "durationMs": 94
+      },
+      {
+        "stage": "sandbox",
+        "command": "docker run (isolated tmpfs)",
+        "passed": true,
+        "exitCode": 0,
+        "log": "338b1ddd92cfd5117a65b7befd0e5f181f032c1db11101f1a008e6fdbcd635b1",
+        "durationMs": 243
+      },
+      {
+        "stage": "extract",
+        "command": "extract delivery ZIP",
+        "passed": true,
+        "exitCode": 0,
+        "log": "",
+        "durationMs": 282
+      },
+      {
+        "stage": "check-tools",
+        "command": "verify and extract offline checker wheels",
+        "passed": true,
+        "exitCode": 0,
+        "log": "",
+        "durationMs": 335
+      },
+      {
+        "stage": "lint",
+        "command": "pyflakes",
+        "passed": true,
+        "exitCode": 0,
+        "log": "",
+        "durationMs": 380
+      },
+      {
+        "stage": "typecheck",
+        "command": "mypy --check-untyped-defs",
+        "passed": true,
+        "exitCode": 0,
+        "log": "Success: no issues found in 14 source files",
+        "durationMs": 7176
+      },
+      {
+        "stage": "dependency",
+        "command": "python -m backend.install",
+        "passed": true,
+        "exitCode": 0,
+        "log": "Python standard library ready",
+        "durationMs": 97
       },
       {
         "stage": "build",
@@ -314,16 +461,16 @@
         "command": "python -m unittest discover -s tests",
         "passed": true,
         "exitCode": 0,
-        "log": "....\n----------------------------------------------------------------------\nRan 4 tests in 0.197s\n\nOK",
-        "durationMs": 603
+        "log": "......................\n----------------------------------------------------------------------\nRan 22 tests in 0.218s\n\nOK",
+        "durationMs": 720
       },
       {
         "stage": "release-sandbox",
         "command": "docker run (isolated tmpfs)",
         "passed": true,
         "exitCode": 0,
-        "log": "6e7e34b6f4e2f460f0272e9e54eb55913eb47478a227dfee21db1692b22dbef9",
-        "durationMs": 214
+        "log": "7f66378620db3e943d3cc72802fea7085d09f6c040102205215d4999bee0a36d",
+        "durationMs": 202
       },
       {
         "stage": "extract",
@@ -331,162 +478,15 @@
         "passed": true,
         "exitCode": 0,
         "log": "",
-        "durationMs": 208
-      },
-      {
-        "stage": "clean-install",
-        "command": "python -m backend.install",
-        "passed": true,
-        "exitCode": 0,
-        "log": "Python standard library ready",
-        "durationMs": 99
-      },
-      {
-        "stage": "start",
-        "command": "python -m backend.server",
-        "passed": true,
-        "exitCode": 0,
-        "log": "",
-        "durationMs": 88
-      },
-      {
-        "stage": "runtime",
-        "command": "isolated HTTP verifier",
-        "passed": true,
-        "exitCode": 0,
-        "log": "{\"passed\": [\"health\"]}",
-        "durationMs": 469,
-        "evidenceIds": [
-          "health"
-        ]
-      },
-      {
-        "stage": "acceptance",
-        "command": "isolated HTTP verifier",
-        "passed": true,
-        "exitCode": 0,
-        "log": "{\"passed\": [\"issue-input\", \"issue-patch\", \"issue-regression\", \"issue-readonly\"]}",
-        "durationMs": 584,
-        "evidenceIds": [
-          "issue-input",
-          "issue-patch",
-          "issue-regression",
-          "issue-readonly"
-        ]
-      }
-    ]
-  },
-  "deliveryTest": {
-    "adapterId": "issue-agent",
-    "archiveSha256": "484d6148bfbe97af036c41a94047ba7731f94e897dff4e44cb7ab5d52d9b8135",
-    "image": "sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64",
-    "status": "passed",
-    "startedAt": "2026-12-01T07:29:42.516Z",
-    "finishedAt": "2026-12-01T07:29:53.029Z",
-    "results": [
-      {
-        "stage": "engine",
-        "command": "docker context inspect",
-        "passed": true,
-        "exitCode": 0,
-        "durationMs": 60,
-        "log": "Local Docker engine"
-      },
-      {
-        "stage": "image",
-        "command": "docker image inspect python:3.12-slim-bookworm",
-        "passed": true,
-        "exitCode": 0,
-        "log": "sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 linux null [\"python@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64\"]",
-        "durationMs": 76
-      },
-      {
-        "stage": "sandbox",
-        "command": "docker run (isolated tmpfs)",
-        "passed": true,
-        "exitCode": 0,
-        "log": "bee4cc2fd057f0fbbd89425628b1fca2d2a8bdb1cd201325aeef7d97751c3366",
-        "durationMs": 211
-      },
-      {
-        "stage": "extract",
-        "command": "extract delivery ZIP",
-        "passed": true,
-        "exitCode": 0,
-        "log": "",
-        "durationMs": 189
-      },
-      {
-        "stage": "check-tools",
-        "command": "verify and extract offline checker wheels",
-        "passed": true,
-        "exitCode": 0,
-        "log": "",
-        "durationMs": 345
-      },
-      {
-        "stage": "lint",
-        "command": "pyflakes",
-        "passed": true,
-        "exitCode": 0,
-        "log": "",
-        "durationMs": 351
-      },
-      {
-        "stage": "typecheck",
-        "command": "mypy --check-untyped-defs",
-        "passed": true,
-        "exitCode": 0,
-        "log": "Success: no issues found in 10 source files",
-        "durationMs": 6515
-      },
-      {
-        "stage": "dependency",
-        "command": "python -m backend.install",
-        "passed": true,
-        "exitCode": 0,
-        "log": "Python standard library ready",
-        "durationMs": 113
-      },
-      {
-        "stage": "build",
-        "command": "python -m compileall -q .",
-        "passed": true,
-        "exitCode": 0,
-        "log": "",
-        "durationMs": 196
-      },
-      {
-        "stage": "functional",
-        "command": "python -m unittest discover -s tests",
-        "passed": true,
-        "exitCode": 0,
-        "log": "....\n----------------------------------------------------------------------\nRan 4 tests in 0.197s\n\nOK",
-        "durationMs": 588
-      },
-      {
-        "stage": "release-sandbox",
-        "command": "docker run (isolated tmpfs)",
-        "passed": true,
-        "exitCode": 0,
-        "log": "5583b2acc903989041c59a64e94a5b228273d69436e117251eb64479e1d33d05",
         "durationMs": 201
       },
       {
-        "stage": "extract",
-        "command": "extract delivery ZIP",
-        "passed": true,
-        "exitCode": 0,
-        "log": "",
-        "durationMs": 199
-      },
-      {
         "stage": "clean-install",
         "command": "python -m backend.install",
         "passed": true,
         "exitCode": 0,
         "log": "Python standard library ready",
-        "durationMs": 98
+        "durationMs": 93
       },
       {
         "stage": "start",
@@ -494,7 +494,7 @@
         "passed": true,
         "exitCode": 0,
         "log": "",
-        "durationMs": 86
+        "durationMs": 82
       },
       {
         "stage": "runtime",
@@ -502,7 +502,7 @@
         "passed": true,
         "exitCode": 0,
         "log": "{\"passed\": [\"health\"]}",
-        "durationMs": 516,
+        "durationMs": 514,
         "evidenceIds": [
           "health"
         ]
@@ -513,7 +513,7 @@
         "passed": true,
         "exitCode": 0,
         "log": "{\"passed\": [\"issue-input\", \"issue-patch\", \"issue-regression\", \"issue-readonly\"]}",
-        "durationMs": 548,
+        "durationMs": 522,
         "evidenceIds": [
           "issue-input",
           "issue-patch",

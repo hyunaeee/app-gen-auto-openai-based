@@ -1,11 +1,14 @@
 """Read a user-selected snapshot, propose a change, optionally test two copies."""
 import argparse
+import getpass
 import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from .agent import analyze
+from .github_source import fetch_issue_snapshot
 
 # Fixed test command, throwaway tmpfs, no mounts or host credentials in the guest.
 HARNESS = """import json, pathlib, sys, unittest
@@ -79,14 +82,40 @@ sys.exit(p.wait())
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("snapshot", type=Path)
+    parser.add_argument("source", help="A snapshot JSON file or a GitHub Issue URL.")
+    parser.add_argument("--file", dest="paths", action="append", help="Select a repository file when importing a GitHub Issue. Repeat for other files.")
     parser.add_argument("--test", action="store_true", help="Run the supplied Python unit tests on both versions in Docker.")
     parser.add_argument("--allow-model", action="store_true", help="Send the issue and supplied files to your OpenAI API account.")
+    parser.add_argument("--model", help="Model ID available to your OpenAI account (or set OPENAI_MODEL).")
     args = parser.parse_args()
-    if args.snapshot.stat().st_size > 2 * 1024 * 1024:
-        parser.error("Snapshot exceeds 2 MiB")
-    data = json.loads(args.snapshot.read_text(encoding="utf-8"))
-    result = analyze(data, use_model=args.allow_model)
+    remote = "://" in args.source
+    if args.paths and not remote:
+        parser.error("--file 옵션은 GitHub Issue URL과 함께 사용하세요.")
+    if remote and args.test:
+        parser.error("먼저 URL에서 파일을 받아 검토한 뒤 로컬 JSON으로 --test를 실행하세요.")
+    try:
+        if remote:
+            data = fetch_issue_snapshot(args.source, args.paths, token=os.getenv("GITHUB_TOKEN"))
+            if not args.allow_model:
+                print(json.dumps(data, ensure_ascii=False, indent=2))
+                return
+        else:
+            snapshot = Path(args.source)
+            if snapshot.stat().st_size > 2 * 1024 * 1024:
+                parser.error("Snapshot exceeds 2 MiB")
+            data = json.loads(snapshot.read_text(encoding="utf-8-sig"))
+        key = None
+        if args.allow_model:
+            key = os.getenv("OPENAI_API_KEY")
+            if not key and sys.stdin.isatty():
+                key = getpass.getpass("OpenAI API key: ")
+            if not key:
+                parser.error("OPENAI_API_KEY를 설정하거나 터미널에서 본인의 키를 입력하세요.")
+        result = analyze(data, use_model=args.allow_model, api_key=key, model=args.model)
+        if remote:
+            result["source"] = data["source"]
+    except (OSError, ValueError) as error:
+        parser.exit(1, str(error) + "\n")
     if args.test:
         docker = local_docker()
         before = test_snapshot(data["files"], docker)

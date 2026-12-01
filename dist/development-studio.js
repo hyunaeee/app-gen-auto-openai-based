@@ -39,7 +39,8 @@
     const accent=source['frontend/style.css']?.match(/--accent\s*:\s*(#[a-f\d]{6})/i)?.[1];
     const design=step===3?(accent?'<label>화면 강조색 <input id="development-accent" type="color" value="'+h(p.developmentAccent||accent)+'" '+(busy||p.stage!==3?'disabled':'')+'></label>':'<p>사용자가 호출할 HTTP API와 입출력 형식을 기술 명세에서 확인하세요.</p>'):'';
     const preview=[1,3].includes(step)&&source['frontend/index.html']?'<div data-source-preview></div>':'';
-    return '<section data-development-project>'+header+'<ul>'+reqs+'</ul>'+design+preview+architecture+sources+results+changes+events+edit+
+    const issueGuide=source['backend/github_source.py']?'<p>Issue를 가져오려면 소스 ZIP을 풀고 <code>python -m backend.server</code>를 실행하세요. 내 PC에서 <code>http://127.0.0.1:8000</code>을 열면 코드를 확인하고 본인 OpenAI API 키로 수정안을 요청할 수 있습니다.</p>':'';
+    return '<section data-development-project>'+header+issueGuide+'<ul>'+reqs+'</ul>'+design+preview+architecture+sources+results+changes+events+edit+
       '<div class="actions">'+download+cancel+'</div></section>';
   }
   function mount(root,p) {
@@ -60,12 +61,12 @@
     const template=document.createElement('template');
     template.innerHTML=files['frontend/index.html'];
     const safe=document.createElement('div');
-    const permitted=new Set('MAIN SECTION ARTICLE DIV FORM LABEL P SPAN H1 H2 H3 H4 BUTTON INPUT OUTPUT TEXTAREA UL LI'.split(' '));
+    const permitted=new Set('MAIN HEADER SECTION ARTICLE DIV FORM FIELDSET LEGEND LABEL DETAILS SUMMARY P SPAN H1 H2 H3 H4 BUTTON INPUT OUTPUT TEXTAREA UL LI'.split(' '));
     function copy(parent,node) {
       if(node.nodeType===3){parent.append(document.createTextNode(node.textContent));return;}
-      if(!permitted.has(node.tagName))return;
+      if(!permitted.has(node.tagName)||node.hasAttribute('hidden'))return;
       const el=document.createElement(node.tagName.toLowerCase());
-      if(node.tagName==='INPUT' && ['file','text'].includes(node.getAttribute('type')))el.type=node.type;
+      if(node.tagName==='INPUT' && ['file','text','url','password'].includes(node.getAttribute('type')))el.type=node.type;
       for(const child of node.childNodes)copy(el,child);
       parent.append(el);
     }

@@ -34,17 +34,19 @@ const profiles = {
   },
   'issue-agent': {
     name: 'GitHub Issue 분석 Agent', ids: ['issue-input', 'issue-patch', 'issue-regression', 'issue-readonly'],
-    api: ['POST /api/analyze — JSON {issue:{title,body},files:{path:content}} → requirement, mode, path, before, after, patch, testStatus, remoteWrites',
+    api: ['GET / — GitHub Issue 불러오기와 수정안 검토', 'POST /api/github-issue — JSON {issueUrl, paths?} → issue, files, source.commit. 비공개 저장소에는 X-GitHub-Token을 보낸다.',
+      'POST /api/analyze — JSON {issue:{title,body}, files:{path:content}, allowModel?, model?} → requirement, mode, path, before, after, patch, testStatus, remoteWrites. 모델을 쓸 때 X-OpenAI-Key에 본인의 키를 보낸다.',
       'MCP stdio — initialize → notifications/initialized → tools/list → tools/call(analyze_issue)',
       'MCP 클라이언트 — python -m backend.mcp_client examples/issue.json', 'CLI — python -m backend.cli examples/issue.json --test'],
-    models: ['Issue(title, body)', 'Snapshot(files: path → text)', 'Proposal(path, before, after, patch, testStatus)'],
-    flow: ['Issue와 파일 스냅샷 → 대상 문구 탐색 → 파일 하나의 수정안 → unified diff',
+    models: ['Issue(title, body)', 'Snapshot(files: path → text, source: repository, branch, commit, paths)', 'Proposal(path, before, after, patch, testStatus)'],
+    flow: ['GitHub Issue URL → 제목·본문과 기본 브랜치의 커밋 확인 → 관련 파일 선택 → 코드 미리보기',
+      '검토한 Issue와 코드 → 로컬 문구 교체 또는 사용자 키로 OpenAI 호출 → 파일 하나의 수정안과 unified diff',
       'CLI의 --test → 원본과 수정본을 개별 Docker 컨테이너에서 시험 → 종료 코드와 로그'],
-    limits: ['GitHub의 Issue와 소스는 사용자가 JSON으로 전달한다. GitHub 계정 연결, push와 PR 작성은 포함하지 않는다.',
-      '로컬 규칙은 본문에 명시한 고유 문구 한 건을 교체한다. 자유 형식 요청은 CLI --allow-model과 전용 API 키가 필요하다.',
+    limits: ['GitHub.com에서 기본 브랜치의 한 커밋을 읽는다. 관련 파일은 최대 8개까지 불러오며 경로를 직접 지정할 수 있다.',
+      '로컬 규칙은 본문에 명시한 고유 문구 한 건을 교체한다. 자유 형식 요청에는 본인 계정의 OpenAI API 키와 모델 ID를 사용한다.',
       'CLI의 --test는 tests/에 있는 Python unittest를 실행한다. HTTP와 MCP는 수정안만 반환한다.'],
-    auth: '로컬 HTTP는 루프백과 같은 출처만 받는다. stdio는 실행한 프로세스의 입력만 받는다. 외부 저장소 자격증명을 읽는 기능은 없다.',
-    env: ['BIND_HOST', 'PORT', 'OPENAI_API_KEY', 'OPENAI_MODEL']
+    auth: '공개 이슈는 로그인 없이 읽는다. 비공개 저장소에는 Issues와 Contents 읽기 권한이 필요하다. 웹 입력 키는 해당 요청에서만 쓴다.',
+    env: ['BIND_HOST', 'PORT', 'GITHUB_TOKEN', 'OPENAI_API_KEY', 'OPENAI_MODEL']
   }
 };
 const basic = type => ({
@@ -54,10 +56,14 @@ const basic = type => ({
   auth: '루프백에서만 실행한다. 계정과 인가 정책은 미정이다.', env: ['BIND_HOST', 'PORT']
 });
 
+function wantsIssueSource(text) {
+  return /url|링크|주소/i.test(text) && /코드|소스|파일|저장소|\b(?:code|sources?|files?|repository|repo)\b/i.test(text) &&
+    /가져|불러|읽|탐색|조회|fetch|import|read|load|retrieve/i.test(text);
+}
 function selectAdapter(type, brief) {
   if (type === 'fullstack' && /\bpdf\b/i.test(brief) && /rag|질의|질문|근거|답변|question|answer|citation|retriev/i.test(brief)) return 'pdf-rag';
   if (type === 'agent' && /github|깃허브/i.test(brief) && /issue|이슈/i.test(brief) &&
-      /수정|패치|변경안|고쳐|수리|patch|repair|\bfix(?:es|ing)?\b/i.test(brief)) return 'issue-agent';
+      (/수정|패치|변경안|고쳐|수리|patch|repair|\bfix(?:es|ing)?\b/i.test(brief) || wantsIssueSource(brief))) return 'issue-agent';
   return type === 'agent' ? 'python-agent' : 'python-web';
 }
 
@@ -93,6 +99,7 @@ const capabilityWords = {
   `),
   'issue-agent': words(`
     github issue issues repository repo local sample example source code files file related relevant search
+    url link fetch import load read retrieve body title url에서 링크 주소 본문 제목 직접 가져오는 가져와 가져와줘 불러오는 불러와 읽는 읽어
     searches find finds inspect analyze analyses analyzes review then generate generates propose proposes
     patch patches diff change changes edit edits fix fixes test tests testing run runs both before after
     agent ai literal text explicit explicitly replacement replace specified in-memory snapshot
@@ -123,7 +130,7 @@ function coversRequest(id, brief) {
     return input && !documentOutput && /질문|질의|물어|question/.test(text) && /답|물어|ask|answer/.test(text);
   }
   return /github|깃허브/.test(text) && /issue|이슈/.test(text) && /코드|파일|소스|저장소|code|file|source|repo|snapshot/.test(text) &&
-    /수정|패치|변경안|patch|edit|fix/.test(text) && /테스트|시험|검증|test/.test(text);
+    (wantsIssueSource(text) || /수정|패치|변경안|patch|edit|fix/.test(text) && /테스트|시험|검증|test/.test(text));
 }
 function requirements(adapterId, profile, brief, spec) {
   const rows = profile.ids.map(id => {
@@ -137,7 +144,12 @@ function requirements(adapterId, profile, brief, spec) {
     ['external-source', /원격|외부\s*api|github\s*api|크롤|배포해|push|pull request|클라우드/i, '외부 서비스와 계정 권한'],
     ['live-model', /openai|gpt|llm|생성형|\brag\b|언어\s*모델/i, '실제 모델 응답']
   ];
-  if (adapterId === 'issue-agent' && !(/literal|명시한|지정한|명시적으로/i.test(brief) && /교체|치환|replace/i.test(brief))) {
+  if (adapterId === 'issue-agent' && wantsIssueSource(brief)) {
+    add('github-issue-url', 'GitHub Issue URL에서 본문과 코드 읽기', integration,
+      '실제 Issue URL을 열어 제목·본문과 선택한 파일을 GitHub의 같은 커밋과 대조한다.');
+  }
+  if (adapterId === 'issue-agent' && (!wantsIssueSource(brief) || /수정|패치|변경안|patch|edit|fix/i.test(brief)) &&
+      !(/literal|명시한|지정한|명시적으로/i.test(brief) && /교체|치환|replace/i.test(brief))) {
     const usesModel=/\bai\b|모델|자유\s*형식|openai/i.test(brief);
     add('issue-freeform', '자유 형식 Issue의 수정안', usesModel ? integration : manual,
       '공개 예제 외의 자유 형식 Issue와 코드에서 수정안을 생성하고 그 수정본을 시험한다.');
@@ -172,9 +184,12 @@ function readme(profile, adapterId) {
     '기본 모드는 로컬 발췌 검색입니다. 모델 답변을 쓰려면 서버 환경변수 ENABLE_MODEL=1, OPENAI_API_KEY, OPENAI_MODEL을 설정하고 MODEL_ACCESS_TOKEN에 32자 이상의 임의 토큰을 넣으세요. 질문 API에 allowModel=true와 X-Model-Token 헤더를 보내면 질문과 찾은 구절을 본인의 OpenAI API 계정으로 보냅니다. 사용료가 발생할 수 있습니다.',
     '문서는 2 MiB·100쪽, 추출한 글은 16만 자까지 받습니다. 문서 열람 토큰은 응답을 받은 브라우저 메모리에만 두며 새로고침하면 다시 업로드해야 합니다.'
   ] : adapterId === 'issue-agent' ? [
+    '브라우저에서 http://127.0.0.1:8000 을 열어 GitHub Issue URL을 넣으세요. 제목과 본문, 기본 브랜치의 커밋, 코드가 표시됩니다. 파일 경로를 지정하면 원하는 파일을 고를 수 있습니다. 공개 저장소는 로그인 없이 읽습니다. 비공개 저장소라면 해당 저장소의 Issues와 Contents 읽기 권한이 있는 GitHub 토큰을 입력하세요.',
+    '자유 형식 이슈의 수정안을 받으려면 가져온 내용을 확인한 뒤 본인의 OpenAI API 키와 모델 ID를 입력하고 분석을 요청하세요. 이슈와 선택한 파일 내용이 본인의 OpenAI 계정으로 전송되며 사용료가 발생할 수 있습니다. 키는 개인 PC에서 이번 요청에만 씁니다.',
+    'CLI에서는 `python -m backend.cli https://github.com/OWNER/REPO/issues/123`으로 내용을 먼저 볼 수 있습니다. 파일은 `--file src/example.py`로 지정하세요. 비공개 저장소는 셸에 GITHUB_TOKEN을 설정합니다.',
     '예제 Issue의 수정안을 보려면 `python -m backend.cli examples/issue.json`을 실행하세요. 로컬 규칙은 본문의 Replace `원문` with `수정문` 지시를 찾습니다.',
     'Docker에 python:3.12-slim-bookworm 이미지가 있을 때 `python -m backend.cli examples/issue.json --test`를 실행하면 원본과 수정본의 종료 코드와 로그를 각각 출력합니다. 예제의 기대값은 원본에서 실패하고 수정본에서 통과합니다. 파일을 원격 저장소에 보내는 명령은 없습니다.',
-    '자유 형식 수정안을 받으려면 프로젝트 전용 OPENAI_API_KEY와 OPENAI_MODEL을 설정한 후 CLI에 --allow-model을 추가하세요. 입력한 Issue와 파일 내용을 API에 전송하며 비용이 발생할 수 있습니다.',
+    'CLI에서 자유 형식 이슈를 분석할 때는 --allow-model과 --model 모델ID를 추가하세요. 터미널에서 키를 입력하거나 OPENAI_API_KEY를 설정할 수 있습니다. 모델 ID는 OPENAI_MODEL로도 지정할 수 있습니다.',
     '포함된 MCP 클라이언트를 시험하려면 `python -m backend.mcp_client examples/issue.json`을 실행하세요. 클라이언트가 같은 폴더에 있는 Issue 서버를 시작해 stdio로 연결하고 analyze_issue의 수정안을 출력합니다. 입력과 응답은 각각 2 MiB, 통신 시간은 10초까지입니다.',
     '다른 MCP 클라이언트에서 연결하려면 프로젝트 디렉터리를 cwd로 지정하고 python -m backend.mcp를 stdio 서버로 실행하세요. analyze_issue에 HTTP와 같은 JSON 입력을 전달합니다.'
   ] : ['GET /health로 기본 서버를 확인하세요. 기능 구현과 검수 범위는 docs/architecture.json에 있습니다.'];
@@ -203,7 +218,7 @@ export async function createDevelopmentScaffold({projectType, brief, spec = {}, 
   files['README.md'] = readme(profile, adapterId);
   const architecture = {
     version: 1, projectType, adapterId, name: profile.name, language: 'Python 3.12',
-    stack: {frontend: adapterId === 'pdf-rag' ? 'HTML, CSS, JavaScript' : null, backend: 'Python http.server', database: adapterId === 'pdf-rag' ? 'SQLite' : null},
+    stack: {frontend: files['frontend/index.html'] ? 'HTML, CSS, JavaScript' : null, backend: 'Python http.server', database: adapterId === 'pdf-rag' ? 'SQLite' : null},
     functionalRequirements: requirementsList, nonFunctionalRequirements: ['네트워크를 끈 검증 컨테이너에서 실행', '프로젝트 전용 환경변수 사용', '소스 버전별 실행 근거 보존'],
     api: ['GET /health → {ok:true}', ...profile.api], models: profile.models,
     authorization: profile.auth, dataFlow: profile.flow,

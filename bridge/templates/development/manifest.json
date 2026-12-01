@@ -7,6 +7,8 @@
     "frontend/style.css", "tests/test_retrieval.py", "requirements.lock", "vendor/NOTICE.md", "vendor/pypdf-7.2.0-py3-none-any.whl.b64"
   ],
   "issue-agent": [
-    "backend/agent.py", "backend/cli.py", "backend/mcp.py", "backend/mcp_client.py", "backend/service.py", "examples/issue.json", "tests/test_agent.py"
+    "backend/agent.py", "backend/cli.py", "backend/github_source.py", "backend/mcp.py", "backend/mcp_client.py", "backend/service.py",
+    "frontend/index.html", "frontend/app.js", "frontend/style.css", "examples/issue.json",
+    "tests/test_agent.py", "tests/test_github_source.py", "tests/test_service.py", "tests/test_personal_model.py"
   ]
 }

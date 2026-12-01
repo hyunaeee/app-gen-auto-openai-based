@@ -12,15 +12,30 @@
 | --- | --- | --- |
 | App Studio | 독립 실행 웹앱, 모바일 프로토타입, 와이어프레임과 디자인 시안 | 브라우저에서 기획한 동선을 실행하고 화면·소스를 검수합니다. |
 | Full-stack Studio | 백엔드와 프런트엔드 소스, 기술 명세, 잠금 파일, 테스트와 실행 안내 | PDF 예제는 실제 업로드, SQLite 저장, 쪽수 인용, 근거 없는 질문과 문서 열람 권한을 검사합니다. |
-| AI Agent Studio | 로컬 저장소 스냅샷과 Issue를 받는 HTTP·CLI·MCP 도구 | 예제 수정안을 적용하기 전후에 같은 테스트를 실행합니다. 자유 형식 Issue의 모델 응답은 별도 검증 대상입니다. |
+| AI Agent Studio | GitHub Issue URL에서 본문과 코드를 읽고 수정안을 보여 주는 로컬 웹앱, CLI, 스냅샷을 받는 MCP 도구 | 공개 Issue의 본문과 파일을 GitHub에서 직접 조회했습니다. 로컬 예제는 수정 전후에 같은 테스트를 실행했습니다. |
 
 멀티파일 프로젝트는 최신 개인 실행기와 Linux 컨테이너를 실행할 수 있는 로컬 Docker가 필요합니다. 처음 한 번 `docker pull python:3.12-slim-bookworm`으로 이미지를 준비하세요. 검수 중에는 외부 네트워크를 끄고 실행기에 포함된 검사 도구와 프로젝트의 잠금 파일을 씁니다. 일반 요청은 개인 Codex가 기능별 인수 조건을 기획하고 파일별 수정안을 작성합니다. 기본 검사로 확인할 수 없는 기능은 출시 준비에 남습니다.
 
-**소스 파일**을 열면 코드를 찾아 읽을 수 있고 **파일 변경 내역**에서는 버전별 차이를 볼 수 있습니다. **검증한 ZIP 받기**는 내려받을 파일을 새 컨테이너에서 다시 설치하고 필수 기능 검사를 통과한 경우에 표시됩니다. 검수 중이거나 외부 연동이 남으면 **작업 중인 소스 ZIP 받기**로 현재 파일을 받을 수 있습니다. 생성 프로젝트에서 OpenAI API를 쓰려면 그 프로젝트의 서버에 별도 API 키를 설정해야 합니다.
+**소스 파일**을 열면 코드를 찾아 읽을 수 있고 **파일 변경 내역**에서는 버전별 차이를 볼 수 있습니다. **검증한 ZIP 받기**는 내려받을 파일을 새 컨테이너에서 다시 설치하고 필수 기능 검사를 통과한 경우에 표시됩니다. 검수 중이거나 외부 연동이 남으면 **작업 중인 소스 ZIP 받기**로 현재 파일을 받을 수 있습니다.
 
 ![공개 PDF 예제의 출시 준비 화면. 검증한 기능과 소스, 실행 기록 및 ZIP 다운로드 버튼이 보인다.](docs/images/development-studio.png)
 
-검수한 예제를 직접 실행하려면 ZIP을 풀고 안의 README를 따르세요. [PDF 질의응답 웹앱 ZIP](docs/examples/pdf-rag.zip) · [GitHub Issue Agent 소스 ZIP · 모델 연동 대기](docs/examples/issue-agent-draft.zip) · [사례별 실행 결과](docs/validation-report.md)
+검수한 예제를 직접 실행하려면 ZIP을 풀고 안의 README를 따르세요. [PDF 질의응답 웹앱 ZIP](docs/examples/pdf-rag.zip) · [GitHub Issue Agent 소스 ZIP](docs/examples/issue-agent-draft.zip) · [사례별 실행 결과](docs/validation-report.md)
+
+### GitHub Issue로 수정안 받기
+
+운영 사이트에서도 같은 예제 ZIP을 받을 수 있습니다. [Issue Agent 내려받기](https://me-owner.vercel.app/assets/issue-agent.zip)
+
+1. Issue Agent ZIP을 풀고 Python 3.12에서 `python -m backend.install`, `python -m backend.server`를 차례로 실행하세요. 같은 컴퓨터의 브라우저에서 웹앱을 여세요. [로컬 Issue Agent 열기](http://127.0.0.1:8000)
+2. **GitHub Issue URL**에 주소를 붙여 넣고 **Issue와 코드 가져오기**를 누르세요. 공개 저장소는 키 없이 읽습니다. 비공개 저장소는 **파일 선택 · GitHub 토큰**을 열고 해당 저장소의 Issues와 Contents 읽기 권한이 있는 토큰을 입력하세요.
+3. **가져온 내용**에서 Issue 제목과 본문, 기본 브랜치의 커밋과 파일 내용을 확인하세요. 다른 파일이 필요하면 **저장소 파일 경로**에 한 줄에 하나씩 적고 다시 가져오세요.
+4. 자유 형식 Issue는 **내 OpenAI API 키**와 계정에서 쓸 수 있는 **모델 ID**를 입력한 뒤 **OpenAI로 수정안 요청**을 누르세요. 이때 화면에서 확인한 Issue와 파일 내용이 OpenAI로 전송되고, API 사용료는 입력한 키의 계정에 청구됩니다. 키와 토큰은 각 요청에 한 번만 씁니다. 제안한 파일과 줄별 변경 내용은 **변경 제안**에 표시됩니다.
+
+경로를 비워 두면 Issue에서 언급한 파일 경로와 이름을 먼저 찾고, 그다음에는 경로에 Issue의 단어가 많이 들어간 파일을 고릅니다. 한 번에 UTF-8 텍스트 파일 8개까지, 파일당 40,000바이트, 합계 180,000바이트까지 읽습니다. 제목은 250자, 본문은 8,000자까지 표시합니다. Issue 내용이나 후보 목록을 일부만 가져왔으면 화면에 사유가 나옵니다. Issue에 `` Replace `원문` with `수정문` `` 형식의 지시가 있다면 **로컬 규칙으로 수정안 보기**를 눌러 키 없이 변경 내용을 비교할 수 있습니다.
+
+![GitHub Issue Agent에서 모의 Issue의 본문과 파일 목록을 확인하고 개인 OpenAI 키를 입력하는 로컬 화면](docs/images/issue-agent-github.png)
+
+위 화면은 모의 응답으로 촬영했습니다. 실제 GitHub에서는 `pypa/sampleproject`의 Issue 180번 본문을 읽고, 당시 기본 브랜치의 `tests/test_simple.py`와 `src/sample/simple.py`를 가져와 원본과 대조했습니다. 비공개 저장소의 토큰 처리와 자유 형식 Issue의 모델 응답은 모의 호출로 확인했습니다. 유료 OpenAI API 호출은 아직 시험하지 않았습니다. [조회한 공개 Issue](https://github.com/pypa/sampleproject/issues/180) · [검증 기록](docs/validation-report.md)
 
 ## 로그인 없이 동네책방 체험하기
 
