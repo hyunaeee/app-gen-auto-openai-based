@@ -9,14 +9,26 @@ const locks = new Map();
 // One launcher owns this directory. Serialize a channel's callbacks so two local
 // projects cannot claim the same provider target between reading and saving it.
 export async function withDeployState(folder, owner, channel, projectId, operation) {
-  if (!['vercel','play'].includes(channel) || typeof projectId !== 'string' || !projectIdPattern.test(projectId)) {
+  if (!['vercel','play'].includes(channel)) {
     throw new StudioError(400,'invalid_deploy_project','배포할 프로젝트를 다시 열어 주세요.');
+  }
+  return withPrivateState(folder, owner, 'deploy', channel, projectId, operation);
+}
+
+export function withDevelopmentRecord(folder, owner, projectId, operation) {
+  return withPrivateState(folder, owner, 'development', 'workspace', projectId, operation);
+}
+
+async function withPrivateState(folder, owner, namespace, channel, projectId, operation) {
+  if (typeof projectId !== 'string' || !projectIdPattern.test(projectId)) {
+    if(namespace==='deploy')throw new StudioError(400,'invalid_deploy_project','배포할 프로젝트를 다시 열어 주세요.');
+    throw new StudioError(400,'invalid_project','프로젝트 ID를 확인해 주세요.');
   }
   if (!/^[A-Za-z0-9_-]{43}$/.test(owner?.installationId) || !/^[A-Za-z0-9_-]{43}$/.test(owner?.vaultKey)) {
     throw new StudioError(403,'deploy_owner','배포 설정을 열 수 없습니다. 실행기에 다시 연결해 주세요.');
   }
-  const dir = join(folder,'.private','deploy',owner.installationId,channel);
-  const key = createHmac('sha256',Buffer.from(owner.vaultKey,'base64url')).update('naoner/deploy/v1/'+channel).digest();
+  const dir = join(folder,'.private',namespace,owner.installationId,channel);
+  const key = createHmac('sha256',Buffer.from(owner.vaultKey,'base64url')).update('naoner/'+namespace+'/v1/'+channel).digest();
   const context = id => Buffer.from([owner.installationId,channel,id].join('/'));
   const filename = id => join(dir,id+'.bin');
   async function read(id) {
@@ -28,7 +40,10 @@ export async function withDeployState(folder, owner, channel, projectId, operati
       cipher.setAAD(context(id));
       cipher.setAuthTag(data.subarray(12,28));
       return JSON.parse(Buffer.concat([cipher.update(data.subarray(28)),cipher.final()]).toString('utf8'));
-    } catch { throw new StudioError(500,'deploy_store_invalid','저장한 배포 설정을 열 수 없습니다. 이 PC의 실행기와 소유자 계정을 확인해 주세요.'); }
+    } catch {
+      if(namespace==='development')throw new StudioError(500,'development_store_invalid','개발 기록을 열 수 없습니다. 이 PC의 실행기와 소유자 계정을 확인해 주세요.');
+      throw new StudioError(500,'deploy_store_invalid','저장한 배포 설정을 열 수 없습니다. 이 PC의 실행기와 소유자 계정을 확인해 주세요.');
+    }
   }
   async function save(value) {
     if (value === null) {
@@ -51,11 +66,14 @@ export async function withDeployState(folder, owner, channel, projectId, operati
     const ids = files.filter(file=>file.endsWith('.bin')).map(file=>file.slice(0,-4)).filter(id=>id!==projectId && projectIdPattern.test(id));
     return Promise.all(ids.map(read));
   }
-  const previous = locks.get(dir) ?? Promise.resolve();
+  // Deploy channels arbitrate provider targets across projects. Development
+  // records only share a lock when they update the same project.
+  const lockKey = namespace==='development' ? filename(projectId) : dir;
+  const previous = locks.get(lockKey) ?? Promise.resolve();
   let release;
   const next = new Promise(resolve => { release = resolve; });
-  locks.set(dir,next);
+  locks.set(lockKey,next);
   await previous;
   try { return await operation(await read(projectId),save,readOthers); }
-  finally { release(); if (locks.get(dir) === next) locks.delete(dir); }
+  finally { release(); if (locks.get(lockKey) === next) locks.delete(lockKey); }
 }

@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PDF에 질문하기</title><link rel="stylesheet" href="/style.css"><main><h1>PDF에 질문하기</h1>
+<p>글자가 있는 PDF를 올리세요. 질문과 겹치는 구절을 찾아 쪽수와 함께 표시합니다.</p>
+<label>PDF 문서 <input id="document" type="file" accept="application/pdf"></label>
+<button id="upload">문서 올리기</button><p id="status" role="status"></p>
+<form id="ask"><label>질문 <input id="question" maxlength="1000" required></label>
+<button id="submit" disabled>근거 찾기</button></form><output id="result" aria-live="polite"></output></main>
+<script src="/app.js"></script></html>

@@ -1,0 +1,516 @@
+{
+  "projectType": "fullstack",
+  "brief": "PDF를 업로드하면 문서 내용을 분석하고 질문에 답변하며 답변의 근거 페이지를 표시하는 웹앱을 만들어줘.",
+  "filename": "pdf-rag.zip",
+  "verified": true,
+  "version": 1,
+  "sha256": "b358a0f544c38543f932ec396adac47b4507547ed71263cb3ea83a2485ced0d8",
+  "steps": [
+    {
+      "action": "plan",
+      "next": 0,
+      "sourceVersion": 0
+    },
+    {
+      "action": "approve",
+      "next": 1,
+      "sourceVersion": 0
+    },
+    {
+      "action": "scaffold",
+      "next": 2,
+      "sourceVersion": 1
+    },
+    {
+      "action": "verify",
+      "next": 3,
+      "sourceVersion": 1
+    },
+    {
+      "action": "design",
+      "next": 4,
+      "sourceVersion": 1
+    },
+    {
+      "action": "deliver",
+      "next": 5,
+      "sourceVersion": 1
+    }
+  ],
+  "requirements": [
+    {
+      "id": "pdf-upload",
+      "name": "PDF 업로드와 쪽별 텍스트 추출",
+      "required": true,
+      "status": "IMPLEMENTED_AND_VERIFIED",
+      "evidenceIds": [
+        "pdf-upload"
+      ],
+      "acceptance": [
+        "PDF 두 쪽을 보내면 쪽수 2를 반환한다. PDF 형식이 아닌 파일은 거절한다."
+      ],
+      "files": [
+        "backend/parse.py",
+        "backend/service.py"
+      ],
+      "apis": [
+        "POST /api/documents"
+      ],
+      "models": [
+        "documents",
+        "chunks"
+      ]
+    },
+    {
+      "id": "pdf-citation",
+      "name": "질문에 맞는 구절과 근거 페이지",
+      "required": true,
+      "status": "IMPLEMENTED_AND_VERIFIED",
+      "evidenceIds": [
+        "pdf-citation"
+      ],
+      "acceptance": [
+        "둘째 쪽에만 있는 임의의 문구를 질문하면 문구와 2쪽을 반환한다."
+      ],
+      "files": [
+        "backend/service.py",
+        "frontend/app.js"
+      ],
+      "apis": [
+        "POST /api/questions"
+      ],
+      "models": [
+        "chunks"
+      ]
+    },
+    {
+      "id": "pdf-missing",
+      "name": "문서에 근거가 없는 질문",
+      "required": true,
+      "status": "IMPLEMENTED_AND_VERIFIED",
+      "evidenceIds": [
+        "pdf-missing"
+      ],
+      "acceptance": [
+        "무관한 질문을 보내면 found=false와 빈 출처 목록을 반환한다."
+      ],
+      "files": [
+        "backend/service.py"
+      ],
+      "apis": [
+        "POST /api/questions"
+      ],
+      "models": [
+        "chunks"
+      ]
+    },
+    {
+      "id": "pdf-access",
+      "name": "문서별 열람 권한",
+      "required": true,
+      "status": "IMPLEMENTED_AND_VERIFIED",
+      "evidenceIds": [
+        "pdf-access"
+      ],
+      "acceptance": [
+        "토큰이 없거나 다른 문서의 토큰을 쓰면 질문을 거절한다."
+      ],
+      "files": [
+        "backend/service.py"
+      ],
+      "apis": [
+        "POST /api/questions"
+      ],
+      "models": [
+        "documents"
+      ]
+    }
+  ],
+  "events": [
+    {
+      "id": "requirements",
+      "status": "done",
+      "at": "2026-12-01T07:29:04.030Z",
+      "version": 0,
+      "detail": "pdf-rag"
+    },
+    {
+      "id": "specification",
+      "status": "done",
+      "at": "2026-12-01T07:29:04.030Z",
+      "version": 0,
+      "detail": "pdf-rag"
+    },
+    {
+      "id": "architecture",
+      "status": "done",
+      "at": "2026-12-01T07:29:04.030Z",
+      "version": 0,
+      "detail": "pdf-rag"
+    },
+    {
+      "id": "scaffolding",
+      "status": "done",
+      "at": "2026-12-01T07:29:04.044Z",
+      "version": 1,
+      "detail": "pdf-rag"
+    },
+    {
+      "id": "implementation",
+      "status": "done",
+      "at": "2026-12-01T07:29:04.044Z",
+      "version": 1,
+      "detail": "pdf-rag"
+    },
+    {
+      "id": "dependency",
+      "status": "passed",
+      "at": "2026-12-01T07:29:17.863Z",
+      "version": 1,
+      "detail": "dependency"
+    },
+    {
+      "id": "build",
+      "status": "passed",
+      "at": "2026-12-01T07:29:17.863Z",
+      "version": 1,
+      "detail": "lint, typecheck, build"
+    },
+    {
+      "id": "runtime",
+      "status": "passed",
+      "at": "2026-12-01T07:29:17.863Z",
+      "version": 1,
+      "detail": "health"
+    },
+    {
+      "id": "functional",
+      "status": "passed",
+      "at": "2026-12-01T07:29:17.863Z",
+      "version": 1,
+      "detail": "functional, pdf-upload, pdf-citation, pdf-missing, pdf-access"
+    },
+    {
+      "id": "security",
+      "status": "passed",
+      "at": "2026-12-01T07:29:17.863Z",
+      "version": 1,
+      "detail": "pdf-upload, pdf-citation, pdf-missing, pdf-access"
+    },
+    {
+      "id": "repair",
+      "status": "skipped",
+      "at": "2026-12-01T07:29:17.864Z",
+      "version": 1,
+      "detail": "수정할 실행 오류가 없습니다."
+    },
+    {
+      "id": "regression",
+      "status": "passed",
+      "at": "2026-12-01T07:29:32.076Z",
+      "version": 1,
+      "detail": "배포할 ZIP을 빈 작업공간에서 다시 실행했습니다."
+    },
+    {
+      "id": "delivery",
+      "status": "passed",
+      "at": "2026-12-01T07:29:32.076Z",
+      "version": 1,
+      "detail": "b358a0f544c38543f932ec396adac47b4507547ed71263cb3ea83a2485ced0d8"
+    }
+  ],
+  "sourceTest": {
+    "adapterId": "pdf-rag",
+    "archiveSha256": "9128bc30068f6c20ed88e6761f8a5c48ff3e99de670dfc4dec616ca072b85896",
+    "image": "sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64",
+    "status": "passed",
+    "startedAt": "2026-12-01T07:29:04.060Z",
+    "finishedAt": "2026-12-01T07:29:17.862Z",
+    "results": [
+      {
+        "stage": "engine",
+        "command": "docker context inspect",
+        "passed": true,
+        "exitCode": 0,
+        "durationMs": 54,
+        "log": "Local Docker engine"
+      },
+      {
+        "stage": "image",
+        "command": "docker image inspect python:3.12-slim-bookworm",
+        "passed": true,
+        "exitCode": 0,
+        "log": "sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 linux null [\"python@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64\"]",
+        "durationMs": 74
+      },
+      {
+        "stage": "sandbox",
+        "command": "docker run (isolated tmpfs)",
+        "passed": true,
+        "exitCode": 0,
+        "log": "dc5a42f119935f90b8ea3babd4c148e85930d7e1851c7e692aee6b2f055d0c54",
+        "durationMs": 240
+      },
+      {
+        "stage": "extract",
+        "command": "extract delivery ZIP",
+        "passed": true,
+        "exitCode": 0,
+        "log": "",
+        "durationMs": 206
+      },
+      {
+        "stage": "check-tools",
+        "command": "verify and extract offline checker wheels",
+        "passed": true,
+        "exitCode": 0,
+        "log": "",
+        "durationMs": 287
+      },
+      {
+        "stage": "lint",
+        "command": "pyflakes",
+        "passed": true,
+        "exitCode": 0,
+        "log": "",
+        "durationMs": 333
+      },
+      {
+        "stage": "typecheck",
+        "command": "mypy --check-untyped-defs",
+        "passed": true,
+        "exitCode": 0,
+        "log": "Success: no issues found in 7 source files",
+        "durationMs": 6398
+      },
+      {
+        "stage": "dependency",
+        "command": "python -m backend.install",
+        "passed": true,
+        "exitCode": 0,
+        "log": "Looking in links: /tmp/tmpappbt3h6\nProcessing /tmp/tmpappbt3h6/pypdf-7.2.0-py3-none-any.whl (from -r /project/requirements.lock (line 1))\nInstalling collected packages: pypdf\nSuccessfully installed pypdf-7.2.0",
+        "durationMs": 1582
+      },
+      {
+        "stage": "build",
+        "command": "python -m compileall -q .",
+        "passed": true,
+        "exitCode": 0,
+        "log": "",
+        "durationMs": 221
+      },
+      {
+        "stage": "functional",
+        "command": "python -m unittest discover -s tests",
+        "passed": true,
+        "exitCode": 0,
+        "log": "...\n----------------------------------------------------------------------\nRan 3 tests in 0.002s\n\nOK",
+        "durationMs": 585
+      },
+      {
+        "stage": "release-sandbox",
+        "command": "docker run (isolated tmpfs)",
+        "passed": true,
+        "exitCode": 0,
+        "log": "90fa9c8205e28a62039a3c4feeba24a75691783088c23d910e5a2071f2f39e1a",
+        "durationMs": 202
+      },
+      {
+        "stage": "extract",
+        "command": "extract delivery ZIP",
+        "passed": true,
+        "exitCode": 0,
+        "log": "",
+        "durationMs": 210
+      },
+      {
+        "stage": "clean-install",
+        "command": "python -m backend.install",
+        "passed": true,
+        "exitCode": 0,
+        "log": "Looking in links: /tmp/tmpjt56t430\nProcessing /tmp/tmpjt56t430/pypdf-7.2.0-py3-none-any.whl (from -r /project/requirements.lock (line 1))\nInstalling collected packages: pypdf\nSuccessfully installed pypdf-7.2.0",
+        "durationMs": 1542
+      },
+      {
+        "stage": "start",
+        "command": "python -m backend.server",
+        "passed": true,
+        "exitCode": 0,
+        "log": "",
+        "durationMs": 79
+      },
+      {
+        "stage": "runtime",
+        "command": "isolated HTTP verifier",
+        "passed": true,
+        "exitCode": 0,
+        "log": "{\"passed\": [\"health\"]}",
+        "durationMs": 484,
+        "evidenceIds": [
+          "health"
+        ]
+      },
+      {
+        "stage": "acceptance",
+        "command": "isolated HTTP verifier",
+        "passed": true,
+        "exitCode": 0,
+        "log": "{\"passed\": [\"pdf-upload\", \"pdf-citation\", \"pdf-missing\", \"pdf-access\"]}",
+        "durationMs": 1045,
+        "evidenceIds": [
+          "pdf-upload",
+          "pdf-citation",
+          "pdf-missing",
+          "pdf-access"
+        ]
+      }
+    ]
+  },
+  "deliveryTest": {
+    "adapterId": "pdf-rag",
+    "archiveSha256": "b358a0f544c38543f932ec396adac47b4507547ed71263cb3ea83a2485ced0d8",
+    "image": "sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64",
+    "status": "passed",
+    "startedAt": "2026-12-01T07:29:17.902Z",
+    "finishedAt": "2026-12-01T07:29:32.076Z",
+    "results": [
+      {
+        "stage": "engine",
+        "command": "docker context inspect",
+        "passed": true,
+        "exitCode": 0,
+        "durationMs": 59,
+        "log": "Local Docker engine"
+      },
+      {
+        "stage": "image",
+        "command": "docker image inspect python:3.12-slim-bookworm",
+        "passed": true,
+        "exitCode": 0,
+        "log": "sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 linux null [\"python@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64\"]",
+        "durationMs": 76
+      },
+      {
+        "stage": "sandbox",
+        "command": "docker run (isolated tmpfs)",
+        "passed": true,
+        "exitCode": 0,
+        "log": "b0016aad9dbe2a64a7964a5bfa6ee8da305b373092eb866f941e1014487c602a",
+        "durationMs": 202
+      },
+      {
+        "stage": "extract",
+        "command": "extract delivery ZIP",
+        "passed": true,
+        "exitCode": 0,
+        "log": "",
+        "durationMs": 188
+      },
+      {
+        "stage": "check-tools",
+        "command": "verify and extract offline checker wheels",
+        "passed": true,
+        "exitCode": 0,
+        "log": "",
+        "durationMs": 345
+      },
+      {
+        "stage": "lint",
+        "command": "pyflakes",
+        "passed": true,
+        "exitCode": 0,
+        "log": "",
+        "durationMs": 329
+      },
+      {
+        "stage": "typecheck",
+        "command": "mypy --check-untyped-defs",
+        "passed": true,
+        "exitCode": 0,
+        "log": "Success: no issues found in 7 source files",
+        "durationMs": 6796
+      },
+      {
+        "stage": "dependency",
+        "command": "python -m backend.install",
+        "passed": true,
+        "exitCode": 0,
+        "log": "Looking in links: /tmp/tmprk19a2c4\nProcessing /tmp/tmprk19a2c4/pypdf-7.2.0-py3-none-any.whl (from -r /project/requirements.lock (line 1))\nInstalling collected packages: pypdf\nSuccessfully installed pypdf-7.2.0",
+        "durationMs": 1518
+      },
+      {
+        "stage": "build",
+        "command": "python -m compileall -q .",
+        "passed": true,
+        "exitCode": 0,
+        "log": "",
+        "durationMs": 191
+      },
+      {
+        "stage": "functional",
+        "command": "python -m unittest discover -s tests",
+        "passed": true,
+        "exitCode": 0,
+        "log": "...\n----------------------------------------------------------------------\nRan 3 tests in 0.002s\n\nOK",
+        "durationMs": 507
+      },
+      {
+        "stage": "release-sandbox",
+        "command": "docker run (isolated tmpfs)",
+        "passed": true,
+        "exitCode": 0,
+        "log": "d9a2eea73c148ac4406dc35c5c76f7c65ff9db14ea8ad95dc2203618f43a32cf",
+        "durationMs": 210
+      },
+      {
+        "stage": "extract",
+        "command": "extract delivery ZIP",
+        "passed": true,
+        "exitCode": 0,
+        "log": "",
+        "durationMs": 193
+      },
+      {
+        "stage": "clean-install",
+        "command": "python -m backend.install",
+        "passed": true,
+        "exitCode": 0,
+        "log": "Looking in links: /tmp/tmp7s4k3a6a\nProcessing /tmp/tmp7s4k3a6a/pypdf-7.2.0-py3-none-any.whl (from -r /project/requirements.lock (line 1))\nInstalling collected packages: pypdf\nSuccessfully installed pypdf-7.2.0",
+        "durationMs": 1673
+      },
+      {
+        "stage": "start",
+        "command": "python -m backend.server",
+        "passed": true,
+        "exitCode": 0,
+        "log": "",
+        "durationMs": 90
+      },
+      {
+        "stage": "runtime",
+        "command": "isolated HTTP verifier",
+        "passed": true,
+        "exitCode": 0,
+        "log": "{\"passed\": [\"health\"]}",
+        "durationMs": 502,
+        "evidenceIds": [
+          "health"
+        ]
+      },
+      {
+        "stage": "acceptance",
+        "command": "isolated HTTP verifier",
+        "passed": true,
+        "exitCode": 0,
+        "log": "{\"passed\": [\"pdf-upload\", \"pdf-citation\", \"pdf-missing\", \"pdf-access\"]}",
+        "durationMs": 1090,
+        "evidenceIds": [
+          "pdf-upload",
+          "pdf-citation",
+          "pdf-missing",
+          "pdf-access"
+        ]
+      }
+    ]
+  }
+}

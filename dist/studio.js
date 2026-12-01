@@ -21,6 +21,8 @@
   const root=document.getElementById('shell');
   let projects=[], view='home', currentId='', focused=null, mode='auto', target='infer', draft='', paused=false, navOpen=false, loading=true, toastTimer;
   let draftColors=null;
+  let draftType='auto';
+  const production=p=>p?.projectType==='fullstack'||p?.projectType==='agent';
   const visualProviders=new Map();
   const visuals=globalThis.OfficeProjectVisuals;
   let figmaCallback=window.OfficeFigmaAccount?.callbackResult();
@@ -419,7 +421,7 @@
   const selectedProjects=new Set();
   let deletingProjects=false;
   const deleteLabel=count=>t('선택한 '+count+'개 삭제','Delete selected ('+count+')');
-  const hasWirePlan=p=>Array.isArray(p.generatedSpec?.screens)&&p.generatedSpec.screens.length>0;
+  const hasWirePlan=p=>!production(p)&&Array.isArray(p.generatedSpec?.screens)&&p.generatedSpec.screens.length>0;
   function list(){
     const available=new Set(projects.map(p=>p.id));
     for(const id of selectedProjects)if(!available.has(id))selectedProjects.delete(id);
@@ -436,6 +438,7 @@
   function mountListThumbs(){
     for(const slot of root.querySelectorAll('.project-thumb[data-thumb]')){
       const p=projects.find(item=>item.id===slot.dataset.thumb);
+      if(production(p))continue;
       let frame;
       try{frame=p&&p.planned&&window.OfficeBoard.coverFor(p,getSpec(p),design(p));}catch{}
       if(!frame?.html)continue;
@@ -504,19 +507,19 @@
       else if(held.includes(p.id))status+=' · '+t('제작 대기','Waiting to start');
       else if(p.paused&&stage<5)status+=' · '+t('일시정지','Paused');
       else if(p.mode==='guided'&&stage<5&&p.planned)status+=' · '+t('승인 대기','Awaiting approval');
-      const device=targetNames[p.target]||t('프로젝트','Project');
+      const device=production(p)?window.OfficeProjectTypes.names[p.projectType]:targetNames[p.target]||t('프로젝트','Project');
       const updated=Number.isFinite(p.updated)?' · '+date(p.updated):'';
       const next=index===0?t('최근 작업 이어가기','Resume latest project'):stage===5?t('결과 보기','View result'):t('이어서 만들기','Resume project');
       const expand=t('미리보기 크게 보기','Expand preview');
       return `<article class="mo-project-card" data-target="${h(p.target)}" data-stage="${stage}">
         <div class="mo-project-preview">
-          <span class="mo-preview-stage" aria-hidden="true" inert></span>
+          ${production(p)?'<div><strong>'+h(device)+'</strong><p>'+h(p.development?.architecture?.name||title)+'</p></div>':`<span class="mo-preview-stage" aria-hidden="true" inert></span>
           <span class="mo-preview-label" aria-hidden="true"><span class="mo-preview-kind"></span><span>${t('크게 보기','Expand')}</span></span>
-          <button type="button" class="mo-preview-open" aria-haspopup="dialog" aria-label="${h(t(title+' '+expand,expand+' · '+title))}" title="${expand}"></button>
+          <button type="button" class="mo-preview-open" aria-haspopup="dialog" aria-label="${h(t(title+' '+expand,expand+' · '+title))}" title="${expand}"></button>`}
         </div>
         <div class="mo-card-copy"><small class="mo-card-meta">${h(device+updated)}</small>
           <h3 translate="no"><a href="#project/${id}">${h(title)}</a></h3><p class="mo-card-status">${h(status)}</p>
-          <div class="mo-card-actions"><a href="#board/${id}">${icon('grid',14)} ${t('디자인 보드','Design board')}</a>
+          <div class="mo-card-actions">${production(p)?'':`<a href="#board/${id}">${icon('grid',14)} ${t('디자인 보드','Design board')}</a>`}
           ${btn('open',next+' '+icon('play',12),'mo-resume','data-id="'+h(p.id)+'"')}</div></div>
       </article>`;
     }
@@ -533,6 +536,7 @@
           <textarea id="brief" rows="2" required maxlength="4000" aria-describedby="mo-mode-help" placeholder="${t('만들고 싶은 앱이나 웹서비스를 한 줄로 적어 주세요.','Describe your app or website in a sentence.')}">${h(draft)}</textarea>
           <div class="mo-composer-tools"><div class="mo-mode-group" role="group" aria-label="${t('제작 방식','Build mode')}">${modes}</div>
             ${btn('draft-colors',icon('grid',14)+' '+t('키컬러','Accent')+' · '+h(paletteLabel(draftProject())),'mo-draft-color','aria-haspopup="dialog"')}
+            <label class="mo-target"><span class="sr">${t('프로젝트 유형','Project type')}</span><select id="project-type">${Object.entries({auto:t('추천','Suggested')+' · '+window.OfficeProjectTypes.names[window.OfficeProjectTypes.suggest(draft)],...window.OfficeProjectTypes.names}).map(([id,label])=>'<option value="'+id+'" '+(draftType===id?'selected':'')+'>'+label+'</option>').join('')}</select></label>
             <label class="mo-target"><span class="sr">${t('출시 대상','Target platform')}</span><select id="target">${targets}</select></label>
             <button class="mo-submit" type="submit">${t('제작 시작','Start building')} <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4m-6 6 6-6 6 6"/></svg></button></div>
         </form>
@@ -554,7 +558,7 @@
     globalThis.OfficeWorkflowGuide.restore(root,flowState);
     globalThis.OfficeWorkflowGuide.openLinked(root.querySelector('.mo-roadmap'));
     if(recentProjects.length){
-      const cards=recentProjects.map(project=>({project,spec:getSpec(project),design:design(project)}));
+      const cards=recentProjects.filter(p=>!production(p)).map(project=>({project,spec:getSpec(project),design:design(project)}));
       releaseHomePreviews=window.OfficeBoard.mountCovers(root.querySelector('.mo-recent-projects'),cards);
     }
     H.applyStarter(root,brief=>{
@@ -592,6 +596,7 @@
       return;
     }
     const p=project();if(!p){view='library';return render();}
+    if(production(p)&&['board','wireframe'].includes(view))return detail(p);
     if(view==='wireframe'&&hasWirePlan(p)){
       shell('<section class="project-wire-preview"><a class="project-wire-back" href="#library">‹ '+t('내 프로젝트','My projects')+'</a><h1 translate="no">'+h(p.name||p.generatedSpec.name||p.brief)+'</h1><div data-project-wire-preview></div></section>',t('와이어프레임 체험','Try wireframe'));
       releaseBoard=window.OfficeBoard.mount(root.querySelector('[data-project-wire-preview]'),p,getSpec(p),design(designPreview(p)),{embedded:true,wireframe:true});
@@ -797,6 +802,7 @@
     refreshAndroidPanel();
   }
   function content(p,step,editable){
+    if(production(p))return window.OfficeDevelopment.content(p,step,{h,btn,busy:working(p)});
     const s=getSpec(p);
     if(step===0)return planningContent(p,editable);
     const evidence=()=>designEvidence(p,step);
@@ -992,12 +998,18 @@
     const current=Math.min(p.stage,4),step=focused===null?current:Math.min(focused,current),active=p.stage<5,editable=active&&step===current&&p.mode==='guided'&&!working(p);
     const issue=p.error&&!oldAnswerWarning(p);
     const banner=held.includes(p.id)?'<div class="activity"><i class="spin"></i><div><b>'+t('앞선 제작이 끝나기를 기다리고 있어요','Waiting for an earlier build to finish')+'</b><small>'+t('한 번에 '+runLimit+'개까지 함께 만들고, 자리가 나면 자동으로 시작합니다.','Up to '+runLimit+' projects build at once. This one starts when a slot opens.')+'</small></div></div>':working(p)&&doing(p)?'<div class="activity"><i class="spin"></i><div><b>'+h(doing(p))+'</b><small>연결한 컴퓨터에서 작업하고 있어요.</small></div></div>':issue?retryIssue(p):'';
-    const canAdvance=editable&&!issue&&p.planned;
+    const canAdvance=editable&&!issue&&(p.planned||production(p));
     const canResume=active&&step===current&&p.mode==='auto'&&!working(p)&&!held.includes(p.id)&&!p.paused&&!p.error;
-    const guidedAction=step===0?'<span>'+planningButton(p)+'</span>':['','와이어프레임 승인','검수 확인','이 디자인으로 제작','최종 검수 실행'][step];
+    const guidedAction=production(p)?['기술 명세 승인','프로젝트 파일 생성','격리 검수 실행','인터페이스 확인','최종 ZIP 검수'][step]:step===0?'<span>'+planningButton(p)+'</span>':['','와이어프레임 승인','검수 확인','이 디자인으로 제작','최종 검수 실행'][step];
     const actions=canAdvance||canResume?'<div class="advance">'+btn('advance',canResume?'제작 계속 진행':icon('check',16)+guidedAction,'primary')+'</div>':'';
     shell('<div class="title"><div><div class="eyebrow">PROJECT WORKSPACE</div><h1>'+h(p.name||p.brief)+'</h1><p>'+h(labels[p.target])+' · '+(p.mode==='auto'?'질문 없이 자동 진행':'질문하며 진행')+'</p></div>'+(p.stage===5?badge('패키지 준비 완료','green'):p.mode==='auto'?btn('pause',icon(paused?'play':'pause',15)+(paused?' 계속 진행':' 단계 후 일시정지'),'quiet'):'')+'</div><div class="steps">'+short.map((s,i)=>'<button class="'+(step===i?'here ':'')+(i<p.stage?'done':'')+'" data-act="step" data-step="'+i+'" '+(i>current?'disabled':'')+'><i>'+(i<p.stage?icon('check',13):i+1)+'</i>'+s+'</button>').join('')+'</div><div class="project-grid"><section class="stage-panel"><header>'+avatar(step)+'<div><small>'+roles[step]+'</small><h2>'+stages[step]+'</h2></div>'+badge(p.stage===5||step<p.stage?'완료':working(p)?'작업 중':p.mode==='guided'?'확인 대기':paused?'일시정지':'진행 중')+'</header>'+banner+content(p,step,editable)+actions+'</section><div class="side-panels"><section class="office-mini"><div class="section-heading"><h3>팀 작업실</h3><i class="lamp"></i></div><div class="office-role-portrait">'+avatar(current,true)+'</div><small>'+h(active?roles[current]+' 담당 단계':'모든 단계 종료')+'</small></section><section class="timeline"><h3>'+icon('log')+' 작업 기록</h3>'+(p.log||[]).slice().reverse().map(l=>'<article><i style="background:'+colors[Math.min(4,l.stage)]+'"></i><small>'+time(l.at)+'</small><b>'+h(l.title)+'</b><p>'+h(l.detail)+'</p></article>').join('')+'</section></div></div>','프로젝트 작업실');
     const workflow=window.OfficeWorkflowView.render(p,{lang:locale.lang,busy:doing(p),storage:storage.status?.(p.id)});
+    if(production(p)){
+      root.querySelector('.steps').insertAdjacentHTML('afterend',workflow);
+      root.querySelector('.timeline').insertAdjacentHTML('afterbegin',window.OfficeModelUsage.receipts(p));
+      window.OfficeDevelopment.mount(root,p);
+      return;
+    }
     if(step===1){
       const grid=root.querySelector('.project-grid'),side=grid.querySelector('.side-panels');
       grid.classList.add('wire-workspace');
@@ -1183,6 +1195,8 @@
     announce(entry.title); return true;
   }
   function updateEstimate(){
+    const suggestion=root.querySelector('#project-type option[value="auto"]');
+    if(suggestion)suggestion.textContent=t('추천','Suggested')+' · '+window.OfficeProjectTypes.names[window.OfficeProjectTypes.suggest(draft)];
     const display=root.querySelector('[data-usage-forecast]');
     if(display)display.textContent=window.OfficeModelUsage.figures(draft,mode,projects);
   }
@@ -1643,6 +1657,70 @@
       try{await storage.save(p);}catch(error){p.designImages=prior;throw error;}
     }finally{imageWork.delete(p.id);render();}
   }
+  function applyDevelopment(p,d) {
+    if(!d||d.schema!==1||!Array.isArray(d.requirements)||d.projectType!==p.projectType)throw Error('개발 기록의 유형과 명세를 확인해 주세요.');
+    p.development=d;p.stage=d.next;p.planned=true;
+    p.generatedQuestions=[];
+    p.generatedSpec={name:p.name,description:p.brief,audience:'프로젝트 사용자',features:d.requirements.map(r=>r.name),
+      screens:d.adapterId==='pdf-rag'?['PDF 업로드와 질문']:[]};
+    for(const usage of d.modelUsage||[])window.OfficeModelUsage.record(p,usage.kind==='plan'?'plan':'build',usage);
+  }
+  async function developmentCall(p,action,extra={}){
+    const payload={projectId:p.id,action,version:p.development?.version||0,mode:p.mode,...extra};
+    const signature=await window.OfficeSupervisor.fingerprint(payload);
+    const id=p.pendingDevelopment?.signature===signature?p.pendingDevelopment.id:crypto.randomUUID();
+    p.pendingDevelopment={signature,id};p.developmentOperation=id;
+    await storage.save(p);render();
+    try {
+      const result=await C.api('development',{...payload,requestId:id},undefined,false,id);
+      applyDevelopment(p,result.development);
+      delete p.pendingDevelopment;
+    }catch(error){
+      if(!error.transport)delete p.pendingDevelopment;
+      if(['workspace_conflict','development_stage'].includes(error.code)){
+        const {development}=await C.api('development',{projectId:p.id,action:'status'});
+        if(development)applyDevelopment(p,development);
+      }
+      throw error;
+    }finally{delete p.developmentOperation;}
+    await storage.save(p);
+  }
+  async function advanceDevelopment(p){
+    if(C.workspace?.developmentVersion!==1)throw Error('멀티파일 프로젝트를 열려면 최신 개인 실행기를 연결해 주세요.');
+    if(!p.development||p.restoreDevelopment){
+      const backup=p.restoreDevelopment?.files?p.restoreDevelopment:null;
+      await developmentCall(p,'plan',{brief:p.brief,projectType:p.projectType,...(backup?.proposal?{restoreProposal:backup.proposal}:{})});
+      if(backup&&Object.keys(backup.files||{}).length){
+        await developmentCall(p,'restore',{files:backup.files,changes:backup.changes||[]});
+        delete p.restoreDevelopment;return true;
+      }
+      delete p.restoreDevelopment;
+      if(p.mode==='guided')return false;
+    }
+    const action=['approve','scaffold','verify','design','deliver'][p.stage];
+    if(!action)return false;
+    const before=p.stage;
+    runs.set(p.id,['기술 명세 확인','프로젝트 파일 생성','격리 환경에서 실행·검수','인터페이스 확인','내려받을 ZIP 검수'][before]);render();
+    try{await developmentCall(p,action,action==='design'&&p.developmentAccent?{accent:p.developmentAccent}:{});}
+    catch(error){
+      if(error.code==='development_missing'&&p.development){
+        p.restoreDevelopment=portableSources(p.development);
+        await storage.save(p);return advanceDevelopment(p);
+      }
+      throw error;
+    }
+    if(before===p.stage){
+      const d=p.development,run=action==='deliver'?d.delivery:d.check;
+      const missing=(d.releaseVerdict||d.verdict)?.features.filter(row=>row.required&&row.status!=='IMPLEMENTED_AND_VERIFIED').map(row=>row.name);
+      p.error=run?.status==='unavailable'?'격리 실행 환경을 열 수 없습니다. Docker와 프로젝트의 Python 이미지를 확인해 주세요.':
+        run?.status==='cancelled'?'이번 실행을 중단했습니다. 저장한 소스에서 다시 시작할 수 있습니다.':
+        (run?.status==='failed'?('실행 검사 실패 · '+(run.results.find(r=>!r.passed)?.log||'실행 기록을 확인해 주세요.').slice(-500)):
+        '필수 기능 검증 대기 · '+(missing?.join(', ')||'ZIP 검수 기록을 확인해 주세요.'));
+      return false;
+    }
+    if(p.stage===5)addLog(p,'출시용 ZIP 검증 완료',p.development.delivery.archiveSha256);
+    return true;
+  }
   async function execute(p,reconnect=false){
     if(imageWork.has(p.id))return;
     if(designWrites.has(p))await designWrites.get(p);
@@ -1679,6 +1757,14 @@
           p.error='';delete p.errorCode;const stage=p.stage, guided=p.mode==='guided';
           stepRecord=history?.start(p,{stage,key:'stage',kind:'stage',title:stages[stage]});
           if(stepRecord){await storage.save(p);render();}
+          if(production(p)){
+            const advance=await advanceDevelopment(p);
+            history?.finish(stepRecord,advance?'done':'waiting',p.error||p.development?.adapterId);
+            await storage.save(p);
+            stepRecord=null;focused=null;runs.set(p.id,'');render();
+            if(!advance)break;
+            continue;
+          }
           if(C.workspace?.agentWorkflowVersion===0)throw new Error(t('새 실행기를 연결한 뒤 이 단계에서 다시 시도하세요.','Connect the updated launcher and retry this stage.'));
           const pendingReview=p.pendingSupervision;
           const sameHandoff=pendingReview?.stage===stage && pendingReview.key===await window.OfficeSupervisor.fingerprint(handoffInput(p,stage));
@@ -1807,7 +1893,23 @@
   }
   async function openProject(p){
     if(!p)return;currentId=p.id;view='project';focused=null;paused=Boolean(p.paused);location.hash='project/'+encodeURIComponent(p.id);render();
+    if(production(p)&&p.development&&!working(p)&&C.workspace?.developmentVersion===1){
+      try{
+        const {development,unchanged}=await C.api('development',{action:'status',projectId:p.id,known:p.restoreDevelopment?undefined:p.development.checkpoint});
+        if(!unchanged && development&&!(p.restoreDevelopment&&!development.version)){
+          applyDevelopment(p,development);delete p.restoreDevelopment;
+          await storage.save(p);
+        }else if(!unchanged&&!p.restoreDevelopment){
+          p.restoreDevelopment=portableSources(p.development);p.stage=0;p.planned=false;
+          await storage.save(p);
+        }
+        if(!unchanged)render();
+      }catch(error){p.error=error.message;render();return;}
+    }
     if(window.OfficeStageEdits.pending(p)||(!window.OfficeStageEdits.failed(p)&&!p.error&&!paused&&p.stage<5&&(p.mode==='auto'||!p.planned)))await execute(p);
+  }
+  function portableSources(d){
+    return window.OfficeProjectFiles.portableDevelopmentSources(d);
   }
   function navigate(v){view=v;navOpen=false;location.hash=v;render();}
   function route(){
@@ -1845,6 +1947,11 @@
     updatePlanControls(p);
   });
   root.addEventListener('change',async e=>{
+    if(e.target.id==='project-type')draftType=e.target.value;
+    if(e.target.id==='development-accent'&&project()){
+      project().developmentAccent=e.target.value;
+      try{await storage.save(project());}catch(err){say(err.message);}
+    }
     if(e.target.id==='target')target=e.target.value;
     if(e.target.hasAttribute('data-visual-provider')&&project()){
       visualProviders.set(project().id,e.target.value);
@@ -1898,18 +2005,22 @@
     const brief=draft.trim();if(!brief){document.getElementById('brief').focus();return;}
     const stuck=projects.filter(needsCare).length;
     if(stuck)say(t('확인이 필요한 프로젝트가 '+stuck+'개 있습니다. 새 제작과 함께 진행되니, 멈춘 프로젝트도 내 프로젝트에서 이어가 주세요.',stuck+' project(s) need attention. They keep their place while this one builds.'));
-    const p=Object.assign(E.createProject(brief,mode,targetForBrief(brief,target)),draftColors);
+    const choice=draftType==='auto'?window.OfficeProjectTypes.suggest(brief):draftType;
+    if(choice!=='app'&&C.workspace?.developmentVersion!==1){say(t('프로젝트 소스를 만들려면 최신 개인 실행기를 연결해 주세요.','Connect the updated launcher to generate project source.'));return;}
+    if(choice!=='app'&&['ios','android'].includes(target)){say(t('서버 프로젝트는 출시 대상을 웹으로 선택해 주세요.','Select Web for a server project.'));return;}
+    const p=Object.assign(E.createProject(brief,mode,choice==='app'?targetForBrief(brief,target):'web'),draftColors);
+    if(choice!=='app')p.projectType=choice;
     if(p.target==='ios'||p.target==='android'){
       if(C.workspace?.mobileReviewVersion===0){say(t('모바일 동선을 기획하고 검수하려면 최신 나오너 실행기를 연결해 주세요.','Connect the latest launcher to plan and verify a mobile journey.'));return;}
       if(C.workspace?.mobileReviewVersion===1)p.mobileReviewVersion=1;
     }
     if(C.workspace?.sampleDataVersion===0){say(t('예시 목록을 검수하려면 최신 나오너 실행기를 연결해 주세요.','Connect the updated MO launcher to test sample collections.'));return;}
-    if(C.workspace?.sampleDataVersion===1)p.sampleDataVersion=1;
-    p.visualAssetsVersion=1;p.uiMockOrder='rules-first';
-    const defaults=mode==='auto'?visuals.defaults(C.workspace):null;
+    if(!production(p)&&C.workspace?.sampleDataVersion===1)p.sampleDataVersion=1;
+    if(!production(p)){p.visualAssetsVersion=1;p.uiMockOrder='rules-first';}
+    const defaults=mode==='auto'&&!production(p)?visuals.defaults(C.workspace):null;
     if(defaults)Object.assign(p,visuals.approval(defaults));
     p.log=[];p.answers||={};p.planned=false;p.updated=Date.now();addLog(p,'프로젝트 접수',mode==='auto'?'최초 요청을 기준으로 팀에 결정을 위임했습니다.':'단계별 선택과 승인을 시작합니다.');
-    try{await storage.save(p);projects=projects.filter(item=>item.id!==p.id);projects.push(p);draft='';draftColors=null;await openProject(p);}catch(err){say(err.message);}
+    try{await storage.save(p);projects=projects.filter(item=>item.id!==p.id);projects.push(p);draft='';draftColors=null;draftType='auto';await openProject(p);}catch(err){say(err.message);}
   });
   root.addEventListener('click',async e=>{
     const disclosure=root.querySelector('.studio-account[open]');
@@ -1919,6 +2030,25 @@
     if(a==='feature-diagram'&&p)return globalThis.OfficeFeaturePlan?.download(getSpec(p));
     if(a==='requirements-doc'&&p)return globalThis.OfficeFeaturePlan?.downloadRequirements(getSpec(p),p.brief);
     try{
+      if(production(p)&&a==='development-download'){
+        const result=await C.api('development',{action:'archive',projectId:p.id,version:p.development.version});
+        return await window.OfficeDevelopment.download(result);
+      }
+      if(production(p)&&a==='development-cancel'&&p.developmentOperation){
+        await C.api('development-cancel',{projectId:p.id,operationId:p.developmentOperation});
+        return;
+      }
+      if(production(p)&&['development-edit','development-rollback'].includes(a)&&!working(p)){
+        const instruction=root.querySelector('#development-instruction')?.value.trim();
+        if(a==='development-edit'&&!instruction)return;
+        runs.set(p.id,'파일 변경을 확인하고 있습니다.');render();
+        try{
+          await developmentCall(p,a==='development-edit'?'edit':'rollback',a==='development-edit'?{instruction}:{restoreVersion:Number(b.dataset.version)});
+          p.error='';p.errorCode='';await storage.save(p);
+        }finally{runs.delete(p.id);render();}
+        if(p.stage===2)await execute(p);
+        return;
+      }
       if(a==='refresh-account'){
         const subject=C.workspace?.subject;b.disabled=true;
         try{await C.ensure(true);}

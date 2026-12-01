@@ -16,6 +16,8 @@ import {findBrowser} from './capture.mjs';
 import {verifyAndroidEmulator} from './android-emulator.mjs';
 import {deployRequest} from './deploy.mjs';
 import {playDeployRequest} from './play-deploy.mjs';
+import {developmentRequest} from './development.mjs';
+import {deleteDevelopmentWorkspace} from './development-workspace.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const ttl=7200000;
@@ -66,6 +68,12 @@ export function createBridge({folder=root,read=readAccount,login=startLogin,runJ
     return status(res,200,entry.result);
   }
   async function perform(kind,payload,owner,signal){
+    if(kind==='development'){
+      await checkAccount(owner);
+      const result=await developmentRequest(folder,owner,payload,{signal});
+      await checkAccount(owner);
+      return result;
+    }
     if(kind==='android-emulator'){
       await checkAccount(owner);
       return runAndroid(payload,{signal});
@@ -95,7 +103,7 @@ export function createBridge({folder=root,read=readAccount,login=startLogin,runJ
       if(req.method!=='POST')throw new StudioError(405,'post_required','POST 요청이 필요합니다.');
       const vaultAction=/^\/api\/vault\/(list|get|put|usage)$/.exec(req.url)?.[1];
       const deployHandler=req.url==='/api/deploy'?deployRequest:req.url==='/api/play-deploy'?playDeployRequest:null;
-      if(!deployHandler&&!vaultAction&&!['/connect','/api/plan','/api/build','/api/review','/api/supervise','/api/specialist','/api/look','/api/android-emulator','/api/figma-draft','/api/design-image','/api/job-status','/api/profile/name','/api/personal-image-login','/api/workspace-key'].includes(req.url))throw new StudioError(404,'not_found','경로를 찾을 수 없습니다.');
+      if(!deployHandler&&!vaultAction&&!['/connect','/api/development','/api/development-cancel','/api/plan','/api/build','/api/review','/api/supervise','/api/specialist','/api/look','/api/android-emulator','/api/figma-draft','/api/design-image','/api/job-status','/api/profile/name','/api/personal-image-login','/api/workspace-key'].includes(req.url))throw new StudioError(404,'not_found','경로를 찾을 수 없습니다.');
       const now=Date.now();
       for(const [key,item] of tokens)if(item.expires<=now)tokens.delete(key);
       const owner=await getOwner(folder);
@@ -113,7 +121,7 @@ export function createBridge({folder=root,read=readAccount,login=startLogin,runJ
         tokens.set(token,{origin,installationId:owner.installationId,expires:now+ttl});
         return status(res,200,{
           assertion:owner.assertion(origin,body.nonce),publicKey:owner.publicPem,installationId:owner.installationId,
-          accountId:fingerprint(account),workspaceKeyVersion:1,personalImageLoginVersion:1,sampleDataVersion:1,mobileReviewVersion:1,androidEmulator:1,deployVersion:1,personalOAuthLinkVersion:2,figmaDraftVersion:1,
+          accountId:fingerprint(account),developmentVersion:1,workspaceKeyVersion:1,personalImageLoginVersion:1,sampleDataVersion:1,mobileReviewVersion:1,androidEmulator:1,deployVersion:1,personalOAuthLinkVersion:2,figmaDraftVersion:1,
           token,vaultKey:owner.vaultKey,resumableJobs:true,modelPolicyVersion:1,agentWorkflowVersion:1,specialistWorkflowVersion:1,designResearchVersion:2,screenLookVersion:await hasBrowser()?1:0,designReferenceVersion:1,screenComponentVersion:1,stageSkillsVersion:1,uiMockReferenceVersion:1,uiMockProviderVersion:1,visualAssetsVersion:1,subscriptionImageVersion:hasSubscriptionImage()?1:0,imageGenerationAvailable:hasImageKey(),higgsfieldImageAvailable:await hasPersonalHiggsfield(folder),profile:{email:account.email.trim(),nickname:await readNickname(folder,owner)}
         });
       }
@@ -148,10 +156,24 @@ export function createBridge({folder=root,read=readAccount,login=startLogin,runJ
       if(vaultAction){
         await checkAccount(owner);
         const body=await readBody(req,vaultAction==='put'?vaultBodyLimit:4096);
-        return status(res,200,await vaultRequest(folder,owner.vaultKey,vaultAction,body));
+        const result=await vaultRequest(folder,owner.vaultKey,vaultAction,body);
+        if(vaultAction==='put'&&result.record?.deleted){
+          for(const [id,op] of operations)if(op.projectId===body.id&&id.startsWith(owner.installationId+'|')){
+            op.controller?.abort();operations.delete(id);
+          }
+          await deleteDevelopmentWorkspace(folder,owner,body.id);
+        }
+        return status(res,200,result);
       }
       // A screen to photograph arrives with its pictures inside, so it is larger than a model request.
-      const body=await readBody(req,['/api/look','/api/android-emulator'].includes(req.url)?maxLookBody+65536:req.url==='/api/design-image'?64000:['/api/build','/api/specialist'].includes(req.url)?maxBody+4*Math.ceil(600*1024/3)+512:maxBody);
+      const body=await readBody(req,req.url==='/api/development'?6*1024*1024:['/api/look','/api/android-emulator'].includes(req.url)?maxLookBody+65536:req.url==='/api/design-image'?64000:['/api/build','/api/specialist'].includes(req.url)?maxBody+4*Math.ceil(600*1024/3)+512:maxBody);
+      if(req.url==='/api/development-cancel'){
+        await checkAccount(owner);
+        const op=operations.get([owner.installationId,origin,body.operationId].join('|'));
+        if(!op?.controller||op.projectId!==body.projectId)throw new StudioError(404,'job_missing','이 프로젝트의 실행 기록을 찾을 수 없습니다.');
+        op.controller.abort();
+        return status(res,200,{cancelled:true});
+      }
       if(req.url==='/api/job-status'||body.operationId!==undefined){
         if(!validOperation(body.operationId))throw new StudioError(400,'invalid_operation','작업 번호를 확인할 수 없습니다.');
         const key=[owner.installationId,origin,body.operationId].join('|');
@@ -172,10 +194,10 @@ export function createBridge({folder=root,read=readAccount,login=startLogin,runJ
           const oldest=[...operations].find(([,op])=>op.done);
           if(oldest)operations.delete(oldest[0]);
         }
-        const entry={fingerprint,done:false};
+        const entry={fingerprint,done:false,...(kind==='development'?{controller:new AbortController(),projectId:payload.projectId}:{})};
         operations.set(key,entry);running++;
         // A brief browser disconnect leaves this bounded job available to the same installation.
-        Promise.resolve().then(()=>perform(kind,payload,owner)).then(
+        Promise.resolve().then(()=>perform(kind,payload,owner,entry.controller?.signal)).then(
           result=>{entry.result=result;},error=>{entry.error=error;}
         ).finally(()=>{entry.done=true;entry.expires=Date.now()+ttl;running--;});
         return status(res,202,{pending:true});

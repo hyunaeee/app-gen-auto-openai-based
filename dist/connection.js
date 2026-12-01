@@ -104,6 +104,7 @@
     current.mobileReviewVersion=data.mobileReviewVersion===1?1:0;
     current.androidEmulator=data.androidEmulator===1?1:0;
     current.deployVersion=data.deployVersion===1?1:0;
+    current.developmentVersion=data.developmentVersion===1?1:0;
     current.personalImageLoginVersion=data.personalImageLoginVersion===1?1:0;
     current.personalOAuthLinkVersion=Number.isSafeInteger(data.personalOAuthLinkVersion)?data.personalOAuthLinkVersion:0;
     current.higgsfieldImageAvailable=current.uiMockProviderVersion===1&&data.higgsfieldImageAvailable===true;
@@ -149,7 +150,8 @@
     if(image&&(!localProjectId||Object.hasOwn(body,'projectId')))throw new Error('이미지 작업 범위를 확인할 수 없습니다.');
     const missing=()=>Object.assign(new Error(connectionMessage('job_missing')),{code:'job_missing'});
     if(image&&resumeOnly&&!session.resumableJobs)throw missing();
-    if(!session.resumableJobs||!['plan','build','review','supervise','look','design-image'].includes(name))
+    if(!session.resumableJobs||!['plan','build','review','supervise','look','design-image','development'].includes(name)||
+        name==='development'&&['archive','status'].includes(body.action))
       return post(name,body,name.startsWith('vault/')?35000:660000,true,session.subject);
     const key='mo.pending-job.v1.'+session.subject+'.'+(image?localProjectId:body.projectId||'studio')+'.'+name+(image?'.'+body.stage:'');
     const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(body)));
@@ -252,7 +254,7 @@
     get workspace(){
       if(!current)return null;
       const {subject,role,isOwner,cloudAvailable,backupEnabled,profile,profileStatus,modelPolicyVersion,agentWorkflowVersion,specialistWorkflowVersion,designResearchVersion,designReferenceVersion,screenComponentVersion,stageSkillsVersion,uiMockReferenceVersion,imageGenerationAvailable,uiMockProviderVersion,visualAssetsVersion,higgsfieldImageAvailable,figmaDraftVersion}=current;
-      return Object.freeze({screenLookVersion:current.screenLookVersion,personalImageLoginVersion:current.personalImageLoginVersion,personalOAuthLinkVersion:current.personalOAuthLinkVersion,sampleDataVersion:current.sampleDataVersion,subscriptionImageVersion:current.subscriptionImageVersion,mobileReviewVersion:current.mobileReviewVersion,androidEmulator:current.androidEmulator,deployVersion:current.deployVersion,subject,role,isOwner,cloudAvailable,backupEnabled,profile,profileStatus,modelPolicyVersion,agentWorkflowVersion,specialistWorkflowVersion,designResearchVersion,designReferenceVersion,screenComponentVersion,stageSkillsVersion,uiMockReferenceVersion,imageGenerationAvailable,uiMockProviderVersion,visualAssetsVersion,higgsfieldImageAvailable,figmaDraftVersion});
+      return Object.freeze({developmentVersion:current.developmentVersion,screenLookVersion:current.screenLookVersion,personalImageLoginVersion:current.personalImageLoginVersion,personalOAuthLinkVersion:current.personalOAuthLinkVersion,sampleDataVersion:current.sampleDataVersion,subscriptionImageVersion:current.subscriptionImageVersion,mobileReviewVersion:current.mobileReviewVersion,androidEmulator:current.androidEmulator,deployVersion:current.deployVersion,subject,role,isOwner,cloudAvailable,backupEnabled,profile,profileStatus,modelPolicyVersion,agentWorkflowVersion,specialistWorkflowVersion,designResearchVersion,designReferenceVersion,screenComponentVersion,stageSkillsVersion,uiMockReferenceVersion,imageGenerationAvailable,uiMockProviderVersion,visualAssetsVersion,higgsfieldImageAvailable,figmaDraftVersion});
     },
     async setNickname(nickname){
       const epoch=sessionEpoch,session=await ensure();

@@ -72,6 +72,13 @@ test('owner enrollment, gate, signed challenge, origin-bound credentials and pri
   assert.equal(Buffer.from(auth.vaultKey,'base64url').length,32);await enroll(folder,alice);
   const other=await (await post('/connect',{nonce:randomBytes(32).toString('base64url')})).json();assert.equal(other.vaultKey,auth.vaultKey);assert.notEqual(other.token,auth.token);
   const authorization={Authorization:'Bearer '+auth.token};assert.equal((await post('/api/plan',{}, {...authorization,Origin:hosted})).status,401);
+  const developmentProject='00000000-0000-4000-8000-000000000012';
+  const developmentInput={projectId:developmentProject,action:'status'};
+  assert.equal(auth.developmentVersion,1);
+  assert.equal((await post('/api/development',developmentInput)).status,401);
+  assert.equal((await post('/api/development',developmentInput,{...authorization,Origin:hosted})).status,401);
+  current=bob;assert.equal((await post('/api/development',developmentInput,authorization)).status,403);
+  current=alice;assert.deepEqual(await (await post('/api/development',developmentInput,authorization)).json(),{development:null});
   const imageLogin=(action,headers=authorization)=>post('/api/personal-image-login',{action},headers);
   assert.equal((await imageLogin('start',{...authorization,Origin:hosted})).status,401);
   assert.equal((await imageLogin('invalid')).status,400);

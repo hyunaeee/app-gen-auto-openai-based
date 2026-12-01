@@ -9,6 +9,7 @@
     'wireLayout designIndex designBatch designKit keyColor colorPalette colorMode fontId designDraft composition '+
     'generatedHtml prototypeHtml previousArtifact acceptanceTests prototypeAcceptanceTests mobileReviewVersion prototypeDeviceRuns browserReview poChecks research releaseReview '+
     'stageRequests agentReviews specialistRuns log workflowHistory figmaUrl figmaReference destination modelUsage designImages imageAttempts automaticUIMock uiMockProvider uiMockOrder uiMockRules automaticImages uiMockReference visualAssetsVersion visualAssetFiles visualAssetDraftFiles sampleDataVersion paletteVersion error errorCode').split(' '));
+  for(const key of ['projectType','development','developmentAccent','restoreDevelopment'])fields.add(key);
   const lists=['generatedQuestions','acceptanceTests','prototypeAcceptanceTests','poChecks','stageRequests','specialistRuns','log','workflowHistory','modelUsage'];
   const dictionaries=['generatedSpec','recommendations','answers','designDraft','composition','browserReview','research','releaseReview','agentReviews','previousArtifact','designImages','imageAttempts','figmaReference'];
   const stringFields=['name','generatedHtml','prototypeHtml','figmaUrl','destination','colorPalette','colorMode','fontId','error','errorCode'];
@@ -18,6 +19,33 @@
   const invalid=()=>new Error(localized('이 파일은 지원되는 MO 프로젝트 백업이 아닙니다.','This file is not a supported MO project backup.'));
   const tooLarge=()=>new Error(localized('프로젝트 파일이 8 MiB 보호 한도를 초과합니다.','This project exceeds the 8 MiB encrypted payload limit.'));
   const shortText=(value,max)=>typeof value==='string'&&value.trim().length>0&&value.length<=max;
+  function portableDevelopmentSources(d,pending) {
+    const files=pending?.files||d.files;
+    const changes=pending?.changes||d.requirements.filter(r=>r.id.startsWith('change-')).map(r=>r.name);
+    let proposal=pending?.proposal||d.proposal;
+    // Earlier backup files stripped structured authorization fields. Their
+    // generated architecture JSON often still contains the original policy.
+    if(proposal?.technical && !Object.hasOwn(proposal.technical,'authorization')){
+      let policy;
+      try{policy=JSON.parse(files?.['docs/architecture.json']).proposedArchitecture?.authorization;}catch{}
+      if(globalThis.OfficeArtifactSecurity?.safeAuthorizationPolicy(policy)){
+        proposal={...proposal,technical:{...proposal.technical,authorization:policy}};
+      }else proposal=undefined; // Legacy backup without a recoverable policy follows its existing planning path.
+    }
+    return {files,changes,...(proposal?{proposal}:{})};
+  }
+  function sanitizedJSON(project){
+    const d=project?.development;
+    const policyOwners=new Set([d?.proposal?.technical,project?.restoreDevelopment?.proposal?.technical,
+      d?.architecture,d?.architecture?.proposedArchitecture].filter(isObject));
+    return JSON.stringify(project,function(key,value){
+      if(key==='authorization' && policyOwners.has(this)){
+        if(!globalThis.OfficeArtifactSecurity?.safeAuthorizationPolicy(value))throw invalid();
+        return value;
+      }
+      return secret.test(key.replace(/[-_]/g,''))||key==='__proto__'?undefined:value;
+    });
+  }
   const mobileTarget=target=>target==='ios'||target==='android';
   function validJourney(spec){
     const flow=spec?.userFlow,journey=spec?.mobileJourney;
@@ -46,6 +74,14 @@
     if(!isObject(p)||p.deleted===true||typeof p.brief!=='string'||!p.brief.trim()||p.brief.length>16000
       ||!['web','ios','android'].includes(p.target)||!['auto','guided'].includes(p.mode)
       ||!Number.isInteger(p.stage)||p.stage<0||p.stage>5)throw invalid();
+    if(p.projectType!=null&&!['app','fullstack','agent'].includes(p.projectType))throw invalid();
+    if(p.development!=null){
+      const d=p.development;
+      if(!isObject(d)||d.schema!==1||d.projectType!==p.projectType||d.brief!==p.brief||!isObject(d.files)||
+        !Array.isArray(d.requirements)||!d.requirements.every(r=>isObject(r)&&typeof r.id==='string'&&typeof r.name==='string')||
+        !Array.isArray(d.events)||!Array.isArray(d.history)||!Number.isInteger(d.version)||d.version<0||
+        !Number.isInteger(d.next)||d.next<0||d.next>5||Object.values(d.files).some(value=>typeof value!=='string'))throw invalid();
+    }
     if(lists.some(key=>p[key]!=null&&!Array.isArray(p[key]))
       ||dictionaries.some(key=>p[key]!=null&&!isObject(p[key]))
       ||stringFields.some(key=>p[key]!=null&&typeof p[key]!=='string'))throw invalid();
@@ -79,7 +115,7 @@
     const record=await vault.read(id);
     if(!record||record.id!==id||record.deleted)throw new Error(localized('저장된 프로젝트를 찾을 수 없습니다.','The saved project could not be found.'));
     const project=validate(await vault.decode(record));
-    const json=JSON.stringify(project,(key,value)=>secret.test(key.replace(/[-_]/g,''))||key==='__proto__'?undefined:value);
+    const json=sanitizedJSON(project);
     const data=encoder.encode(json);
     if(data.byteLength+tagSize>cipherLimit)throw tooLarge();
     const iv=crypto.getRandomValues(new Uint8Array(ivSize));
@@ -99,12 +135,20 @@
       decrypted=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(signature.length,signature.length+ivSize),additionalData:signature},vault.key,bytes.subarray(signature.length+ivSize));
     }catch{throw new Error(localized('이 작업실의 키로 파일을 열 수 없습니다. 백업한 작업실과 파일 상태를 확인하세요.','This workspace could not unlock the file. Check the original workspace and file integrity.'));}
     let source;
-    try{source=JSON.parse(decoder.decode(decrypted),(key,value)=>secret.test(key.replace(/[-_]/g,''))||key==='__proto__'?undefined:value);}catch{throw invalid();}
+    try{source=JSON.parse(sanitizedJSON(JSON.parse(decoder.decode(decrypted))));}catch{throw invalid();}
     const project=validate(source);
     project.id=crypto.randomUUID();
     project.createdAt=new Date().toISOString();
     project.name=String(project.name||project.generatedSpec?.name||project.brief).slice(0,92)+localized(' (복원 사본)',' (restored copy)');
     project.paused=true;
+    if(project.development){
+      // A restored copy has a new project ID. Confirmation must come from its
+      // own workspace and the exact bytes it will deliver.
+      const d=project.development;
+      project.restoreDevelopment=portableDevelopmentSources(d,project.restoreDevelopment);
+      project.development={...d,next:0,version:0,files:{},check:null,delivery:null,verdict:null,releaseVerdict:null,verifiedVersion:null,lastPassingVersion:null,history:[]};
+      project.stage=0;project.planned=false;project.error='';delete project.errorCode;
+    }
     const resume=localized('백업에서 복원했습니다. 이 요청을 다시 시도할 수 있습니다.','Restored from backup. Retry this request to resume it.');
     if(project.stageRequests)project.stageRequests=project.stageRequests.map(row=>row.state==='pending'?{...row,state:'failed',error:resume}:row);
     if(project.specialistRuns)project.specialistRuns=project.specialistRuns.map(row=>row.status==='pending'?{...row,status:'failed',error:resume}:row);
@@ -119,5 +163,5 @@
     await vault.save(project);
     return project;
   }
-  globalThis.OfficeProjectFiles=Object.freeze({extension,maxFileBytes,exportProject,importProject});
+  globalThis.OfficeProjectFiles=Object.freeze({extension,maxFileBytes,exportProject,importProject,portableDevelopmentSources});
 })();

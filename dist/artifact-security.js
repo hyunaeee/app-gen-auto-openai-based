@@ -7,6 +7,14 @@
   function redact(text){
     return text.replace(privateKey,replacement).replace(token,replacement);
   }
+  function safeAuthorizationPolicy(value) {
+    if(typeof value!=='string' || !value.trim() || value.length>700 || redact(value)!==value)return false;
+    // Only policy prose is portable. Header values, opaque tokens and assigned
+    // secrets do not belong in an architecture description.
+    return !/\b(?:basic|bearer)\s+(?!tokens?\b|authentication\b|credentials?\b)[A-Za-z\d+/_~.=-]{4,}/i.test(value) &&
+      !/\b(?:password|api[_-]?key|token|secret)\s*[:=]\s*["']?[A-Za-z\d+/_~.=-]{4,}/i.test(value) &&
+      !/^[A-Za-z\d+/_~.=-]{16,}$/.test(value.trim());
+  }
   function redactInput(value){
     if(typeof value==='string')return redact(value);
     if(Array.isArray(value))return value.map(redactInput);
@@ -38,5 +46,5 @@
       {label:'폼 및 비콘 전송',blocked:outboundForm||beacon,issue:'외부 폼 전송 주소 또는 비콘 전송을 발견했습니다. 독립 실행 앱의 저장·제출 동작을 확인하세요.'}
     ].map(({label,blocked,issue})=>({label,ok:!blocked,severity:blocked?'block':'note',detail:blocked?issue:'해당 정적 패턴이 발견되지 않았습니다.'}));
   }
-  globalThis.OfficeArtifactSecurity=Object.freeze({redact,redactInput,risks});
+  globalThis.OfficeArtifactSecurity=Object.freeze({redact,redactInput,risks,safeAuthorizationPolicy});
 })();

@@ -4,6 +4,24 @@
 
 ![나오너 첫 화면. 만들고 싶은 앱을 적는 입력란과 내 PC 계정으로 작업실 열기 버튼, 그 아래 추천 프로젝트 카드가 보인다.](docs/images/home.png)
 
+## 어떤 프로젝트를 만들 수 있나요?
+
+개인 작업실에 요청을 입력하면 **프로젝트 유형**에 추천 유형이 표시됩니다. 제작 시작 전에 직접 바꿀 수 있습니다.
+
+| 유형 | 받는 결과물 | 검수 방법 |
+| --- | --- | --- |
+| App Studio | 독립 실행 웹앱, 모바일 프로토타입, 와이어프레임과 디자인 시안 | 브라우저에서 기획한 동선을 실행하고 화면·소스를 검수합니다. |
+| Full-stack Studio | 백엔드와 프런트엔드 소스, 기술 명세, 잠금 파일, 테스트와 실행 안내 | PDF 예제는 실제 업로드, SQLite 저장, 쪽수 인용, 근거 없는 질문과 문서 열람 권한을 검사합니다. |
+| AI Agent Studio | 로컬 저장소 스냅샷과 Issue를 받는 HTTP·CLI·MCP 도구 | 예제 수정안을 적용하기 전후에 같은 테스트를 실행합니다. 자유 형식 Issue의 모델 응답은 별도 검증 대상입니다. |
+
+멀티파일 프로젝트는 최신 개인 실행기와 Linux 컨테이너를 실행할 수 있는 로컬 Docker가 필요합니다. 처음 한 번 `docker pull python:3.12-slim-bookworm`으로 이미지를 준비하세요. 검수 중에는 외부 네트워크를 끄고 실행기에 포함된 검사 도구와 프로젝트의 잠금 파일을 씁니다. 일반 요청은 개인 Codex가 기능별 인수 조건을 기획하고 파일별 수정안을 작성합니다. 기본 검사로 확인할 수 없는 기능은 출시 준비에 남습니다.
+
+**소스 파일**을 열면 코드를 찾아 읽을 수 있고 **파일 변경 내역**에서는 버전별 차이를 볼 수 있습니다. **검증한 ZIP 받기**는 내려받을 파일을 새 컨테이너에서 다시 설치하고 필수 기능 검사를 통과한 경우에 표시됩니다. 검수 중이거나 외부 연동이 남으면 **작업 중인 소스 ZIP 받기**로 현재 파일을 받을 수 있습니다. 생성 프로젝트에서 OpenAI API를 쓰려면 그 프로젝트의 서버에 별도 API 키를 설정해야 합니다.
+
+![공개 PDF 예제의 출시 준비 화면. 검증한 기능과 소스, 실행 기록 및 ZIP 다운로드 버튼이 보인다.](docs/images/development-studio.png)
+
+검수한 예제를 직접 실행하려면 ZIP을 풀고 안의 README를 따르세요. [PDF 질의응답 웹앱 ZIP](docs/examples/pdf-rag.zip) · [GitHub Issue Agent 소스 ZIP · 모델 연동 대기](docs/examples/issue-agent-draft.zip) · [사례별 실행 결과](docs/validation-report.md)
+
 ## 로그인 없이 동네책방 체험하기
 
 서점 세 곳 중 한 곳을 고르고, 그곳의 신간을 내 책장에 담아 보세요. 아래는 공개 와이어프레임에서 **초록문서점 → 씨앗을 세는 저녁 → 내 책장** 순서로 눌러 본 화면입니다. [동네책방 와이어프레임 열기](https://me-owner.vercel.app/samples/design-methods/wireframe.html) · [사진과 표지가 있는 완성 앱 열기](https://me-owner.vercel.app/samples/design-methods/demo.html?app=f)
@@ -226,7 +244,7 @@ Nano Banana Pro를 쓰려면 Windows 또는 Mac에 Higgsfield CLI를 설치한 �
 
 ### 개발 테스트
 
-저장소 루트에서 `npm test`를 실행합니다. Node 테스트는 임시 설치 및 모의 모델·이미지 응답으로 인증, 브리지 작업, 생성·수정, 감독 판정, 지도, 저장·삭제를 검사합니다. 일반 테스트에는 OpenAI API 키나 유료 생성 호출이 필요 없습니다. 브라우저 시나리오는 `npm ci`로 Playwright를 설치한 뒤 `npm run test:browser`로 실행합니다. Microsoft Edge가 설치된 컴퓨터에서 `tests/*.cjs` 22종을 차례로 열어 결과를 한 줄씩 보여 줍니다. `npm run test:browser -- board`처럼 파일 이름 일부를 붙이면 해당 시나리오만 실행합니다. 로컬 화면과 실행기를 켜야 하는 `node tests/browser-flow.cjs`는 따로 실행합니다. 실행 조건은 해당 테스트 파일 상단에 있습니다.
+저장소 루트에서 `npm test`를 실행합니다. Node 테스트는 임시 설치 및 모의 모델·이미지 응답으로 인증, 브리지 작업, 생성·수정, 감독 판정, 지도, 저장·삭제를 검사합니다. 일반 테스트에는 OpenAI API 키나 유료 생성 호출이 필요 없습니다. 브라우저 시나리오는 `npm ci`로 Playwright를 설치한 뒤 Microsoft Edge가 설치된 컴퓨터에서 `npm run test:browser`로 실행합니다. `npm run test:browser -- board`처럼 파일 이름 일부를 붙이면 해당 시나리오만 실행합니다. 로컬 화면과 실행기를 켜야 하는 `node tests/browser-flow.cjs`는 따로 실행합니다. 실제 Docker 검수와 예제 ZIP 재생성 명령은 [검증 기록](docs/validation-report.md)에 있습니다.
 
 ## 소유자 경계와 저장
 

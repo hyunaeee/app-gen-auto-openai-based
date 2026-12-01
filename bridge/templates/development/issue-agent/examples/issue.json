@@ -1,0 +1,7 @@
+{
+  "issue": {"title":"Correct the greeting shown to visitors","body":"In greeting.py, replace `Helo` with `Hello`."},
+  "files": {
+    "greeting.py":"def greeting():\n    return 'Helo'\n",
+    "tests/test_greeting.py":"import unittest\nfrom greeting import greeting\n\nclass GreetingTest(unittest.TestCase):\n    def test_spelling(self):\n        self.assertEqual(greeting(), 'Hello')\n"
+  }
+}

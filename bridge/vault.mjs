@@ -60,6 +60,10 @@ async function retireVersions(folder,sequence){
   const retired=(await entries(folder)).filter(name=>filePattern.test(name)&&Number.parseInt(name,10)<sequence);
   await Promise.all(retired.map(name=>unlink(join(folder,name)).catch(error=>{if(error.code!=='ENOENT')throw error;})));
 }
+export async function isVaultProjectDeleted(root,id){
+  requireId(id);
+  return (await head(join(root,'.private','project-vault',id))).record?.deleted===true;
+}
 export async function vaultRequest(root, key, action, body) {
   const vault = join(root,'.private','project-vault');
   if(action==='usage'){

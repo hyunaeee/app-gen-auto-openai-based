@@ -1,4 +1,5 @@
 """Build the two public launcher archives using Python 3's standard library."""
+import json
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
@@ -37,6 +38,17 @@ def write_archive(target, sources):
 
 def build(platform, launcher, guide):
     sources = [(name, name) for name in SHARED]
+    templates = "bridge/templates/development"
+    checks = "bridge/development-checks"
+    manifest = json.loads((ROOT / templates / "manifest.json").read_text(encoding="utf-8"))
+    wheels = json.loads((ROOT / checks / "tools.json").read_text(encoding="utf-8"))
+    engine = ["dist/project-types.js", templates + "/manifest.json", "bridge/development.mjs"]
+    engine.extend("bridge/development-" + name + ".mjs" for name in
+                  ("adapters", "coder", "planner", "runner", "workspace"))
+    engine.extend(f"{templates}/{adapter}/{name}" for adapter, names in manifest.items() for name in names)
+    engine.extend(f"{checks}/{name}" for name in ("tools.json", "NOTICE.md", "static-check.py",
+                                                   "pdf-rag.py", "issue-agent.py", *wheels))
+    sources.extend((name, name) for name in engine)
     for document in sorted((ROOT / "bridge/skills").glob("*/*")):
         if document.name in {"upstream.md", "LICENSE.txt"}:
             name = document.relative_to(ROOT).as_posix()

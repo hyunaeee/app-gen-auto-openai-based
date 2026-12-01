@@ -1,0 +1,526 @@
+{
+  "projectType": "agent",
+  "brief": "GitHub Issue를 분석하고 관련 코드를 탐색한 뒤 수정안을 생성하고 테스트하는 AI Agent를 만들어줘.",
+  "filename": "issue-agent-draft.zip",
+  "verified": false,
+  "version": 1,
+  "sha256": "484d6148bfbe97af036c41a94047ba7731f94e897dff4e44cb7ab5d52d9b8135",
+  "steps": [
+    {
+      "action": "plan",
+      "next": 0,
+      "sourceVersion": 0
+    },
+    {
+      "action": "approve",
+      "next": 1,
+      "sourceVersion": 0
+    },
+    {
+      "action": "scaffold",
+      "next": 2,
+      "sourceVersion": 1
+    },
+    {
+      "action": "verify",
+      "next": 3,
+      "sourceVersion": 1
+    },
+    {
+      "action": "design",
+      "next": 4,
+      "sourceVersion": 1
+    },
+    {
+      "action": "deliver",
+      "next": 4,
+      "sourceVersion": 1
+    }
+  ],
+  "requirements": [
+    {
+      "id": "issue-input",
+      "name": "Issue와 소스 파일 탐색",
+      "required": true,
+      "status": "IMPLEMENTED_AND_VERIFIED",
+      "evidenceIds": [
+        "issue-input"
+      ],
+      "acceptance": [
+        "서로 다른 파일 두 개를 보내면 해당 문구가 있는 파일을 찾아낸다."
+      ],
+      "files": [
+        "backend/agent.py"
+      ],
+      "apis": [
+        "POST /api/analyze"
+      ],
+      "models": [
+        "Issue",
+        "Snapshot"
+      ]
+    },
+    {
+      "id": "issue-patch",
+      "name": "파일 단위 수정안",
+      "required": true,
+      "status": "IMPLEMENTED_AND_VERIFIED",
+      "evidenceIds": [
+        "issue-patch"
+      ],
+      "acceptance": [
+        "지정한 파일의 고유 문구만 바꾸고 unified diff를 반환한다."
+      ],
+      "files": [
+        "backend/agent.py"
+      ],
+      "apis": [
+        "POST /api/analyze"
+      ],
+      "models": [
+        "Proposal"
+      ]
+    },
+    {
+      "id": "issue-regression",
+      "name": "수정 전후 테스트",
+      "required": true,
+      "status": "IMPLEMENTED_AND_VERIFIED",
+      "evidenceIds": [
+        "issue-regression"
+      ],
+      "acceptance": [
+        "별도 컨테이너에서 같은 기대값을 시험해 원본의 실패와 수정본의 통과를 확인한다."
+      ],
+      "files": [
+        "backend/cli.py",
+        "examples/issue.json"
+      ],
+      "apis": [],
+      "models": [
+        "Proposal"
+      ]
+    },
+    {
+      "id": "issue-readonly",
+      "name": "원본 보존과 수정 제안 재현",
+      "required": true,
+      "status": "IMPLEMENTED_AND_VERIFIED",
+      "evidenceIds": [
+        "issue-readonly"
+      ],
+      "acceptance": [
+        "동일한 입력으로 다시 요청하면 원본과 같은 패치를 받고 범위 밖의 경로는 거절된다."
+      ],
+      "files": [
+        "backend/agent.py"
+      ],
+      "apis": [
+        "POST /api/analyze"
+      ],
+      "models": [
+        "Snapshot"
+      ]
+    },
+    {
+      "id": "issue-freeform",
+      "name": "자유 형식 Issue의 수정안",
+      "status": "INTEGRATION_REQUIRED",
+      "required": true,
+      "evidenceIds": [],
+      "files": [],
+      "apis": [],
+      "models": [],
+      "acceptance": [
+        "공개 예제 외의 자유 형식 Issue와 코드에서 수정안을 생성하고 그 수정본을 시험한다."
+      ]
+    }
+  ],
+  "events": [
+    {
+      "id": "requirements",
+      "status": "done",
+      "at": "2026-12-01T07:29:32.105Z",
+      "version": 0,
+      "detail": "issue-agent"
+    },
+    {
+      "id": "specification",
+      "status": "done",
+      "at": "2026-12-01T07:29:32.105Z",
+      "version": 0,
+      "detail": "issue-agent"
+    },
+    {
+      "id": "architecture",
+      "status": "done",
+      "at": "2026-12-01T07:29:32.105Z",
+      "version": 0,
+      "detail": "issue-agent"
+    },
+    {
+      "id": "scaffolding",
+      "status": "done",
+      "at": "2026-12-01T07:29:32.116Z",
+      "version": 1,
+      "detail": "issue-agent"
+    },
+    {
+      "id": "implementation",
+      "status": "done",
+      "at": "2026-12-01T07:29:32.116Z",
+      "version": 1,
+      "detail": "issue-agent"
+    },
+    {
+      "id": "dependency",
+      "status": "passed",
+      "at": "2026-12-01T07:29:42.502Z",
+      "version": 1,
+      "detail": "dependency"
+    },
+    {
+      "id": "build",
+      "status": "passed",
+      "at": "2026-12-01T07:29:42.502Z",
+      "version": 1,
+      "detail": "lint, typecheck, build"
+    },
+    {
+      "id": "runtime",
+      "status": "passed",
+      "at": "2026-12-01T07:29:42.502Z",
+      "version": 1,
+      "detail": "health"
+    },
+    {
+      "id": "functional",
+      "status": "passed",
+      "at": "2026-12-01T07:29:42.502Z",
+      "version": 1,
+      "detail": "functional, issue-input, issue-patch, issue-regression, issue-readonly"
+    },
+    {
+      "id": "security",
+      "status": "passed",
+      "at": "2026-12-01T07:29:42.502Z",
+      "version": 1,
+      "detail": "issue-input, issue-patch, issue-regression, issue-readonly"
+    },
+    {
+      "id": "repair",
+      "status": "skipped",
+      "at": "2026-12-01T07:29:42.502Z",
+      "version": 1,
+      "detail": "수정할 실행 오류가 없습니다."
+    },
+    {
+      "id": "regression",
+      "status": "passed",
+      "at": "2026-12-01T07:29:53.030Z",
+      "version": 1,
+      "detail": "배포할 ZIP을 빈 작업공간에서 다시 실행했습니다."
+    },
+    {
+      "id": "delivery",
+      "status": "blocked",
+      "at": "2026-12-01T07:29:53.030Z",
+      "version": 1,
+      "detail": "484d6148bfbe97af036c41a94047ba7731f94e897dff4e44cb7ab5d52d9b8135"
+    }
+  ],
+  "sourceTest": {
+    "adapterId": "issue-agent",
+    "archiveSha256": "da293d138d991554d7afa82f6f4134a17f81aa62df56b4fc42ab85f790b8cb7c",
+    "image": "sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64",
+    "status": "passed",
+    "startedAt": "2026-12-01T07:29:32.123Z",
+    "finishedAt": "2026-12-01T07:29:42.501Z",
+    "results": [
+      {
+        "stage": "engine",
+        "command": "docker context inspect",
+        "passed": true,
+        "exitCode": 0,
+        "durationMs": 59,
+        "log": "Local Docker engine"
+      },
+      {
+        "stage": "image",
+        "command": "docker image inspect python:3.12-slim-bookworm",
+        "passed": true,
+        "exitCode": 0,
+        "log": "sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 linux null [\"python@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64\"]",
+        "durationMs": 78
+      },
+      {
+        "stage": "sandbox",
+        "command": "docker run (isolated tmpfs)",
+        "passed": true,
+        "exitCode": 0,
+        "log": "79b53610f40e7e9d7a609ccdedffbd1b0f65e19d83002dd4b22d30899f4e43f9",
+        "durationMs": 218
+      },
+      {
+        "stage": "extract",
+        "command": "extract delivery ZIP",
+        "passed": true,
+        "exitCode": 0,
+        "log": "",
+        "durationMs": 179
+      },
+      {
+        "stage": "check-tools",
+        "command": "verify and extract offline checker wheels",
+        "passed": true,
+        "exitCode": 0,
+        "log": "",
+        "durationMs": 304
+      },
+      {
+        "stage": "lint",
+        "command": "pyflakes",
+        "passed": true,
+        "exitCode": 0,
+        "log": "",
+        "durationMs": 314
+      },
+      {
+        "stage": "typecheck",
+        "command": "mypy --check-untyped-defs",
+        "passed": true,
+        "exitCode": 0,
+        "log": "Success: no issues found in 10 source files",
+        "durationMs": 6364
+      },
+      {
+        "stage": "dependency",
+        "command": "python -m backend.install",
+        "passed": true,
+        "exitCode": 0,
+        "log": "Python standard library ready",
+        "durationMs": 112
+      },
+      {
+        "stage": "build",
+        "command": "python -m compileall -q .",
+        "passed": true,
+        "exitCode": 0,
+        "log": "",
+        "durationMs": 219
+      },
+      {
+        "stage": "functional",
+        "command": "python -m unittest discover -s tests",
+        "passed": true,
+        "exitCode": 0,
+        "log": "....\n----------------------------------------------------------------------\nRan 4 tests in 0.197s\n\nOK",
+        "durationMs": 603
+      },
+      {
+        "stage": "release-sandbox",
+        "command": "docker run (isolated tmpfs)",
+        "passed": true,
+        "exitCode": 0,
+        "log": "6e7e34b6f4e2f460f0272e9e54eb55913eb47478a227dfee21db1692b22dbef9",
+        "durationMs": 214
+      },
+      {
+        "stage": "extract",
+        "command": "extract delivery ZIP",
+        "passed": true,
+        "exitCode": 0,
+        "log": "",
+        "durationMs": 208
+      },
+      {
+        "stage": "clean-install",
+        "command": "python -m backend.install",
+        "passed": true,
+        "exitCode": 0,
+        "log": "Python standard library ready",
+        "durationMs": 99
+      },
+      {
+        "stage": "start",
+        "command": "python -m backend.server",
+        "passed": true,
+        "exitCode": 0,
+        "log": "",
+        "durationMs": 88
+      },
+      {
+        "stage": "runtime",
+        "command": "isolated HTTP verifier",
+        "passed": true,
+        "exitCode": 0,
+        "log": "{\"passed\": [\"health\"]}",
+        "durationMs": 469,
+        "evidenceIds": [
+          "health"
+        ]
+      },
+      {
+        "stage": "acceptance",
+        "command": "isolated HTTP verifier",
+        "passed": true,
+        "exitCode": 0,
+        "log": "{\"passed\": [\"issue-input\", \"issue-patch\", \"issue-regression\", \"issue-readonly\"]}",
+        "durationMs": 584,
+        "evidenceIds": [
+          "issue-input",
+          "issue-patch",
+          "issue-regression",
+          "issue-readonly"
+        ]
+      }
+    ]
+  },
+  "deliveryTest": {
+    "adapterId": "issue-agent",
+    "archiveSha256": "484d6148bfbe97af036c41a94047ba7731f94e897dff4e44cb7ab5d52d9b8135",
+    "image": "sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64",
+    "status": "passed",
+    "startedAt": "2026-12-01T07:29:42.516Z",
+    "finishedAt": "2026-12-01T07:29:53.029Z",
+    "results": [
+      {
+        "stage": "engine",
+        "command": "docker context inspect",
+        "passed": true,
+        "exitCode": 0,
+        "durationMs": 60,
+        "log": "Local Docker engine"
+      },
+      {
+        "stage": "image",
+        "command": "docker image inspect python:3.12-slim-bookworm",
+        "passed": true,
+        "exitCode": 0,
+        "log": "sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 linux null [\"python@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64\"]",
+        "durationMs": 76
+      },
+      {
+        "stage": "sandbox",
+        "command": "docker run (isolated tmpfs)",
+        "passed": true,
+        "exitCode": 0,
+        "log": "bee4cc2fd057f0fbbd89425628b1fca2d2a8bdb1cd201325aeef7d97751c3366",
+        "durationMs": 211
+      },
+      {
+        "stage": "extract",
+        "command": "extract delivery ZIP",
+        "passed": true,
+        "exitCode": 0,
+        "log": "",
+        "durationMs": 189
+      },
+      {
+        "stage": "check-tools",
+        "command": "verify and extract offline checker wheels",
+        "passed": true,
+        "exitCode": 0,
+        "log": "",
+        "durationMs": 345
+      },
+      {
+        "stage": "lint",
+        "command": "pyflakes",
+        "passed": true,
+        "exitCode": 0,
+        "log": "",
+        "durationMs": 351
+      },
+      {
+        "stage": "typecheck",
+        "command": "mypy --check-untyped-defs",
+        "passed": true,
+        "exitCode": 0,
+        "log": "Success: no issues found in 10 source files",
+        "durationMs": 6515
+      },
+      {
+        "stage": "dependency",
+        "command": "python -m backend.install",
+        "passed": true,
+        "exitCode": 0,
+        "log": "Python standard library ready",
+        "durationMs": 113
+      },
+      {
+        "stage": "build",
+        "command": "python -m compileall -q .",
+        "passed": true,
+        "exitCode": 0,
+        "log": "",
+        "durationMs": 196
+      },
+      {
+        "stage": "functional",
+        "command": "python -m unittest discover -s tests",
+        "passed": true,
+        "exitCode": 0,
+        "log": "....\n----------------------------------------------------------------------\nRan 4 tests in 0.197s\n\nOK",
+        "durationMs": 588
+      },
+      {
+        "stage": "release-sandbox",
+        "command": "docker run (isolated tmpfs)",
+        "passed": true,
+        "exitCode": 0,
+        "log": "5583b2acc903989041c59a64e94a5b228273d69436e117251eb64479e1d33d05",
+        "durationMs": 201
+      },
+      {
+        "stage": "extract",
+        "command": "extract delivery ZIP",
+        "passed": true,
+        "exitCode": 0,
+        "log": "",
+        "durationMs": 199
+      },
+      {
+        "stage": "clean-install",
+        "command": "python -m backend.install",
+        "passed": true,
+        "exitCode": 0,
+        "log": "Python standard library ready",
+        "durationMs": 98
+      },
+      {
+        "stage": "start",
+        "command": "python -m backend.server",
+        "passed": true,
+        "exitCode": 0,
+        "log": "",
+        "durationMs": 86
+      },
+      {
+        "stage": "runtime",
+        "command": "isolated HTTP verifier",
+        "passed": true,
+        "exitCode": 0,
+        "log": "{\"passed\": [\"health\"]}",
+        "durationMs": 516,
+        "evidenceIds": [
+          "health"
+        ]
+      },
+      {
+        "stage": "acceptance",
+        "command": "isolated HTTP verifier",
+        "passed": true,
+        "exitCode": 0,
+        "log": "{\"passed\": [\"issue-input\", \"issue-patch\", \"issue-regression\", \"issue-readonly\"]}",
+        "durationMs": 548,
+        "evidenceIds": [
+          "issue-input",
+          "issue-patch",
+          "issue-regression",
+          "issue-readonly"
+        ]
+      }
+    ]
+  }
+}
