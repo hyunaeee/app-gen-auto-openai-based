@@ -74,13 +74,16 @@
     }
     if(epoch!==sessionEpoch)throw switched();
     const invite=storedInvite(),claimed=readProfile(data.profile);
-    const auth=await siteFetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({assertion:data.assertion,publicKey:data.publicKey,accountId:data.accountId,
-      ...(startFresh?{fresh:true}:{}),...(invite?{invite,label:(claimed?.nickname||claimed?.email||'').slice(0,64)}:{})})});
-    const identity=await auth.json();
+    const label=(claimed?.nickname||claimed?.email||'').slice(0,64);
+    const signIn=extra=>siteFetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({assertion:data.assertion,publicKey:data.publicKey,accountId:data.accountId,
+      ...(startFresh?{fresh:true}:{}),...extra})});
+    let auth=await signIn(invite?{invite,label}:{}),identity=await auth.json();
+    // An open studio enrolls a launcher it has not seen. Only that request carries the name the owner will see in the member list.
+    if(!auth.ok&&identity.code==='join_available'){auth=await signIn({join:true,...(label?{label}:{})});identity=await auth.json();}
     if(!auth.ok){
       pendingRestore=identity.code==='workspace_password_required'&&data.accountId?{token:data.token,accountId:data.accountId,salt:identity.salt}:null;
       if(identity.code==='invite_invalid')forgetInvite();
-      throw Object.assign(new Error(identity.reason||'운영자에게 초대 링크를 받아 연 뒤 다시 시도해 주세요.'),{code:identity.code});
+      throw Object.assign(new Error(identity.reason||'작업실을 열지 못했습니다. 잠시 뒤 다시 시도해 주세요.'),{code:identity.code});
     }
     pendingRestore=null;startFresh=false;
     if(invite)forgetInvite();

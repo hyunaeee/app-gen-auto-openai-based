@@ -121,6 +121,29 @@ test('the signed-in account label follows the verified installation and clears o
   assert.ok(calls.every(call=>Object.keys(call).sort().join(',')==='assertion,publicKey'));
 });
 
+test('a launcher the open studio has not seen joins on a second request, the only one that carries its name',async()=>{
+  const calls=[];let full=false;
+  const fetch=async(url,options={})=>{
+    if(url==='/api/session'){
+      if(!options.method)return Response.json({nonce:'fixture'});
+      const sent=JSON.parse(options.body);calls.push(sent);
+      if(!sent.join)return Response.json({code:'join_available',reason:'새로고침'},{status:403});
+      if(full)return Response.json({code:'member_limit',reason:'지금은 작업실 사용 인원(64명)이 가득 찼습니다.'},{status:409});
+      return Response.json({subject:'guest',role:'guest',isOwner:false});
+    }
+    return Response.json({token:'session',assertion:'signed',publicKey:'public',vaultKey:'vault',installationId:'guest',profile:{email:'reader@example.invalid',nickname:'책방지기'}});
+  };
+  const window={OfficeLocale:{t:ko=>ko}};
+  vm.runInNewContext(script,{window,fetch,URL,AbortSignal});
+  const session=await window.OfficeConnection.ensure();
+  assert.equal(session.subject,'guest');assert.equal(session.isOwner,false);
+  assert.deepEqual(calls.map(call=>Object.keys(call).sort().join(',')),['assertion,publicKey','assertion,join,label,publicKey']);
+  assert.equal(calls[1].label,'책방지기');assert.equal(calls[1].assertion,calls[0].assertion);
+  // A full studio answers the second request, and its message reaches the sign-in page.
+  full=true;
+  await assert.rejects(window.OfficeConnection.ensure(true),{code:'member_limit',message:/가득 찼습니다/});
+});
+
 test('interrupted release review reattaches after reload; a confirmed failure allows a fresh attempt',async()=>{
   const stored=new Map(),jobs=new Set();
   let dropPoll=true,reviewFailure=false;

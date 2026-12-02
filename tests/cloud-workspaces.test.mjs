@@ -78,6 +78,8 @@ test('cloud enrollment requires owner, signed enrolled installation and current 
   const {owner,login,api}=fixture(),guest=account(),stranger=account();
   const auth=await login(owner,null);
   assert.equal(auth.status,200);assert.equal(auth.data.isOwner,true);assert.equal(auth.data.backupEnabled,true);
+  // This studio accepts invited launchers only.
+  assert.equal((await api('account','open',auth.cookie,{expectedSubject:owner.subject,enabled:false})).data.openJoin,false);
   assert.equal((await api('vault','list',auth.cookie,{expectedSubject:owner.subject})).status,200);
   await api('account','backup',auth.cookie,{expectedSubject:owner.subject,enabled:false});
   assert.equal((await login(guest)).status,403);
@@ -134,6 +136,7 @@ test('two installations restore only their encrypted records after a new login; 
 test('an invitation link enrolls a signed launcher until the owner turns it off or replaces it',async()=>{
   const {owner,login,api}=fixture(),guest=account(),late=account(),id={expectedSubject:owner.subject};
   const admin=await login(owner,null);
+  await api('account','open',admin.cookie,{...id,enabled:false});
   assert.equal((await api('account','status',admin.cookie,id)).data.joinCode,null);
   assert.equal((await login(guest,guest,{},{invite:randomBytes(32).toString('base64url')})).data.code,'invite_invalid');
   const first=(await api('account','link',admin.cookie,{...id,enabled:true})).data.joinCode;
@@ -151,6 +154,47 @@ test('an invitation link enrolls a signed launcher until the owner turns it off 
   assert.equal((await api('account','link',admin.cookie,{...id,enabled:false})).data.joinCode,null);
   assert.equal((await login(late,late,{},{invite:second})).data.code,'invite_invalid');
   assert.equal((await login(guest)).status,200);
+});
+
+test('a signed launcher joins without an invitation until the studio is full or the owner closes it',async()=>{
+  const {owner,login,api}=fixture(),first=account(),id={expectedSubject:owner.subject};
+  const admin=await login(owner,null),status=async()=>(await api('account','status',admin.cookie,id)).data;
+  assert.equal((await status()).openJoin,true,'A studio is open until its owner closes it');
+  assert.equal((await status()).memberLimit,64);
+  // The signature still has to match the key that joins.
+  const join={join:true};
+  assert.equal((await login(account(),first,{},join)).status,401);
+  // An ordinary sign-in carries no name, so a new launcher is only told that it may join.
+  const offered=await login(first);
+  assert.equal(offered.status,403);assert.equal(offered.data.code,'join_available');assert.equal(offered.cookie,'');
+  assert.deepEqual((await status()).members,[]);
+  const joined=await login(first,first,{},{...join,label:'reader@example.invalid'});
+  assert.equal(joined.status,200);assert.equal(joined.data.role,'guest');assert.equal(joined.data.backupEnabled,true);
+  assert.equal((await api('vault','list',joined.cookie,{expectedSubject:first.subject})).status,200);
+  const unnamed=account();assert.equal((await login(unnamed,unnamed,{},join)).status,200);
+  assert.deepEqual((await status()).members.map(m=>m.label),['reader@example.invalid','초대 없이 가입']);
+  // A stale invitation in the browser does not get in the way.
+  assert.equal((await login(account(),undefined,{},{invite:'x'.repeat(43)})).status,200);
+  for(let i=3;i<64;i++)assert.equal((await login(account(),undefined,{},join)).status,200);
+  assert.equal((await status()).members.length,64);
+  const late=account(),full=await login(late,late,{},join);
+  assert.equal(full.status,409);assert.equal(full.data.code,'member_limit');assert.match(full.data.reason,/사용 인원\(64명\)이 가득 찼습니다/);
+  assert.equal((await login(first)).status,200,'Someone who already joined still signs in when the studio is full');
+  // A place the owner frees goes to the next person.
+  await api('account','remove',admin.cookie,{...id,subject:unnamed.subject});
+  assert.equal((await login(late,late,{},join)).status,200);
+  await api('account','remove',admin.cookie,{...id,subject:late.subject});
+  // Only the owner closes the studio; afterwards an invitation is required again.
+  assert.equal((await api('account','open',joined.cookie,{expectedSubject:first.subject,enabled:false})).status,403);
+  assert.equal((await api('account','open',admin.cookie,{...id,enabled:'no'})).status,400);
+  assert.equal((await api('account','open',admin.cookie,{...id,enabled:false})).data.openJoin,false);
+  for(const extra of [{},join]){
+    const refused=await login(late,late,{},extra);
+    assert.equal(refused.status,403);assert.equal(refused.data.code,'membership_required');
+  }
+  assert.equal((await login(first)).status,200);
+  assert.equal((await api('account','open',admin.cookie,{...id,enabled:true})).data.openJoin,true);
+  assert.equal((await login(late,late,{},join)).status,200);
 });
 
 test('a workspace password releases the sealed installation key only to its verifier and limits wrong attempts',async()=>{

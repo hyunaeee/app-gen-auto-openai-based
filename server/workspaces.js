@@ -11,7 +11,8 @@ const validId=/^(?:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}|p-[a-z0-9]{1,12}-
 const validTag=/^[a-f0-9]{64}$/;
 const validSubject=/^[A-Za-z0-9_-]{43}$/;
 const validLabel=label=>typeof label==='string' && Boolean(label.trim()) && label.trim().length<=64 && !/[\u0000-\u001f\u007f]/.test(label);
-const memberLimit=()=>new WorkspaceError(409,'member_limit','초대 가능한 실행기 수에 도달했습니다.');
+const maxMembers=64;
+const memberLimit=()=>new WorkspaceError(409,'member_limit','지금은 작업실 사용 인원('+maxMembers+'명)이 가득 찼습니다. 자리가 나면 다시 시도해 주세요.');
 const maxBytes=3*1024*1024; // Leaves room for base64 and metadata under the Function request/response limit.
 const maxTotal=32*1024*1024;
 export const requestLimit=4*Math.ceil(maxBytes/3)+2048;
@@ -91,19 +92,24 @@ export function newWorkspaces(blobs, ownerSubject) {
     const isOwner=subject===ownerSubject, enabled=backupAllowed(subject,dir);
     if(!isOwner&&!enabled)throw new WorkspaceError(403,'membership_required','사용 권한을 확인해 주세요.');
     return {authenticated:true,subject,role:isOwner?'owner':'guest',isOwner,installationId:subject,backupEnabled:enabled,
-      cloudEnabled:enabled,cloudAvailable:true,...(isOwner&&includeMembers?{members:dir.members.map(({subject,label,createdAt})=>({subject,label,createdAt})),joinCode:dir.joinCode||null}:{})};
+      cloudEnabled:enabled,cloudAvailable:true,...(isOwner&&includeMembers?{members:dir.members.map(({subject,label,createdAt})=>({subject,label,createdAt})),joinCode:dir.joinCode||null,
+        openJoin:dir.openJoin!==false,memberLimit:maxMembers}:{})};
   }
-  // An invitation link lets a launcher enroll its own public key; the owner can still remove it.
+  const open=async()=>(await readDirectory()).openJoin!==false;
+  // A signed launcher enrolls its own public key: freely while the studio is open to everyone, otherwise with the
+  // current invitation link. The owner can still remove it.
   async function join(publicKey,code,label) {
     const guest=publicIdentity(publicKey);
-    if(typeof code!=='string'||!validSubject.test(code)||guest.subject===ownerSubject)return false;
+    if(guest.subject===ownerSubject)return false;
+    const given=typeof code==='string'&&validSubject.test(code)?Buffer.from(code):null;
     let accepted=false;
     await change(directoryKey,newDirectory,current=>{
-      const expected=Buffer.from(String(current.joinCode||'')),given=Buffer.from(code);
-      accepted=expected.length===given.length&&timingSafeEqual(expected,given);
+      const expected=Buffer.from(String(current.joinCode||''));
+      const linked=Boolean(given)&&expected.length===given.length&&timingSafeEqual(expected,given);
+      accepted=linked||current.openJoin!==false;
       if(!accepted||current.members.some(m=>m.subject===guest.subject))return false;
-      if(current.members.length>=64)throw memberLimit();
-      current.members.push({...guest,label:validLabel(label)?label.trim():'초대 링크로 가입',createdAt:Date.now(),via:'link'});return true;
+      if(current.members.length>=maxMembers)throw memberLimit();
+      current.members.push({...guest,label:validLabel(label)?label.trim():linked?'초대 링크로 가입':'초대 없이 가입',createdAt:Date.now(),via:linked?'link':'open'});return true;
     });
     return accepted;
   }
@@ -117,6 +123,13 @@ export function newWorkspaces(blobs, ownerSubject) {
         if(current.ownerBackup===body.enabled)return false;
         current.ownerBackup=body.enabled;return true;
       }
+      if(action==='open'){
+        // Open is the default, so only the closed state is stored.
+        if(typeof body.enabled!=='boolean')throw bad();
+        if((current.openJoin!==false)===body.enabled)return false;
+        if(body.enabled)delete current.openJoin;else current.openJoin=false;
+        return true;
+      }
       if(action==='link'){
         if(typeof body.enabled!=='boolean')throw bad();
         if(!body.enabled&&!current.joinCode)return false;
@@ -128,7 +141,7 @@ export function newWorkspaces(blobs, ownerSubject) {
         const guest=publicIdentity(body.publicKey);
         if(guest.subject===ownerSubject || !validLabel(body.label))throw bad();
         if(current.members.some(m=>m.subject===guest.subject))return false;
-        if(current.members.length>=64)throw memberLimit();
+        if(current.members.length>=maxMembers)throw memberLimit();
         current.members.push({...guest,label:body.label.trim(),createdAt:Date.now()});return true;
       }
       if(action==='remove'){
@@ -260,5 +273,5 @@ export function newWorkspaces(blobs, ownerSubject) {
     });
     return {set:true};
   }
-  return {member,join,keySalt,key,account,vault,status};
+  return {member,open,join,keySalt,key,account,vault,status};
 }

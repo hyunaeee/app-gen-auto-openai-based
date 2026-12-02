@@ -13,9 +13,10 @@
   const loginErrors={
     launcher_unreachable:'Open the launcher on your registered computer and allow local network access in your browser.',
     owner_mismatch:'The signed-in Codex account or workspace does not match this installation.',
-    membership_required:'Ask the studio owner for an invitation link, open it, then try again.',
+    membership_required:'Only invited people can join right now. Ask the studio owner for an invitation link, open it, then try again.',
     invite_invalid:'This invitation link was turned off or replaced. Ask the studio owner for a new one.',
-    member_limit:'This studio has reached its invitation limit.',
+    member_limit:'The studio is full right now. Try again when a place opens.',
+    join_available:'This launcher is new here. Refresh the page, then select the button again.',
     workspace_password_required:'This account already has a workspace. Enter its workspace password to continue on this device.',
     password_wrong:'The workspace password is incorrect.',
     password_locked:'Too many incorrect attempts. Try again in an hour.',

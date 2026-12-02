@@ -72,7 +72,7 @@ async function main(args){
     await exportWithPassword(folder,account,resolve(arg));return;
   }
   if(option==='--public-key'){console.log(owner.publicPem);return;}
-  console.log(productionOrigin+' 에서 내 PC 계정으로 작업실 열기를 누르세요. 실행기 창을 열어 두세요.\n\n처음이라면 운영자에게 받은 초대 링크를 먼저 여세요. 다른 기기에서 쓰던 계정이면 작업실 암호를 한 번 입력합니다.\n운영자가 공개키를 요청하면 아래 파일을 보내세요.\n'+join(folder,'config','owner-public.pem')+'\n\n'+owner.publicPem);
+  console.log(productionOrigin+' 에서 내 PC 계정으로 작업실 열기를 누르세요. 실행기 창을 열어 두세요.\n\n처음이라면 버튼을 누를 때 가입되고, 운영자의 멤버 목록에 내 ChatGPT 이메일이나 닉네임이 표시됩니다. 초대받은 사람만 가입할 수 있다는 안내가 나오면 운영자에게 받은 초대 링크를 먼저 여세요. 다른 기기에서 쓰던 계정이면 작업실 암호를 한 번 입력합니다.\n운영자가 공개키를 요청하면 아래 파일을 보내세요.\n'+join(folder,'config','owner-public.pem')+'\n\n'+owner.publicPem);
   serveBridge({folder,origins:new Set([productionOrigin]),adopt:(record,current)=>adoptInstallation(home,record,current)});
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))main(process.argv.slice(2)).catch(e=>{
