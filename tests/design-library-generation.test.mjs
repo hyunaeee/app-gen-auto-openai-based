@@ -490,6 +490,25 @@ test('a reply that fails validation is requested once more before the stage stop
   assert.equal(calls,2);
 });
 
+test('specialist advice that runs past its limits is shortened and the stage goes on',async()=>{
+  const data={brief:'물 마시기 기록 앱',roleId:'sol',purpose:'기록 저장 방식 검토',specialistStage:2};
+  let calls=0,instructions='',seen='';
+  const pasted='<!doctype html><html lang="ko"><body>'+'<p>물 한 컵</p>'.repeat(400)+'</body></html>';
+  const result=await job('specialist',data,{async runModel(args){calls++;instructions=args.instructions;
+    return {value:{deliverable:pasted,recommendations:Array.from({length:7},(_,i)=>i+'번 조건 '+'가'.repeat(600))}};}});
+  assert.equal(calls,1,'An over-long reply is not asked for again');
+  assert.equal(result.deliverable.length,1800);assert.ok(result.deliverable.endsWith('…'));
+  assert.equal(result.recommendations.length,5);
+  assert.ok(result.recommendations.every(text=>text.length===500&&text.endsWith('…')));
+  assert.match(instructions,/1,500자 이내/);assert.match(instructions,/전체를 붙여 넣지 말고/);
+  // The shortened advice is accepted when the next stage sends it back.
+  const html='<!doctype html><html lang="ko"><head><title>물</title></head><body><p>물</p></body></html>';
+  const advice=[{roleId:'sol',stage:2,purpose:data.purpose,deliverable:result.deliverable,recommendations:result.recommendations}];
+  await job('supervise',{brief:'물 마시기 기록 앱',specialistAdvice:advice,html,handoffStage:2,checks:[{label:'버튼',ok:true}],spec:{name:'물',audience:'누구나',description:'물 기록',features:['기록'],screens:['오늘']}},
+    {async runModel(args){seen=args.input.specialistAdvice[0].deliverable;return {value:{passed:true,summary:'확인',findings:[]}};}});
+  assert.equal(seen,result.deliverable);
+});
+
 test('each design system brings its own shape and motion, and motion stops when reduced motion is requested',()=>{
   const sheets=library.list().map(kit=>library.previewCSS(kit.id,{colors:['#202020','#ffffff','#225bc7']}));
   const shape=css=>css.match(/--mo-control-radius:[^}]+/)[0];

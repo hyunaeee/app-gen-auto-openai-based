@@ -349,7 +349,7 @@ export async function job(kind,data,{runModel=generate,readDesign=designLookup,f
   if(kind==='specialist'){
     const role=globalThis.OfficeTeam.members.find(m=>m.id===input.roleId);
     directions=rules+'이번 호출의 독립 담당 직무는 '+role.title+'입니다. 담당 범위: '+role.assignment+' 담당 산출물: '+role.output+
-      '. purpose에 필요한 현재 단계의 판단과 실제 도메인에 맞는 산출물을 deliverable에, 다음 담당자가 채택하거나 검증할 구체적인 조건 1~5개를 recommendations에 작성하세요. 사용자 기능·제약, 제공된 입력·코드·검사 결과에 근거하세요. 실행·검색·제작을 직접 하지 않은 일을 완료로 보고하지 마세요.';
+      '. purpose에 필요한 현재 단계의 판단과 실제 도메인에 맞는 산출물을 deliverable에, 다음 담당자가 채택하거나 검증할 구체적인 조건 1~5개를 recommendations에 작성하세요. 사용자 기능·제약, 제공된 입력·코드·검사 결과에 근거하세요. 실행·검색·제작을 직접 하지 않은 일을 완료로 보고하지 마세요. deliverable은 1,500자 이내의 글로 쓰세요. HTML·CSS·JavaScript 문서나 파일 전체를 붙여 넣지 말고, 필요한 코드는 식별자나 몇 줄의 조각으로만 인용하세요. recommendations는 5개 이하, 각 항목은 400자 이내로 쓰세요.';
     if(research){
       input.designDocuments=await readDesign(input.target,options.signal);
       if(!input.designDocuments.length)throw new StudioError(502,'design_sources_unavailable','공식 디자인 지침 문서를 받아 오지 못했습니다. 디자인은 기본 지침으로 진행합니다.');
@@ -473,7 +473,10 @@ export async function job(kind,data,{runModel=generate,readDesign=designLookup,f
       return {...metadata,roleId:'bora',uiMockRules};
     }
     if(kind==='specialist'){
-      const deliverable=cleanString(value.deliverable,1800),recommendations=strings(value.recommendations,5,500);
+      // Advice that runs past the limits is shortened, not discarded: the stage that asked for it must not stop over its length.
+      const clip=(text,max)=>{if(typeof text!=='string')throw fail();const t=text.trim();return t.length>max?t.slice(0,max-1).trimEnd()+'…':t;};
+      if(!Array.isArray(value.recommendations))throw fail();
+      const deliverable=clip(value.deliverable,1800),recommendations=value.recommendations.slice(0,5).map(r=>clip(r,500));
       if(!deliverable||!recommendations.length||recommendations.some(r=>!r))throw invalidOutput();
       return {...metadata,roleId:input.roleId,purpose:input.purpose,deliverable,recommendations};
     }
